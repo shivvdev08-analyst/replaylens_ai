@@ -44,7 +44,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
             "failures into regression tests. MVP — SQLite or in-memory "
             "storage, deterministic rule-based judge."
         ),
-        version="0.2.0",
+        version="0.3.0",
     )
     store = SqliteStore(db_path) if db_path else Store()
     judge = RuleBasedJudge()
@@ -61,7 +61,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.2.0"}
+        return {"ok": True, "service": "replaylens-ai", "version": "0.3.0"}
 
     @app.post("/traces", response_model=Trace, status_code=201)
     def create_trace(payload: TraceCreate) -> Trace:
@@ -172,11 +172,25 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
             ),
             "regression_tests": len(store.list_regression_tests()),
             "failure_types": {
+                # Total kept for compatibility; kinds break it down.
                 "unsupported_claim": sum(
                     len(s.judge_result.flagged_claims)
                     for s in flagged_steps
                     if s.judge_result
-                )
+                ),
+                **{
+                    kind: sum(
+                        1
+                        for s in flagged_steps
+                        if s.judge_result
+                        for f in s.judge_result.flagged_claims
+                        if f.kind == kind
+                    )
+                    for kind in (
+                        "invented_entity", "unsupported_number",
+                        "missing_evidence", "low_overlap",
+                    )
+                },
             },
         }
 

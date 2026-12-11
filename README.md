@@ -49,16 +49,22 @@ Dashboard (static/index.html)     trace list, step replay, flagged claims,
   `output`), `content`, `evidence_chunks[]`, `latency_ms`, `cost`,
   `judge_result`
 - `JudgeResult`: `groundedness_score`, `flagged_claims[]` (claim, overlap,
-  reason), `passed`
+  reason, kind), `passed`
 - `RegressionTest`: `trace_id`, `input`, `expected_behavior`,
   `judge_criteria`, `flagged_claims[]`
 
 **Judge logic (MVP):** each output step is split into claim sentences. A
 claim is flagged if (a) it contains a number that never appears in the
-retrieved evidence, (b) no evidence is attached, or (c) its significant-word
-overlap with the evidence is below 0.35. Groundedness is the mean claim
-overlap. This is deterministic and testable; it is not an LLM judge and no
-accuracy is claimed for it.
+retrieved evidence, (b) it names an entity — a capitalised proper-noun
+phrase (including CamelCase brands) or an acronym — that never appears in
+the evidence (an invented-entity flag; the reason names the entity), (c) no
+evidence is attached, or (d) its significant-word overlap with the evidence
+is below 0.35. Each flag carries a `kind` (`invented_entity`,
+`unsupported_number`, `missing_evidence`, `low_overlap`), and `/metrics`
+breaks failures down by kind. Groundedness is the mean claim overlap. Entity
+detection is a capitalisation heuristic, not NER: it can miss lowercase
+invented names and can flag title-case phrasing. This is deterministic and
+testable; it is not an LLM judge and no accuracy is claimed for it.
 
 ## Run it (laptop)
 
@@ -98,9 +104,10 @@ pytest -q
 ```
 
 Tests cover trace/step ingestion, judge pass + flag behaviour (including
-numbers absent from evidence and missing evidence), regression-test
-creation, metrics, the seeded demo trace, dashboard serving, and SQLite
-persistence across restarts (10 tests).
+numbers and invented entities absent from evidence, entities supported by
+evidence, and missing evidence), regression-test creation, metrics
+(including the failure-kind breakdown), the seeded demo trace, dashboard
+serving, and SQLite persistence across restarts (17 tests).
 
 ## API examples
 

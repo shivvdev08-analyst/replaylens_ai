@@ -99,7 +99,7 @@ function renderSteps(t, showAll){
   $("steps").innerHTML = t.steps.map((s,i)=>{
     const j = s.judge_result;
     const cls = j && j.passed===false ? "flagged" : (j && j.passed===true ? "passed" : "");
-    const flags = j ? j.flagged_claims.map(f=>`<div class="flag">⚠ Unsupported claim: “${esc(f.claim)}”<br><span class="muted">${esc(f.reason)} · overlap ${esc(f.overlap)}</span></div>`).join("") : "";
+    const flags = j ? j.flagged_claims.map(f=>`<div class="flag">⚠ ${esc((f.kind||"unsupported_claim").replaceAll("_"," "))}: “${esc(f.claim)}”<br><span class="muted">${esc(f.reason)} · overlap ${esc(f.overlap)}</span></div>`).join("") : "";
     const score = j && j.groundedness_score!==null ? ` · groundedness ${j.groundedness_score}` : "";
     const ev = s.evidence_chunks.length ? `<div class="evidence"><b>Evidence</b>\n${s.evidence_chunks.map(esc).join("\n---\n")}</div>` : "";
     return `<div class="step ${cls} ${showAll?'shown':''}" data-i="${i}">

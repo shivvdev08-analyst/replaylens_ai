@@ -41,6 +41,9 @@ class FlaggedClaim(BaseModel):
     claim: str
     overlap: float
     reason: str
+    # unsupported_number | invented_entity | missing_evidence | low_overlap
+    # (default keeps judge results persisted before kinds existed readable)
+    kind: str = "unsupported_claim"
 
 
 class JudgeResult(BaseModel):
@@ -48,7 +51,7 @@ class JudgeResult(BaseModel):
     groundedness_score: Optional[float] = None  # None = not judged (non-output step)
     flagged_claims: list[FlaggedClaim] = Field(default_factory=list)
     passed: Optional[bool] = None
-    judge: str = "rule-based-v1"
+    judge: str = "rule-based-v2"
 
 
 class Step(BaseModel):
