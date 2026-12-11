@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Optional
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _id() -> str:
+    return uuid4().hex[:12]
+
+
+class StepType(str, Enum):
+    prompt = "prompt"
+    tool = "tool"
+    retrieval = "retrieval"
+    output = "output"
+
+
+class TraceCreate(BaseModel):
+    agent_name: str = Field(min_length=1)
+    input: str = Field(min_length=1)
+    status: str = "completed"
+
+
+class StepCreate(BaseModel):
+    type: StepType
+    content: str = Field(min_length=1)
+    evidence_chunks: list[str] = Field(default_factory=list)
+    latency_ms: float = Field(default=0, ge=0)
+    cost: float = Field(default=0, ge=0)  # estimated cost in USD, as reported by the agent
+
+
+class FlaggedClaim(BaseModel):
+    claim: str
+    overlap: float
+    reason: str
+
+
+class JudgeResult(BaseModel):
+    step_id: str
+    groundedness_score: Optional[float] = None  # None = not judged (non-output step)
+    flagged_claims: list[FlaggedClaim] = Field(default_factory=list)
+    passed: Optional[bool] = None
+    judge: str = "rule-based-v1"
+
+
+class Step(BaseModel):
+    id: str = Field(default_factory=_id)
+    trace_id: str
+    type: StepType
+    content: str
+    evidence_chunks: list[str] = Field(default_factory=list)
+    latency_ms: float = 0
+    cost: float = 0
+    created_at: datetime = Field(default_factory=_now)
+    judge_result: Optional[JudgeResult] = None
+
+
+class Trace(BaseModel):
+    id: str = Field(default_factory=_id)
+    agent_name: str
+    input: str
+    status: str = "completed"
+    created_at: datetime = Field(default_factory=_now)
+    steps: list[Step] = Field(default_factory=list)
+
+
+class RegressionTestCreate(BaseModel):
+    expected_behavior: Optional[str] = None
+    judge_criteria: Optional[str] = None
+
+
+class RegressionTest(BaseModel):
+    id: str = Field(default_factory=_id)
+    trace_id: str
+    agent_name: str
+    input: str
+    expected_behavior: str
+    judge_criteria: str
+    flagged_claims: list[str] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=_now)

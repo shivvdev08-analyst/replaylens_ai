@@ -1,0 +1,199 @@
+"""ReplayLens AI API.
+
+Run locally:
+    uvicorn app.main:app --reload
+Then open http://127.0.0.1:8000/ for the dashboard and /docs for the API.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .judge import RuleBasedJudge
+from .models import (
+    RegressionTest,
+    RegressionTestCreate,
+    Step,
+    StepCreate,
+    Trace,
+    TraceCreate,
+)
+from .seed import seed_demo
+from .store import SqliteStore, Store
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
+    """Build the app.
+
+    With ``db_path`` (or the REPLAYLENS_DB_PATH env var for the module-level
+    app) traces persist in SQLite across restarts; without it the store is
+    in-memory, which is what the tests use. The demo trace is seeded only
+    into an empty store, so restarts do not duplicate it.
+    """
+    app = FastAPI(
+        title="ReplayLens AI",
+        description=(
+            "Black-box recorder for AI agents: capture traces, replay steps, "
+            "judge groundedness against retrieved evidence, and convert "
+            "failures into regression tests. MVP — SQLite or in-memory "
+            "storage, deterministic rule-based judge."
+        ),
+        version="0.2.0",
+    )
+    store = SqliteStore(db_path) if db_path else Store()
+    judge = RuleBasedJudge()
+    if seed and not store.list_traces():
+        seed_demo(store)
+    app.state.store = store
+    app.state.judge = judge
+
+    def _trace_or_404(trace_id: str) -> Trace:
+        trace = store.get_trace(trace_id)
+        if trace is None:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        return trace
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"ok": True, "service": "replaylens-ai", "version": "0.2.0"}
+
+    @app.post("/traces", response_model=Trace, status_code=201)
+    def create_trace(payload: TraceCreate) -> Trace:
+        trace = Trace(
+            agent_name=payload.agent_name,
+            input=payload.input,
+            status=payload.status,
+        )
+        return store.add_trace(trace)
+
+    @app.get("/traces", response_model=list[Trace])
+    def list_traces() -> list[Trace]:
+        return store.list_traces()
+
+    @app.get("/traces/{trace_id}", response_model=Trace)
+    def get_trace(trace_id: str) -> Trace:
+        return _trace_or_404(trace_id)
+
+    @app.post("/traces/{trace_id}/steps", response_model=Step, status_code=201)
+    def add_step(trace_id: str, payload: StepCreate) -> Step:
+        _trace_or_404(trace_id)
+        step = Step(trace_id=trace_id, **payload.model_dump())
+        added = store.add_step(trace_id, step)
+        assert added is not None  # trace existence checked above
+        return added
+
+    @app.post("/traces/{trace_id}/judge", response_model=Trace)
+    def judge_trace(trace_id: str) -> Trace:
+        trace = _trace_or_404(trace_id)
+        for step in trace.steps:
+            step.judge_result = judge.judge_step(step)
+        flagged = any(
+            s.judge_result and s.judge_result.passed is False for s in trace.steps
+        )
+        trace.status = "flagged" if flagged else "passed"
+        return store.save_trace(trace)
+
+    @app.post(
+        "/traces/{trace_id}/regression-test",
+        response_model=RegressionTest,
+        status_code=201,
+    )
+    def create_regression_test(
+        trace_id: str, payload: RegressionTestCreate | None = None
+    ) -> RegressionTest:
+        trace = _trace_or_404(trace_id)
+        # Judge first if needed so flagged claims are known. Re-fetch after
+        # judging: with a persistent store the judged copy is a new object.
+        if any(s.judge_result is None for s in trace.steps):
+            trace = judge_trace(trace_id)
+        flagged_claims = [
+            flag.claim
+            for step in trace.steps
+            if step.judge_result
+            for flag in step.judge_result.flagged_claims
+        ]
+        payload = payload or RegressionTestCreate()
+        test = RegressionTest(
+            trace_id=trace.id,
+            agent_name=trace.agent_name,
+            input=trace.input,
+            expected_behavior=payload.expected_behavior
+            or (
+                "Agent answer must be fully supported by retrieved evidence; "
+                "it must not repeat the flagged unsupported claim(s)."
+            ),
+            judge_criteria=payload.judge_criteria
+            or (
+                "Every claim in the output overlaps retrieved evidence "
+                "(rule-based judge: no flagged claims, groundedness pass)."
+            ),
+            flagged_claims=flagged_claims,
+        )
+        return store.add_regression_test(test)
+
+    @app.get("/regression-tests", response_model=list[RegressionTest])
+    def list_regression_tests() -> list[RegressionTest]:
+        return store.list_regression_tests()
+
+    @app.get("/metrics")
+    def metrics() -> dict:
+        traces = store.list_traces()
+        steps = [s for t in traces for s in t.steps]
+        judged = [
+            s for s in steps
+            if s.judge_result and s.judge_result.passed is not None
+        ]
+        flagged_steps = [
+            s for s in judged if s.judge_result and s.judge_result.passed is False
+        ]
+        total_latency = sum(s.latency_ms for s in steps)
+        total_cost = sum(s.cost for s in steps)
+        return {
+            "total_traces": len(traces),
+            "total_steps": len(steps),
+            "judged_output_steps": len(judged),
+            "flagged_steps": len(flagged_steps),
+            "pass_rate": (
+                round((len(judged) - len(flagged_steps)) / len(judged), 3)
+                if judged else None
+            ),
+            "avg_latency_ms_per_step": (
+                round(total_latency / len(steps), 1) if steps else 0
+            ),
+            "total_cost_usd": round(total_cost, 6),
+            "avg_cost_per_trace_usd": (
+                round(total_cost / len(traces), 6) if traces else 0
+            ),
+            "regression_tests": len(store.list_regression_tests()),
+            "failure_types": {
+                "unsupported_claim": sum(
+                    len(s.judge_result.flagged_claims)
+                    for s in flagged_steps
+                    if s.judge_result
+                )
+            },
+        }
+
+    @app.get("/", include_in_schema=False)
+    def dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
+
+    if STATIC_DIR.exists():
+        app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    return app
+
+
+# The runnable app persists to SQLite by default (override the location
+# with REPLAYLENS_DB_PATH, or set it to ":memory:"-style throwaway use by
+# calling create_app() directly in tests).
+app = create_app(
+    seed=True,
+    db_path=os.environ.get("REPLAYLENS_DB_PATH", "replaylens.db"),
+)

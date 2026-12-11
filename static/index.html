@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ReplayLens AI — Agent Trace Replay</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --card:#141a30; --line:#263056; --text:#e8ecf8; --muted:#9aa6c7; --accent:#5eead4; --bad:#f87171; --good:#4ade80; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 8px; }
+  h1 { margin:0; font-size:26px; } h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-top:4px; }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 24px 32px; align-items:start; }
+  @media (max-width: 860px){ main{grid-template-columns:1fr;} }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:0 24px; }
+  .metric { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .metric b { font-size:20px; display:block; } .metric span{color:var(--muted);font-size:12px;}
+  .trace { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; cursor:pointer; }
+  .trace:hover, .trace.active { border-color:var(--accent); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; border:1px solid var(--line); color:var(--muted); }
+  .badge.flagged{color:var(--bad);border-color:var(--bad);} .badge.passed{color:var(--good);border-color:var(--good);}
+  .step { border-left:3px solid var(--line); padding:10px 14px; margin:0 0 12px 6px; opacity:.35; transition:opacity .3s; }
+  .step.shown { opacity:1; } .step.flagged{border-left-color:var(--bad);} .step.passed{border-left-color:var(--good);}
+  .step h4{margin:0 0 6px;text-transform:uppercase;font-size:12px;letter-spacing:.06em;color:var(--muted);}
+  .flag{background:rgba(248,113,113,.12);border:1px solid var(--bad);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px;}
+  .evidence{color:var(--muted);font-size:13px;background:rgba(255,255,255,.04);border-radius:8px;padding:8px 10px;margin-top:8px;white-space:pre-wrap;}
+  button{background:var(--accent);color:#06251f;border:0;border-radius:9px;padding:9px 14px;font-weight:650;cursor:pointer;margin-right:8px;}
+  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent);}
+  .muted{color:var(--muted);font-size:13px;} pre{white-space:pre-wrap;word-break:break-word;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Replay<span>Lens</span> AI</h1>
+  <div class="sub">The black-box recorder for AI agents — replay traces, judge groundedness, turn failures into regression tests. <span class="badge">MVP · local demo data</span></div>
+</header>
+<section class="metrics" id="metrics"></section>
+<main>
+  <section class="card">
+    <h3>Traces</h3>
+    <div id="traces" class="muted">Loading…</div>
+  </section>
+  <section class="card">
+    <h3 id="detail-title">Select a trace</h3>
+    <p class="muted" id="detail-input"></p>
+    <div style="margin:12px 0">
+      <button id="replay" class="secondary" disabled>▶ Replay steps</button>
+      <button id="judge" disabled>Judge trace</button>
+      <button id="regression" class="secondary" disabled>Create regression test</button>
+    </div>
+    <div id="steps"></div>
+    <pre id="result" class="muted"></pre>
+  </section>
+</main>
+<script>
+let current = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function loadMetrics(){
+  const m = await (await fetch("/metrics")).json();
+  const items = [
+    [m.total_traces,"traces"],[m.total_steps,"steps"],
+    [m.flagged_steps,"flagged steps"],
+    [m.pass_rate === null ? "—" : Math.round(m.pass_rate*100)+"%","judge pass rate"],
+    [m.avg_latency_ms_per_step+" ms","avg latency / step"],
+    ["$"+m.total_cost_usd,"total est. cost"],
+    [m.regression_tests,"regression tests"],
+  ];
+  $("metrics").innerHTML = items.map(([v,l])=>`<div class="metric"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+}
+
+async function loadTraces(){
+  const traces = await (await fetch("/traces")).json();
+  $("traces").innerHTML = traces.length ? traces.map(t=>`
+    <div class="trace ${current===t.id?'active':''}" onclick="selectTrace('${t.id}')">
+      <b>${esc(t.agent_name)}</b> <span class="badge ${esc(t.status)}">${esc(t.status)}</span>
+      <div class="muted">${esc(t.input)}</div>
+      <div class="muted">${t.steps.length} steps · ${new Date(t.created_at).toLocaleString()}</div>
+    </div>`).join("") : "No traces yet. POST one to /traces.";
+  if (!current && traces.length) selectTrace(traces[0].id);
+}
+
+async function selectTrace(id){
+  current = id;
+  const t = await (await fetch("/traces/"+id)).json();
+  $("detail-title").textContent = t.agent_name;
+  $("detail-input").textContent = "Input: " + t.input + " · Status: " + t.status;
+  ["replay","judge","regression"].forEach(b=>$(b).disabled=false);
+  renderSteps(t, true);
+  loadTracesActive();
+}
+function loadTracesActive(){
+  document.querySelectorAll(".trace").forEach(el=>el.classList.remove("active"));
+}
+function renderSteps(t, showAll){
+  $("steps").innerHTML = t.steps.map((s,i)=>{
+    const j = s.judge_result;
+    const cls = j && j.passed===false ? "flagged" : (j && j.passed===true ? "passed" : "");
+    const flags = j ? j.flagged_claims.map(f=>`<div class="flag">⚠ Unsupported claim: “${esc(f.claim)}”<br><span class="muted">${esc(f.reason)} · overlap ${esc(f.overlap)}</span></div>`).join("") : "";
+    const score = j && j.groundedness_score!==null ? ` · groundedness ${j.groundedness_score}` : "";
+    const ev = s.evidence_chunks.length ? `<div class="evidence"><b>Evidence</b>\n${s.evidence_chunks.map(esc).join("\n---\n")}</div>` : "";
+    return `<div class="step ${cls} ${showAll?'shown':''}" data-i="${i}">
+      <h4>${i+1}. ${esc(s.type)} · ${esc(s.latency_ms)} ms · $${esc(s.cost)}${score}</h4>
+      <div>${esc(s.content)}</div>${ev}${flags}</div>`;
+  }).join("");
+}
+$("replay").onclick = async () => {
+  const t = await (await fetch("/traces/"+current)).json();
+  renderSteps(t, false);
+  const els = [...document.querySelectorAll(".step")];
+  els.forEach((el,i)=> setTimeout(()=>el.classList.add("shown"), 450*(i+1)));
+};
+$("judge").onclick = async () => {
+  await fetch(`/traces/${current}/judge`, {method:"POST"});
+  await selectTrace(current); await loadMetrics();
+};
+$("regression").onclick = async () => {
+  const r = await fetch(`/traces/${current}/regression-test`, {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+  const test = await r.json();
+  $("result").textContent = "Regression test created:\n" + JSON.stringify(test, null, 2);
+  await loadMetrics();
+};
+loadMetrics(); loadTraces();
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+# ReplayLens AI
+
+**The black-box recorder for AI agents.**
+
+ReplayLens AI records every agent run as a replayable trace — prompts, tool
+calls, retrieved documents, model outputs, latency and cost — then judges
+each output step against its retrieved evidence, flags unsupported claims,
+and turns failures into regression tests.
+
+> **Honest status:** MVP, built and runnable locally. SQLite persistence
+> (standard library; in-memory store for tests), deterministic rule-based
+> judge, seeded demo data. No users, no revenue, no
+> production deployment, and no judge-accuracy claims. An LLM-as-judge is a
+> planned plug-in behind the same interface, not part of this MVP.
+
+## Why
+
+Companies are shipping LLM agents, but when an agent gives a wrong answer,
+takes a wrong action, or costs too much, teams cannot see exactly what
+happened step by step. ReplayLens makes agent runs inspectable: replay the
+trace, see the flagged step and its evidence, then convert the failure into
+a regression test so it stays fixed.
+
+It builds on the same ideas as VERITAS (evidence-grounded document QA) and
+SafeGen AI (Generate → Judge → Repair evaluation).
+
+## Architecture
+
+```
+Agent / demo script
+      │  POST /traces, POST /traces/{id}/steps
+      ▼
+FastAPI backend (app/main.py)
+  ├── Store (app/store.py)        SQLite traces/steps/regression tests
+  │                               (in-memory variant used by tests)
+  ├── Judge (app/judge.py)        deterministic evidence-overlap judge
+  │                               (LLMJudge plug-in point, same interface)
+  └── Seed (app/seed.py)          demo document-QA trace with a real failure
+      │
+      ▼
+Dashboard (static/index.html)     trace list, step replay, flagged claims,
+                                  metrics, judge + regression-test actions
+```
+
+**Data model**
+
+- `Trace`: `id`, `agent_name`, `input`, `status`, `created_at`, `steps[]`
+- `Step`: `id`, `trace_id`, `type` (`prompt` | `tool` | `retrieval` |
+  `output`), `content`, `evidence_chunks[]`, `latency_ms`, `cost`,
+  `judge_result`
+- `JudgeResult`: `groundedness_score`, `flagged_claims[]` (claim, overlap,
+  reason), `passed`
+- `RegressionTest`: `trace_id`, `input`, `expected_behavior`,
+  `judge_criteria`, `flagged_claims[]`
+
+**Judge logic (MVP):** each output step is split into claim sentences. A
+claim is flagged if (a) it contains a number that never appears in the
+retrieved evidence, (b) no evidence is attached, or (c) its significant-word
+overlap with the evidence is below 0.35. Groundedness is the mean claim
+overlap. This is deterministic and testable; it is not an LLM judge and no
+accuracy is claimed for it.
+
+## Run it (laptop)
+
+Requires Python 3.10+.
+
+```bash
+cd replaylens-ai
+python -m venv .venv
+# Windows:  .venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open:
+
+- Dashboard: http://127.0.0.1:8000/
+- API docs (Swagger): http://127.0.0.1:8000/docs
+
+Traces persist in a local SQLite file (`replaylens.db` by default; set
+`REPLAYLENS_DB_PATH` to choose another location), so traces, judge results,
+and regression tests survive restarts. Delete the file to start fresh.
+
+The seeded demo trace (document QA agent) loads automatically into an empty
+database (it is not duplicated on restart): one grounded
+answer and one answer claiming a 90-day refund window that contradicts the
+30-day evidence. Click **Judge trace** to see the unsupported claim flagged,
+**Replay steps** to step through the timeline, and **Create regression
+test** to convert the failure into a test case.
+
+## Run tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+Tests cover trace/step ingestion, judge pass + flag behaviour (including
+numbers absent from evidence and missing evidence), regression-test
+creation, metrics, the seeded demo trace, dashboard serving, and SQLite
+persistence across restarts (10 tests).
+
+## API examples
+
+```bash
+# Create a trace
+curl -X POST http://127.0.0.1:8000/traces \
+  -H "Content-Type: application/json" \
+  -d '{"agent_name":"document-qa-agent","input":"What is the refund policy?"}'
+
+# Add an output step with retrieved evidence (use the returned trace id)
+curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/steps \
+  -H "Content-Type: application/json" \
+  -d '{
+        "type":"output",
+        "content":"Customers can request a full refund within 30 days of purchase.",
+        "evidence_chunks":["Refund policy: customers can request a full refund within 30 days of purchase."],
+        "latency_ms":640,
+        "cost":0.0021
+      }'
+
+# Judge the trace, convert a failure to a regression test, view metrics
+curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/judge
+curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/regression-test \
+  -H "Content-Type: application/json" -d '{}'
+curl http://127.0.0.1:8000/metrics
+curl http://127.0.0.1:8000/traces
+```
+
+| Endpoint | Description |
+|---|---|
+| `POST /traces` | Create a trace |
+| `POST /traces/{id}/steps` | Append a prompt/tool/retrieval/output step |
+| `GET /traces` | List traces |
+| `GET /traces/{id}` | Get one trace with steps |
+| `POST /traces/{id}/judge` | Judge every step; sets trace status passed/flagged |
+| `POST /traces/{id}/regression-test` | Convert trace (and its flagged claims) into a regression test |
+| `GET /regression-tests` | List regression tests |
+| `GET /metrics` | Totals, pass rate, avg latency, cost, failure types |
+| `GET /health` | Health check |
+
+## Roadmap (not built yet)
+
+- PostgreSQL persistence (swap `SqliteStore` for a PostgreSQL repository
+  behind the same store interface)
+- LLM-as-judge implementation behind the `Judge` interface
+  (groundedness, relevance, instruction-following)
+- Next.js frontend, auth, multi-agent comparison views
+- Live demo agent that emits traces to the API
+- Docker / deployment
+
+## Resume bullet (honest)
+
+**ReplayLens AI — AI Agent Observability and Evaluation Platform**
+MVP (local) | Python, FastAPI, SQLite, JavaScript, Rule-Based Evaluation, RAG Evaluation
+
+Built a black-box recorder for AI agents: captures prompts, tool calls,
+retrieved evidence, latency and cost as replayable traces, judges each output
+step for groundedness against retrieved chunks, flags unsupported claims, and
+converts failures into regression tests; FastAPI backend, dashboard UI, and
+automated tests.
