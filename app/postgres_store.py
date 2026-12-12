@@ -2,17 +2,27 @@
 
 Opt-in via REPLAYLENS_DATABASE_URL (see app/main.py); SQLite stays the
 zero-dependency default for local runs. Requires the optional ``psycopg``
-driver (requirements-postgres.txt) — imported lazily so the default
-install never needs it. JSON payloads (evidence chunks, judge results,
-flagged claims) live in JSONB columns; timestamps are TIMESTAMPTZ; steps
-carry an explicit sequence so replay order is stable, exactly as in the
-SQLite store. Search/filter narrows candidates in SQL (ILIKE over trace/step columns
-and JSONB text, indexes below) and then verifies exactly with
-filter_traces(), so results match the other stores by construction.
+driver with its pool extra (requirements-postgres.txt) — imported lazily
+so the default install never needs it. JSON payloads (evidence chunks,
+judge results, flagged claims) live in JSONB columns; timestamps are
+TIMESTAMPTZ; steps carry an explicit sequence so replay order is stable,
+exactly as in the SQLite store. Search/filter narrows candidates in SQL
+(ILIKE over trace/step columns and JSONB text, indexes below) and then
+verifies exactly with filter_traces(), so results match the other stores
+by construction.
+
+Connections come from a psycopg ConnectionPool (min/max sizes via
+REPLAYLENS_PG_POOL_MIN / REPLAYLENS_PG_POOL_MAX, defaults 1/5), so
+concurrent requests no longer serialise on one locked connection. Each
+operation checks out a connection for one transaction: the pool context
+manager commits on success and rolls back on error. Appending a step
+takes a per-trace advisory transaction lock before computing the next
+sequence, so concurrent appends to the same trace cannot collide on
+sequence numbers (the old single-connection lock used to hide that race).
 """
 from __future__ import annotations
 
-import threading
+import os
 
 from .models import (
     JudgeResult,
@@ -73,43 +83,109 @@ CREATE TABLE IF NOT EXISTS regression_runs (
 );
 """
 
+DEFAULT_POOL_MIN = 1
+DEFAULT_POOL_MAX = 5
 
-def _connect(database_url: str):
+
+def _validate_pool_sizes(min_size: int, max_size: int) -> tuple[int, int]:
+    if min_size < 0:
+        raise ValueError(
+            f"PostgreSQL pool min_size must be >= 0, got {min_size}")
+    if max_size < 1:
+        raise ValueError(
+            f"PostgreSQL pool max_size must be >= 1, got {max_size}")
+    if min_size > max_size:
+        raise ValueError(
+            f"PostgreSQL pool min_size ({min_size}) must not exceed "
+            f"max_size ({max_size})")
+    return min_size, max_size
+
+
+def pool_sizes_from_env(env: dict | None = None) -> tuple[int, int]:
+    """Pool (min, max) from REPLAYLENS_PG_POOL_MIN/_MAX, defaults 1/5.
+
+    Invalid values fail fast at startup with the variable named, rather
+    than silently falling back — a typo'd pool size is an operator error
+    worth surfacing.
+    """
+    env = os.environ if env is None else env
+    sizes = []
+    for var, default in (("REPLAYLENS_PG_POOL_MIN", DEFAULT_POOL_MIN),
+                         ("REPLAYLENS_PG_POOL_MAX", DEFAULT_POOL_MAX)):
+        raw = env.get(var)
+        if raw is None or raw.strip() == "":
+            sizes.append(default)
+            continue
+        try:
+            sizes.append(int(raw))
+        except ValueError:
+            raise ValueError(
+                f"{var} must be an integer, got {raw!r}") from None
+    return _validate_pool_sizes(sizes[0], sizes[1])
+
+
+def _make_pool(database_url: str, min_size: int, max_size: int):
     try:
-        import psycopg
         from psycopg.rows import dict_row
-    except ImportError as exc:  # pragma: no cover - exercised via message test
+        from psycopg_pool import ConnectionPool
+    except ImportError as exc:
         raise RuntimeError(
-            "REPLAYLENS_DATABASE_URL is set but the psycopg driver is not "
-            "installed; run: pip install -r requirements-postgres.txt"
+            "REPLAYLENS_DATABASE_URL is set but the psycopg driver (with "
+            "its pool extra) is not installed; run: "
+            "pip install -r requirements-postgres.txt"
         ) from exc
-    return psycopg.connect(database_url, row_factory=dict_row)
+    pool = ConnectionPool(
+        database_url,
+        min_size=min_size,
+        max_size=max_size,
+        kwargs={"row_factory": dict_row},
+        open=True,
+    )
+    # Fail fast at startup if the database is unreachable, as the old
+    # single-connection store did, instead of on the first request.
+    pool.wait(timeout=15)
+    return pool
 
 
 class PostgresStore:
     """PostgreSQL store behind the same method interface as SqliteStore.
 
-    One connection guarded by a lock, mirroring SqliteStore: correct for
-    the single-process MVP; a connection pool is the scaling step, not a
-    semantic change.
+    Backed by a connection pool: each method runs in its own transaction
+    on a checked-out connection, so reads and writes for different
+    traces proceed concurrently up to the pool's max size; extra callers
+    wait for a free connection instead of failing.
     """
 
     name = "postgresql"
 
-    def __init__(self, database_url: str, connect=None) -> None:
-        self._lock = threading.Lock()
-        self._conn = (connect or _connect)(database_url)
-        with self._lock, self._conn.cursor() as cur:
+    def __init__(self, database_url: str, *, pool=None,
+                 min_size: int | None = None,
+                 max_size: int | None = None) -> None:
+        env_min, env_max = pool_sizes_from_env()
+        self._min_size, self._max_size = _validate_pool_sizes(
+            env_min if min_size is None else min_size,
+            env_max if max_size is None else max_size,
+        )
+        self._pool = pool if pool is not None else _make_pool(
+            database_url, self._min_size, self._max_size)
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(_SCHEMA)
-        self._conn.commit()
+
+    @property
+    def pool_info(self) -> dict:
+        """Configured pool bounds, surfaced on /health (never credentials)."""
+        return {"min_size": self._min_size, "max_size": self._max_size}
+
+    def pool_stats(self) -> dict:
+        """Live pool counters from psycopg (size, idle, waiting, ...)."""
+        return self._pool.get_stats()
 
     # -- writes ---------------------------------------------------------
     def add_trace(self, trace: Trace) -> Trace:
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             self._upsert_trace(cur, trace)
             for seq, step in enumerate(trace.steps):
                 self._upsert_step(cur, step, seq)
-        self._conn.commit()
         return trace
 
     def save_trace(self, trace: Trace) -> Trace:
@@ -117,23 +193,26 @@ class PostgresStore:
         return self.add_trace(trace)
 
     def add_step(self, trace_id: str, step: Step) -> Step | None:
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT 1 FROM traces WHERE id = %s", (trace_id,))
             if cur.fetchone() is None:
-                self._conn.rollback()
                 return None
+            # Serialise concurrent appends to this trace (only) so two
+            # pooled connections cannot assign the same sequence. The
+            # lock is transaction-scoped: released on commit/rollback.
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))", (trace_id,))
             cur.execute(
                 "SELECT COUNT(*) AS n FROM steps WHERE trace_id = %s",
                 (trace_id,),
             )
             self._upsert_step(cur, step, cur.fetchone()["n"])
-        self._conn.commit()
         return step
 
     def add_regression_test(self, test: RegressionTest) -> RegressionTest:
         from psycopg.types.json import Jsonb
 
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO regression_tests VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
                 "ON CONFLICT(id) DO UPDATE SET "
@@ -146,13 +225,12 @@ class PostgresStore:
                     Jsonb(test.flagged_claims), test.created_at,
                 ),
             )
-        self._conn.commit()
         return test
 
     def add_regression_run(self, run: RegressionRun) -> RegressionRun:
         from psycopg.types.json import Jsonb
 
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO regression_runs VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                 "ON CONFLICT(id) DO UPDATE SET passed=EXCLUDED.passed, "
@@ -166,7 +244,6 @@ class PostgresStore:
                     run.passed, run.created_at,
                 ),
             )
-        self._conn.commit()
         return run
 
     def _upsert_trace(self, cur, trace: Trace) -> None:
@@ -199,43 +276,36 @@ class PostgresStore:
 
     # -- reads ----------------------------------------------------------
     def get_trace(self, trace_id: str) -> Trace | None:
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT * FROM traces WHERE id = %s", (trace_id,))
             row = cur.fetchone()
             if row is None:
-                self._conn.rollback()
                 return None
-            trace = self._trace_from_row(cur, row)
-        self._conn.rollback()  # read-only: end the transaction
-        return trace
+            return self._trace_from_row(cur, row)
 
     def list_traces(self) -> list[Trace]:
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT * FROM traces ORDER BY created_at DESC")
-            traces = [self._trace_from_row(cur, r) for r in cur.fetchall()]
-        self._conn.rollback()
-        return traces
+            return [self._trace_from_row(cur, r) for r in cur.fetchall()]
 
     def search_traces(self, **filters) -> list[Trace]:
         """Newest-first matches: SQL narrows, filter_traces verifies."""
         where, params = build_trace_search_sql("postgres", **filters)
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 f"SELECT * FROM traces{where} ORDER BY created_at DESC",
                 params,
             )
             candidates = [self._trace_from_row(cur, r)
                           for r in cur.fetchall()]
-        self._conn.rollback()  # read-only: end the transaction
         return filter_traces(candidates, **filters)
 
     def list_regression_tests(self) -> list[RegressionTest]:
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT * FROM regression_tests ORDER BY created_at"
             )
             rows = cur.fetchall()
-        self._conn.rollback()
         return [
             RegressionTest(
                 id=r["id"], trace_id=r["trace_id"],
@@ -262,10 +332,9 @@ class PostgresStore:
         if regression_test_id is not None:
             query += " WHERE regression_test_id = %s"
             params = (regression_test_id,)
-        with self._lock, self._conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(query + " ORDER BY created_at", params)
             rows = cur.fetchall()
-        self._conn.rollback()
         return [
             RegressionRun(
                 id=r["id"], regression_test_id=r["regression_test_id"],
@@ -302,5 +371,4 @@ class PostgresStore:
         )
 
     def close(self) -> None:
-        with self._lock:
-            self._conn.close()
+        self._pool.close()

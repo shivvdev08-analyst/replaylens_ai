@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.4.0 full-stack application, built and runnable locally
+> **Honest status:** v1.5.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -156,11 +156,17 @@ and regression tests survive restarts. Delete the file to start fresh.
 **PostgreSQL (optional):** `pip install -r requirements-postgres.txt`,
 then set `REPLAYLENS_DATABASE_URL=postgresql://user:pass@host:5432/dbname`
 before starting; it takes precedence over the SQLite path and `GET
-/health` reports `"store": "postgresql"`. Same tables and semantics
-(JSONB payloads, TIMESTAMPTZ, explicit step sequence); one locked
-connection, so it suits a single process — pooling is a later scaling
-step. Verified locally against PostgreSQL 16 (integration tests +
-demo agent over HTTP); no hosted deployment is claimed.
+/health` reports `"store": "postgresql"` plus the pool bounds. Same
+tables and semantics (JSONB payloads, TIMESTAMPTZ, explicit step
+sequence); connections come from a psycopg connection pool
+(`REPLAYLENS_PG_POOL_MIN`/`REPLAYLENS_PG_POOL_MAX`, defaults 1/5,
+invalid values fail fast at startup), so concurrent requests run in
+parallel transactions instead of serialising on one locked connection.
+Appending a step takes a per-trace advisory transaction lock before
+assigning its sequence number, so concurrent appends to the same trace
+cannot collide. Verified locally against PostgreSQL 16 (integration
+tests including concurrent appends through a 3-connection pool, plus
+the demo agent over HTTP); no hosted deployment is claimed.
 
 **Trace search** (`GET /traces?q=...&agent_name=...&status=...&
 flagged_only=...`) is pushed into SQL in both database stores: escaped
@@ -247,7 +253,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(96 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter; the 2 PostgreSQL integration tests skip unless
+(108 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -312,8 +318,6 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 
 ## Roadmap (not built yet)
 
-- PostgreSQL connection pooling (the current PostgreSQL store is
-  single-connection; SQL-side search push-down is done)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
 - Demo agent backed by a real LLM (the current one is deterministic)
@@ -322,7 +326,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.4.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.5.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

@@ -71,7 +71,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.4.0",
+        version="1.5.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -102,9 +102,13 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "1.4.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.5.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
+        pool_info = getattr(store, "pool_info", None)
+        if pool_info is not None:  # PostgreSQL store only
+            body["pool"] = pool_info
+        return body
 
     @app.post("/traces", response_model=Trace, status_code=201)
     def create_trace(payload: TraceCreate) -> Trace:

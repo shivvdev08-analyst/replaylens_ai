@@ -1,4 +1,4 @@
 -r requirements.txt
 # Optional: only needed when REPLAYLENS_DATABASE_URL points at PostgreSQL.
 # The default SQLite/in-memory install does not need a driver.
-psycopg[binary]>=3.1
+psycopg[pool,binary]>=3.1
