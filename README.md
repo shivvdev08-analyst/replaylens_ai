@@ -44,8 +44,10 @@ FastAPI backend (app/main.py)
       │
       ▼
 Dashboard (static/index.html)     searchable/filterable trace list, step
-                                  replay, flagged claims, metrics,
-                                  judge + regression-test actions
+                                  replay, flagged claims, metrics with
+                                  failure-kind breakdown bars, per-trace
+                                  summary (latency/cost/flagged/judge),
+                                  regression-test runner + run history
 ```
 
 **Data model**
@@ -120,7 +122,11 @@ tests section, paste a candidate answer from a fixed agent/prompt and
 **Run regression test**: it passes only if the judge passes the candidate
 against the original trace's evidence and it repeats none of the originally
 flagged claims. ReplayLens does not call the agent itself — the candidate
-answer is supplied by you — and every run is persisted.
+answer is supplied by you — and every run is persisted and shown in the
+test's run history. The dashboard also shows a failure-kind breakdown
+(flagged claims by kind, from `/metrics`) and a per-trace summary strip
+(total latency, estimated cost, flagged-claim count, average
+groundedness, and which judge ran).
 
 ## Run tests
 
@@ -137,7 +143,8 @@ stores), regression-test creation and running (fixed candidate passes,
 repeated bad claim fails, explicit vs default evidence, run history,
 SQLite persistence), metrics (including the failure-kind
 breakdown), the seeded demo trace, dashboard serving, and SQLite
-persistence across restarts (39 tests).
+persistence across restarts, and the dashboard insight panels
+(failure breakdown, trace summary, run history) (43 tests).
 
 ## API examples
 

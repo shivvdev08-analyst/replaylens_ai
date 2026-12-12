@@ -50,7 +50,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
             "failures into regression tests. MVP — SQLite or in-memory "
             "storage, rule-based judge by default, optional LLM judge."
         ),
-        version="0.6.0",
+        version="0.7.0",
     )
     store = SqliteStore(db_path) if db_path else Store()
     judge = judge if judge is not None else build_judge()
@@ -67,7 +67,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.6.0",
+        return {"ok": True, "service": "replaylens-ai", "version": "0.7.0",
                 "judge": judge.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
