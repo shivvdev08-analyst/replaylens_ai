@@ -10,9 +10,9 @@ capitalisation heuristic, not NER: it can miss lowercase invented names and
 can flag title-case phrasing, which is why the reason names the entity.
 
 This is NOT an LLM judge and makes no accuracy claim. The `Judge` protocol
-below is the plug-in point: an LLM-as-judge implementation can implement the
-same `judge_step(step) -> JudgeResult` interface later (e.g. calling a model
-to score groundedness/relevance) without changing the API or storage.
+below is the plug-in point: `app/llm_judge.py` implements the same
+`judge_step(step) -> JudgeResult` interface against any OpenAI-compatible
+endpoint, with this judge as its fallback.
 """
 from __future__ import annotations
 
@@ -215,12 +215,3 @@ class RuleBasedJudge:
         )
 
 
-class LLMJudge:
-    """Plug-in point for a future LLM-as-judge. Not implemented in the MVP."""
-
-    name = "llm-judge (not implemented)"
-
-    def judge_step(self, step: Step) -> JudgeResult:  # pragma: no cover
-        raise NotImplementedError(
-            "LLM judge is a future plug-in; the MVP uses RuleBasedJudge."
-        )

@@ -41,7 +41,7 @@ class FlaggedClaim(BaseModel):
     claim: str
     overlap: float
     reason: str
-    # unsupported_number | invented_entity | missing_evidence | low_overlap
+    # unsupported_number | invented_entity | missing_evidence | low_overlap | llm_flagged
     # (default keeps judge results persisted before kinds existed readable)
     kind: str = "unsupported_claim"
 

@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .judge import RuleBasedJudge
+from .llm_judge import build_judge
 from .models import (
     RegressionTest,
     RegressionTestCreate,
@@ -28,13 +28,16 @@ from .store import SqliteStore, Store
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
+def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None) -> FastAPI:
     """Build the app.
 
     With ``db_path`` (or the REPLAYLENS_DB_PATH env var for the module-level
     app) traces persist in SQLite across restarts; without it the store is
     in-memory, which is what the tests use. The demo trace is seeded only
-    into an empty store, so restarts do not duplicate it.
+    into an empty store, so restarts do not duplicate it. ``judge`` defaults
+    to build_judge(): rule-based unless REPLAYLENS_JUDGE=llm is configured
+    (see app/llm_judge.py), in which case LLM judging falls back to the
+    rule-based judge on any provider failure.
     """
     app = FastAPI(
         title="ReplayLens AI",
@@ -42,12 +45,12 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
             "Black-box recorder for AI agents: capture traces, replay steps, "
             "judge groundedness against retrieved evidence, and convert "
             "failures into regression tests. MVP — SQLite or in-memory "
-            "storage, deterministic rule-based judge."
+            "storage, rule-based judge by default, optional LLM judge."
         ),
-        version="0.3.0",
+        version="0.4.0",
     )
     store = SqliteStore(db_path) if db_path else Store()
-    judge = RuleBasedJudge()
+    judge = judge if judge is not None else build_judge()
     if seed and not store.list_traces():
         seed_demo(store)
     app.state.store = store
@@ -61,7 +64,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.3.0"}
+        return {"ok": True, "service": "replaylens-ai", "version": "0.4.0",
+                "judge": judge.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
     def create_trace(payload: TraceCreate) -> Trace:
@@ -130,8 +134,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
             ),
             judge_criteria=payload.judge_criteria
             or (
-                "Every claim in the output overlaps retrieved evidence "
-                "(rule-based judge: no flagged claims, groundedness pass)."
+                "Every claim in the output is supported by retrieved evidence "
+                "(configured judge: no flagged claims, groundedness pass)."
             ),
             flagged_claims=flagged_claims,
         )
@@ -188,7 +192,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None) -> FastAPI:
                     )
                     for kind in (
                         "invented_entity", "unsupported_number",
-                        "missing_evidence", "low_overlap",
+                        "missing_evidence", "low_overlap", "llm_flagged",
                     )
                 },
             },

@@ -9,9 +9,12 @@ and turns failures into regression tests.
 
 > **Honest status:** MVP, built and runnable locally. SQLite persistence
 > (standard library; in-memory store for tests), deterministic rule-based
-> judge, seeded demo data. No users, no revenue, no
-> production deployment, and no judge-accuracy claims. An LLM-as-judge is a
-> planned plug-in behind the same interface, not part of this MVP.
+> judge by default, seeded demo data. An optional provider-agnostic
+> LLM-as-judge (any OpenAI-compatible endpoint, configured via `.env`) is
+> implemented behind the same interface with automatic fallback to the
+> rule-based judge; it is unit-tested with a fake transport and has not
+> been verified against a live provider. No users, no revenue, no
+> production deployment, and no judge-accuracy claims.
 
 ## Why
 
@@ -34,7 +37,8 @@ FastAPI backend (app/main.py)
   ├── Store (app/store.py)        SQLite traces/steps/regression tests
   │                               (in-memory variant used by tests)
   ├── Judge (app/judge.py)        deterministic evidence-overlap judge
-  │                               (LLMJudge plug-in point, same interface)
+  ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
+  │                               via .env; falls back to rule-based
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
       │
       ▼
@@ -60,11 +64,24 @@ phrase (including CamelCase brands) or an acronym — that never appears in
 the evidence (an invented-entity flag; the reason names the entity), (c) no
 evidence is attached, or (d) its significant-word overlap with the evidence
 is below 0.35. Each flag carries a `kind` (`invented_entity`,
-`unsupported_number`, `missing_evidence`, `low_overlap`), and `/metrics`
+`unsupported_number`, `missing_evidence`, `low_overlap`, `llm_flagged`),
+and `/metrics`
 breaks failures down by kind. Groundedness is the mean claim overlap. Entity
 detection is a capitalisation heuristic, not NER: it can miss lowercase
 invented names and can flag title-case phrasing. This is deterministic and
-testable; it is not an LLM judge and no accuracy is claimed for it.
+testable, and no accuracy is claimed for it.
+
+**Optional LLM judge:** copy `.env.example` to `.env` (gitignored) and set
+`REPLAYLENS_JUDGE=llm`, `REPLAYLENS_LLM_BASE_URL`, and
+`REPLAYLENS_LLM_MODEL` (plus `REPLAYLENS_LLM_API_KEY` unless the endpoint
+is a local server). Any OpenAI-compatible chat-completions endpoint works
+(Groq, OpenAI, OpenRouter, Ollama, ...); it is called with the standard
+library only, no provider SDK. `GET /health` names the active judge. If
+the provider times out, errors, or returns malformed JSON, judging falls
+back to the rule-based judge and the result's `judge` field says so
+(e.g. `rule-based-v2 (llm fallback: TimeoutError)`) — a trace never
+claims LLM judging that did not happen. Incomplete LLM configuration
+also leaves the rule-based judge in place.
 
 ## Run it (laptop)
 
@@ -105,9 +122,10 @@ pytest -q
 
 Tests cover trace/step ingestion, judge pass + flag behaviour (including
 numbers and invented entities absent from evidence, entities supported by
-evidence, and missing evidence), regression-test creation, metrics
+evidence, and missing evidence), LLM-judge configuration/parsing/fallback
+(fake transport, no network), regression-test creation, metrics
 (including the failure-kind breakdown), the seeded demo trace, dashboard
-serving, and SQLite persistence across restarts (17 tests).
+serving, and SQLite persistence across restarts (27 tests).
 
 ## API examples
 
@@ -152,8 +170,8 @@ curl http://127.0.0.1:8000/traces
 
 - PostgreSQL persistence (swap `SqliteStore` for a PostgreSQL repository
   behind the same store interface)
-- LLM-as-judge implementation behind the `Judge` interface
-  (groundedness, relevance, instruction-following)
+- Verify the LLM judge against a live provider; extend it to relevance
+  and instruction-following scores
 - Next.js frontend, auth, multi-agent comparison views
 - Live demo agent that emits traces to the API
 - Docker / deployment
@@ -161,10 +179,11 @@ curl http://127.0.0.1:8000/traces
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-MVP (local) | Python, FastAPI, SQLite, JavaScript, Rule-Based Evaluation, RAG Evaluation
+MVP (local) | Python, FastAPI, SQLite, JavaScript, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
-converts failures into regression tests; FastAPI backend, dashboard UI, and
-automated tests.
+converts failures into regression tests; FastAPI backend, dashboard UI,
+automated tests, and an optional provider-agnostic LLM judge (`.env`-configured,
+rule-based fallback).
