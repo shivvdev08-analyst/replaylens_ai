@@ -8,6 +8,55 @@ from pathlib import Path
 from .models import JudgeResult, RegressionTest, Step, StepType, Trace
 
 
+def filter_traces(
+    traces: list[Trace],
+    q: str | None = None,
+    agent_name: str | None = None,
+    status: str | None = None,
+    flagged_only: bool = False,
+) -> list[Trace]:
+    """Apply search/filter criteria to traces, preserving input order.
+
+    ``q`` is a case-insensitive substring matched against the agent name,
+    trace input, every step's content and evidence chunks, and flagged
+    claim text/reasons — so searching "90 days" finds the trace whose
+    judge flagged that claim. ``agent_name`` is a case-insensitive
+    substring, ``status`` an exact (case-insensitive) match, and
+    ``flagged_only`` keeps traces with at least one judged-failed step.
+    All supplied criteria must match (AND). Filtering runs in Python over
+    the loaded traces: correct and identical for both stores at MVP
+    scale; pushing it into SQL is a later optimisation, not a semantic
+    change.
+    """
+    needle = q.strip().lower() if q else None
+    agent_needle = agent_name.strip().lower() if agent_name else None
+    status_needle = status.strip().lower() if status else None
+
+    def matches(trace: Trace) -> bool:
+        if agent_needle and agent_needle not in trace.agent_name.lower():
+            return False
+        if status_needle and trace.status.lower() != status_needle:
+            return False
+        if flagged_only and not any(
+            s.judge_result and s.judge_result.passed is False
+            for s in trace.steps
+        ):
+            return False
+        if needle:
+            haystacks = [trace.agent_name, trace.input]
+            for step in trace.steps:
+                haystacks.append(step.content)
+                haystacks.extend(step.evidence_chunks)
+                if step.judge_result:
+                    for flag in step.judge_result.flagged_claims:
+                        haystacks.extend([flag.claim, flag.reason])
+            if not any(needle in h.lower() for h in haystacks):
+                return False
+        return True
+
+    return [t for t in traces if matches(t)]
+
+
 class Store:
     """In-memory store. Fast and dependency-free; data is lost on restart.
 
@@ -38,6 +87,10 @@ class Store:
         return sorted(
             self._traces.values(), key=lambda t: t.created_at, reverse=True
         )
+
+    def search_traces(self, **filters) -> list[Trace]:
+        """Newest-first traces matching filter_traces() criteria."""
+        return filter_traces(self.list_traces(), **filters)
 
     def add_step(self, trace_id: str, step: Step) -> Step | None:
         with self._lock:
@@ -186,6 +239,10 @@ class SqliteStore:
                 "SELECT * FROM traces ORDER BY created_at DESC"
             ).fetchall()
             return [self._trace_from_row(r) for r in rows]
+
+    def search_traces(self, **filters) -> list[Trace]:
+        """Newest-first traces matching filter_traces() criteria."""
+        return filter_traces(self.list_traces(), **filters)
 
     def list_regression_tests(self) -> list[RegressionTest]:
         with self._lock:

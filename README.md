@@ -42,8 +42,9 @@ FastAPI backend (app/main.py)
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
       │
       ▼
-Dashboard (static/index.html)     trace list, step replay, flagged claims,
-                                  metrics, judge + regression-test actions
+Dashboard (static/index.html)     searchable/filterable trace list, step
+                                  replay, flagged claims, metrics,
+                                  judge + regression-test actions
 ```
 
 **Data model**
@@ -123,9 +124,10 @@ pytest -q
 Tests cover trace/step ingestion, judge pass + flag behaviour (including
 numbers and invented entities absent from evidence, entities supported by
 evidence, and missing evidence), LLM-judge configuration/parsing/fallback
-(fake transport, no network), regression-test creation, metrics
-(including the failure-kind breakdown), the seeded demo trace, dashboard
-serving, and SQLite persistence across restarts (27 tests).
+(fake transport, no network), trace search/filter/pagination (both
+stores), regression-test creation, metrics (including the failure-kind
+breakdown), the seeded demo trace, dashboard serving, and SQLite
+persistence across restarts (32 tests).
 
 ## API examples
 
@@ -152,13 +154,20 @@ curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/regression-test \
   -H "Content-Type: application/json" -d '{}'
 curl http://127.0.0.1:8000/metrics
 curl http://127.0.0.1:8000/traces
+# Search/filter traces (all parameters optional, combined with AND):
+#   q            case-insensitive substring over agent name, input, step
+#                content, evidence chunks, and flagged claims
+#   agent_name   case-insensitive substring; status  exact match
+#   flagged_only true = at least one judged-failed step
+#   limit (1-200) / offset  pagination over newest-first results
+curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ```
 
 | Endpoint | Description |
 |---|---|
 | `POST /traces` | Create a trace |
 | `POST /traces/{id}/steps` | Append a prompt/tool/retrieval/output step |
-| `GET /traces` | List traces |
+| `GET /traces` | List traces newest first; optional `q`, `agent_name`, `status`, `flagged_only`, `limit`, `offset` search/filter/pagination |
 | `GET /traces/{id}` | Get one trace with steps |
 | `POST /traces/{id}/judge` | Judge every step; sets trace status passed/flagged |
 | `POST /traces/{id}/regression-test` | Convert trace (and its flagged claims) into a regression test |

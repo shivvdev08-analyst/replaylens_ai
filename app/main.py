@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -47,7 +47,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
             "failures into regression tests. MVP — SQLite or in-memory "
             "storage, rule-based judge by default, optional LLM judge."
         ),
-        version="0.4.0",
+        version="0.5.0",
     )
     store = SqliteStore(db_path) if db_path else Store()
     judge = judge if judge is not None else build_judge()
@@ -64,7 +64,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.4.0",
+        return {"ok": True, "service": "replaylens-ai", "version": "0.5.0",
                 "judge": judge.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
@@ -77,8 +77,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
         return store.add_trace(trace)
 
     @app.get("/traces", response_model=list[Trace])
-    def list_traces() -> list[Trace]:
-        return store.list_traces()
+    def list_traces(
+        q: str | None = Query(
+            default=None,
+            description="Case-insensitive substring matched against agent "
+            "name, input, step content, evidence, and flagged claims.",
+        ),
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent-name substring."
+        ),
+        status: str | None = Query(
+            default=None,
+            description="Exact trace status, e.g. completed/passed/flagged.",
+        ),
+        flagged_only: bool = Query(
+            default=False,
+            description="Only traces with at least one judged-failed step.",
+        ),
+        limit: int | None = Query(default=None, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+    ) -> list[Trace]:
+        """List traces newest first, optionally searched/filtered/paginated.
+
+        With no parameters this returns every trace, as before.
+        """
+        traces = store.search_traces(
+            q=q, agent_name=agent_name, status=status,
+            flagged_only=flagged_only,
+        )
+        if limit is None:
+            return traces[offset:]
+        return traces[offset:offset + limit]
 
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:
