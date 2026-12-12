@@ -30,10 +30,11 @@ def filter_traces(
     judge flagged that claim. ``agent_name`` is a case-insensitive
     substring, ``status`` an exact (case-insensitive) match, and
     ``flagged_only`` keeps traces with at least one judged-failed step.
-    All supplied criteria must match (AND). Filtering runs in Python over
-    the loaded traces: correct and identical for both stores at MVP
-    scale; pushing it into SQL is a later optimisation, not a semantic
-    change.
+    All supplied criteria must match (AND). This function is the exact
+    semantic definition: the in-memory store applies it directly, and
+    the SQLite/PostgreSQL stores first narrow candidates in SQL (see
+    build_trace_search_sql) and then verify with this function, so SQL
+    push-down can only change speed, never results.
     """
     needle = q.strip().lower() if q else None
     agent_needle = agent_name.strip().lower() if agent_name else None
@@ -62,6 +63,100 @@ def filter_traces(
         return True
 
     return [t for t in traces if matches(t)]
+
+
+def _like_pattern(value: str) -> str:
+    """Substring LIKE pattern with %, _ and \\ escaped to literals."""
+    escaped = (
+        value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+    return f"%{escaped}%"
+
+
+def _q_is_sql_safe(q: str) -> bool:
+    """True if a q substring survives JSON serialisation unchanged.
+
+    Evidence chunks and judge results are searched as JSON text in SQL.
+    A plain printable-ASCII needle without quotes/backslashes appears
+    verbatim inside the JSON encoding of any string containing it, so
+    the SQL match is a superset of the exact match. Anything else
+    (quotes, backslashes, non-ASCII that json.dumps would \\u-escape)
+    is left to the exact Python verification pass instead of risking
+    a missed candidate.
+    """
+    return all(32 <= ord(c) < 127 and c not in '"\\' for c in q)
+
+
+def build_trace_search_sql(
+    dialect: str,
+    q: str | None = None,
+    agent_name: str | None = None,
+    status: str | None = None,
+    flagged_only: bool = False,
+) -> tuple[str, list]:
+    """WHERE clause (possibly empty) + params narrowing trace candidates.
+
+    ``dialect`` is "sqlite" (?) or "postgres" (%s). The clause is a
+    superset filter: every trace filter_traces() would keep is kept,
+    but JSON-text matches may add false positives (e.g. q matching a
+    JSON key), which the caller's exact verification removes. LIKE
+    wildcards in user input are escaped, so searching "%" finds a
+    literal percent sign, not everything. SQLite case folding uses a
+    registered replaylens_lower() Python function (exact str.lower,
+    including non-ASCII); PostgreSQL uses ILIKE.
+    """
+    ph = "?" if dialect == "sqlite" else "%s"
+
+    def like(column: str) -> str:
+        if dialect == "sqlite":
+            return (
+                f"replaylens_lower({column}) LIKE "
+                f"replaylens_lower({ph}) ESCAPE '\\'"
+            )
+        return f"{column} ILIKE {ph} ESCAPE '\\'"
+
+    conditions: list[str] = []
+    params: list = []
+    if agent_name and agent_name.strip():
+        conditions.append(like("traces.agent_name"))
+        params.append(_like_pattern(agent_name.strip()))
+    if status and status.strip():
+        if dialect == "sqlite":
+            conditions.append(
+                f"replaylens_lower(traces.status) = "
+                f"replaylens_lower({ph})"
+            )
+        else:
+            conditions.append(f"lower(traces.status) = lower({ph})")
+        params.append(status.strip())
+    if flagged_only:
+        if dialect == "sqlite":
+            failed = "json_extract(s.judge_result, '$.passed') = 0"
+        else:
+            failed = "(s.judge_result ->> 'passed') = 'false'"
+        conditions.append(
+            "EXISTS (SELECT 1 FROM steps s WHERE s.trace_id = traces.id "
+            f"AND s.judge_result IS NOT NULL AND {failed})"
+        )
+    if q and q.strip() and _q_is_sql_safe(q.strip()):
+        pattern = _like_pattern(q.strip())
+        if dialect == "sqlite":
+            step_cols = ["s.content", "s.evidence_chunks", "s.judge_result"]
+        else:
+            step_cols = [
+                "s.content",
+                "s.evidence_chunks::text",
+                "s.judge_result::text",
+            ]
+        step_match = " OR ".join(like(c) for c in step_cols)
+        conditions.append(
+            f"({like('traces.agent_name')} OR {like('traces.input')} OR "
+            "EXISTS (SELECT 1 FROM steps s WHERE s.trace_id = traces.id "
+            f"AND ({step_match})))"
+        )
+        params.extend([pattern] * 5)
+    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+    return where, params
 
 
 class Store:
@@ -170,6 +265,12 @@ CREATE TABLE IF NOT EXISTS regression_runs (
     passed INTEGER NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_traces_status_created
+    ON traces(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_traces_agent_name
+    ON traces(agent_name);
+CREATE INDEX IF NOT EXISTS idx_steps_trace_sequence
+    ON steps(trace_id, sequence);
 CREATE TABLE IF NOT EXISTS regression_tests (
     id TEXT PRIMARY KEY,
     trace_id TEXT NOT NULL,
@@ -200,6 +301,12 @@ class SqliteStore:
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        # Exact Python str.lower for SQL case folding (SQLite LOWER is
+        # ASCII-only); used by build_trace_search_sql.
+        self._conn.create_function(
+            "replaylens_lower", 1,
+            lambda v: v.lower() if isinstance(v, str) else v,
+        )
         with self._lock, self._conn:
             self._conn.executescript(_SCHEMA)
 
@@ -285,8 +392,15 @@ class SqliteStore:
             return [self._trace_from_row(r) for r in rows]
 
     def search_traces(self, **filters) -> list[Trace]:
-        """Newest-first traces matching filter_traces() criteria."""
-        return filter_traces(self.list_traces(), **filters)
+        """Newest-first matches: SQL narrows, filter_traces verifies."""
+        where, params = build_trace_search_sql("sqlite", **filters)
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT * FROM traces{where} ORDER BY created_at DESC",
+                params,
+            ).fetchall()
+            candidates = [self._trace_from_row(r) for r in rows]
+        return filter_traces(candidates, **filters)
 
     def list_regression_tests(self) -> list[RegressionTest]:
         with self._lock:

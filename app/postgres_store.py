@@ -6,8 +6,9 @@ driver (requirements-postgres.txt) — imported lazily so the default
 install never needs it. JSON payloads (evidence chunks, judge results,
 flagged claims) live in JSONB columns; timestamps are TIMESTAMPTZ; steps
 carry an explicit sequence so replay order is stable, exactly as in the
-SQLite store. Search/filter still runs in Python via filter_traces()
-(MVP scale; SQL push-down is a later optimisation, not a semantic change).
+SQLite store. Search/filter narrows candidates in SQL (ILIKE over trace/step columns
+and JSONB text, indexes below) and then verifies exactly with
+filter_traces(), so results match the other stores by construction.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from .models import (
     StepType,
     Trace,
 )
-from .store import filter_traces
+from .store import build_trace_search_sql, filter_traces
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS traces (
@@ -43,6 +44,12 @@ CREATE TABLE IF NOT EXISTS steps (
     created_at TIMESTAMPTZ NOT NULL,
     judge_result JSONB
 );
+CREATE INDEX IF NOT EXISTS idx_traces_status_created
+    ON traces(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_traces_agent_name
+    ON traces(agent_name);
+CREATE INDEX IF NOT EXISTS idx_steps_trace_sequence
+    ON steps(trace_id, sequence);
 CREATE TABLE IF NOT EXISTS regression_tests (
     id TEXT PRIMARY KEY,
     trace_id TEXT NOT NULL,
@@ -210,8 +217,17 @@ class PostgresStore:
         return traces
 
     def search_traces(self, **filters) -> list[Trace]:
-        """Newest-first traces matching filter_traces() criteria."""
-        return filter_traces(self.list_traces(), **filters)
+        """Newest-first matches: SQL narrows, filter_traces verifies."""
+        where, params = build_trace_search_sql("postgres", **filters)
+        with self._lock, self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT * FROM traces{where} ORDER BY created_at DESC",
+                params,
+            )
+            candidates = [self._trace_from_row(cur, r)
+                          for r in cur.fetchall()]
+        self._conn.rollback()  # read-only: end the transaction
+        return filter_traces(candidates, **filters)
 
     def list_regression_tests(self) -> list[RegressionTest]:
         with self._lock, self._conn.cursor() as cur:

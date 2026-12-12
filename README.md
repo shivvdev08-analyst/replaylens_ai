@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.3.0 full-stack application, built and runnable locally
+> **Honest status:** v1.4.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -42,7 +42,8 @@ Agent / demo script (examples/demo_agent.py)
       │  POST /traces, POST /traces/{id}/steps
       ▼
 FastAPI backend (app/main.py)
-  ├── Store (app/store.py)        SQLite traces/steps/regression tests
+  ├── Store (app/store.py)        SQLite traces/steps/regression tests,
+  │                               SQL search push-down + indexes
   │                               (in-memory variant used by tests)
   ├── PostgresStore               optional PostgreSQL backend, same
   │   (app/postgres_store.py)     interface, JSONB payloads
@@ -161,6 +162,17 @@ connection, so it suits a single process — pooling is a later scaling
 step. Verified locally against PostgreSQL 16 (integration tests +
 demo agent over HTTP); no hosted deployment is claimed.
 
+**Trace search** (`GET /traces?q=...&agent_name=...&status=...&
+flagged_only=...`) is pushed into SQL in both database stores: escaped
+`LIKE`/`ILIKE` over agent/input/step content and the evidence and
+judge-result JSON text, a JSON `passed=false` check for flagged-only,
+and indexes on status/created-at, agent name, and step sequence. The
+SQL clause only narrows candidates; results are then verified with the
+exact Python filter that defines the semantics, so searching for a
+literal `%`, `_`, a quoted phrase, or non-ASCII text returns exactly
+what the in-memory store returns (pinned by equivalence tests against
+both SQLite and a real PostgreSQL).
+
 **API-key auth (optional, off by default):** set `REPLAYLENS_API_KEY`
 (environment or `.env`) and every API route requires that key as
 `X-API-Key: <key>` or `Authorization: Bearer <key>` (constant-time
@@ -235,7 +247,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(71 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, and Docker/Compose configuration invariants; the 2 PostgreSQL integration tests skip unless
+(96 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter; the 2 PostgreSQL integration tests skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -300,8 +312,8 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 
 ## Roadmap (not built yet)
 
-- PostgreSQL connection pooling / SQL-side search push-down (the current
-  PostgreSQL store is single-connection, filtering in Python like SQLite)
+- PostgreSQL connection pooling (the current PostgreSQL store is
+  single-connection; SQL-side search push-down is done)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
 - Demo agent backed by a real LLM (the current one is deterministic)
@@ -310,7 +322,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.3.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.4.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
