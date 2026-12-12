@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -65,7 +66,18 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="0.9.0",
+        version="1.0.0",
+    )
+    # The Next.js frontend runs on its own dev origin (localhost:3000);
+    # allow it (and 127.0.0.1) to call this API from the browser.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ],
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
     store = build_store(db_path=db_path, database_url=database_url)
     judge = judge if judge is not None else build_judge()
@@ -82,7 +94,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.9.0",
+        return {"ok": True, "service": "replaylens-ai", "version": "1.0.0",
                 "judge": judge.name, "store": store.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)

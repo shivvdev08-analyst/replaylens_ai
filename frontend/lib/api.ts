@@ -1,0 +1,140 @@
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "http://127.0.0.1:8000";
+
+export interface FlaggedClaim {
+  claim: string;
+  overlap: number;
+  reason: string;
+  kind: string;
+}
+
+export interface JudgeResult {
+  step_id: string;
+  groundedness_score: number | null;
+  flagged_claims: FlaggedClaim[];
+  passed: boolean | null;
+  judge: string;
+}
+
+export interface Step {
+  id: string;
+  trace_id: string;
+  type: "prompt" | "tool" | "retrieval" | "output";
+  content: string;
+  evidence_chunks: string[];
+  latency_ms: number;
+  cost: number;
+  created_at: string;
+  judge_result: JudgeResult | null;
+}
+
+export interface Trace {
+  id: string;
+  agent_name: string;
+  input: string;
+  status: string;
+  created_at: string;
+  steps: Step[];
+}
+
+export interface RegressionTest {
+  id: string;
+  trace_id: string;
+  agent_name: string;
+  input: string;
+  expected_behavior: string;
+  judge_criteria: string;
+  flagged_claims: string[];
+  created_at: string;
+}
+
+export interface RegressionRun {
+  id: string;
+  regression_test_id: string;
+  trace_id: string;
+  content: string;
+  evidence_chunks: string[];
+  judge_result: JudgeResult;
+  repeated_flagged_claims: string[];
+  passed: boolean;
+  created_at: string;
+}
+
+export interface Health {
+  ok: boolean;
+  service: string;
+  version: string;
+  judge: string;
+  store: string;
+}
+
+export interface Metrics {
+  total_traces: number;
+  total_steps: number;
+  judged_output_steps: number;
+  flagged_steps: number;
+  pass_rate: number | null;
+  avg_latency_ms_per_step: number;
+  total_cost_usd: number;
+  avg_cost_per_trace_usd: number;
+  regression_tests: number;
+  regression_runs: number;
+  regression_runs_passed: number;
+  failure_types: Record<string, number>;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach the ReplayLens API at ${API_URL}. Start the backend first: uvicorn app.main:app --reload (from the repository root), then reload this page.`
+    );
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`API ${res.status} on ${path}${body ? `: ${body}` : ""}`);
+  }
+  return (await res.json()) as T;
+}
+
+export interface TraceFilters {
+  q?: string;
+  status?: string;
+  flaggedOnly?: boolean;
+}
+
+export const api = {
+  health: () => request<Health>("/health"),
+  metrics: () => request<Metrics>("/metrics"),
+  traces: (filters: TraceFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set("q", filters.q.trim());
+    if (filters.status) params.set("status", filters.status);
+    if (filters.flaggedOnly) params.set("flagged_only", "true");
+    const qs = params.toString();
+    return request<Trace[]>(`/traces${qs ? `?${qs}` : ""}`);
+  },
+  trace: (id: string) => request<Trace>(`/traces/${id}`),
+  judgeTrace: (id: string) =>
+    request<Trace>(`/traces/${id}/judge`, { method: "POST" }),
+  createRegressionTest: (traceId: string) =>
+    request<RegressionTest>(`/traces/${traceId}/regression-test`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  regressionTests: () => request<RegressionTest[]>("/regression-tests"),
+  runRegressionTest: (testId: string, content: string) =>
+    request<RegressionRun>(`/regression-tests/${testId}/run`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+  regressionRuns: (testId: string) =>
+    request<RegressionRun[]>(`/regression-tests/${testId}/runs`),
+};

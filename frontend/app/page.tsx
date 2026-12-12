@@ -1,0 +1,566 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  API_URL,
+  api,
+  type Health,
+  type Metrics,
+  type RegressionRun,
+  type RegressionTest,
+  type Trace,
+} from "@/lib/api";
+
+function fmtDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+}
+
+function flaggedCount(trace: Trace): number {
+  return trace.steps.reduce(
+    (n, s) => n + (s.judge_result?.flagged_claims.length ?? 0),
+    0
+  );
+}
+
+export default function Home() {
+  const [health, setHealth] = useState<Health | null>(null);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [traces, setTraces] = useState<Trace[]>([]);
+  const [tests, setTests] = useState<RegressionTest[]>([]);
+  const [runs, setRuns] = useState<Record<string, RegressionRun[]>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+
+  const selected = useMemo(
+    () => traces.find((t) => t.id === selectedId) ?? traces[0] ?? null,
+    [traces, selectedId]
+  );
+
+  const refresh = useCallback(async () => {
+    const [h, m, t, rt] = await Promise.all([
+      api.health(),
+      api.metrics(),
+      api.traces({ q: query, status, flaggedOnly }),
+      api.regressionTests(),
+    ]);
+    setHealth(h);
+    setMetrics(m);
+    setTraces(t);
+    setTests(rt);
+    const histories = await Promise.all(
+      rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
+    );
+    setRuns(Object.fromEntries(histories));
+  }, [query, status, flaggedOnly]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        await refresh();
+        if (!cancelled) setError(null);
+      } catch (e) {
+        if (!cancelled)
+          setError(e instanceof Error ? e.message : "Failed to load data.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  async function act(key: string, fn: () => Promise<string>) {
+    setBusy(key);
+    setNotice(null);
+    try {
+      const message = await fn();
+      await refresh();
+      setNotice(message);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const failureKinds = useMemo(() => {
+    if (!metrics) return [];
+    return Object.entries(metrics.failure_types)
+      .filter(([kind]) => kind !== "unsupported_claim")
+      .sort((a, b) => b[1] - a[1]);
+  }, [metrics]);
+  const maxFailure = Math.max(1, ...failureKinds.map(([, n]) => n));
+
+  const selectedSummary = useMemo(() => {
+    if (!selected) return null;
+    const judged = selected.steps
+      .map((s) => s.judge_result)
+      .filter((j) => j && j.groundedness_score !== null);
+    return {
+      latency: selected.steps.reduce((n, s) => n + s.latency_ms, 0),
+      cost: selected.steps.reduce((n, s) => n + s.cost, 0),
+      flagged: flaggedCount(selected),
+      groundedness: judged.length
+        ? judged.reduce((n, j) => n + (j!.groundedness_score ?? 0), 0) /
+          judged.length
+        : null,
+      judge: judged[0]?.judge ?? health?.judge ?? "—",
+    };
+  }, [selected, health]);
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="logo" aria-hidden>
+            RL
+          </div>
+          <div>
+            <h1>ReplayLens AI</h1>
+            <p>
+              The black-box recorder for AI agents — replay traces, judge
+              groundedness, turn failures into regression tests.
+            </p>
+          </div>
+        </div>
+        <div className="health" title={`API: ${API_URL}`}>
+          <span className={`dot${health ? "" : " down"}`} />
+          {health ? (
+            <>
+              <span>
+                API <b>v{health.version}</b>
+              </span>
+              <span>
+                store <b>{health.store}</b>
+              </span>
+              <span>
+                judge <b>{health.judge}</b>
+              </span>
+            </>
+          ) : (
+            <span>API not reachable at {API_URL}</span>
+          )}
+        </div>
+      </header>
+
+      {error && (
+        <div className="banner" role="alert">
+          <strong>Backend unavailable.</strong> {error} The seeded demo trace
+          loads automatically once the API is up; run{" "}
+          <code>python examples/demo_agent.py</code> afterwards to record a
+          grounded and a hallucinated run.
+        </div>
+      )}
+      {notice && (
+        <div className="banner" style={{ borderColor: "rgba(61,220,151,.5)", background: "rgba(61,220,151,.08)", color: "#c9f5e2" }}>
+          {notice}
+        </div>
+      )}
+
+      <section className="metrics" aria-label="Metrics">
+        <div className="metric">
+          <div className="label">Traces</div>
+          <div className="value">{metrics?.total_traces ?? "—"}</div>
+          <div className="sub">{metrics?.total_steps ?? 0} steps recorded</div>
+        </div>
+        <div className="metric">
+          <div className="label">Judge pass rate</div>
+          <div className="value">
+            {metrics?.pass_rate === null || metrics?.pass_rate === undefined
+              ? "—"
+              : `${Math.round(metrics.pass_rate * 100)}%`}
+          </div>
+          <div className="sub">
+            {metrics?.judged_output_steps ?? 0} output steps judged,{" "}
+            {metrics?.flagged_steps ?? 0} flagged
+          </div>
+        </div>
+        <div className="metric">
+          <div className="label">Avg latency / step</div>
+          <div className="value">
+            {metrics ? `${metrics.avg_latency_ms_per_step} ms` : "—"}
+          </div>
+          <div className="sub">as reported by the agent</div>
+        </div>
+        <div className="metric">
+          <div className="label">Total cost</div>
+          <div className="value">
+            {metrics ? `$${metrics.total_cost_usd.toFixed(4)}` : "—"}
+          </div>
+          <div className="sub">
+            {metrics
+              ? `$${metrics.avg_cost_per_trace_usd.toFixed(4)} avg per trace`
+              : ""}
+          </div>
+        </div>
+        <div className="metric">
+          <div className="label">Regression tests</div>
+          <div className="value">{metrics?.regression_tests ?? "—"}</div>
+          <div className="sub">
+            {metrics?.regression_runs_passed ?? 0}/
+            {metrics?.regression_runs ?? 0} runs passed
+          </div>
+        </div>
+      </section>
+
+      <div className="grid">
+        <div className="stack">
+          <section className="panel">
+            <h2>Traces</h2>
+            <p className="hint">
+              Every recorded agent run, newest first. Search covers agent
+              name, input, step content, evidence, and flagged claims.
+            </p>
+            <div className="filters">
+              <div className="row">
+                <input
+                  type="search"
+                  placeholder="Search traces, evidence, claims…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search traces"
+                />
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  aria-label="Filter by status"
+                >
+                  <option value="">All statuses</option>
+                  <option value="completed">Completed</option>
+                  <option value="passed">Passed</option>
+                  <option value="flagged">Flagged</option>
+                </select>
+              </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={flaggedOnly}
+                  onChange={(e) => setFlaggedOnly(e.target.checked)}
+                />
+                Flagged only (judge found unsupported claims)
+              </label>
+            </div>
+            {loading ? (
+              <p className="empty">Loading traces…</p>
+            ) : traces.length === 0 ? (
+              <p className="empty">
+                No traces match. Clear the filters, or record a run with{" "}
+                <code>python examples/demo_agent.py</code> while the backend
+                is running.
+              </p>
+            ) : (
+              <div className="trace-list">
+                {traces.map((trace) => (
+                  <button
+                    key={trace.id}
+                    className={`trace-card${selected?.id === trace.id ? " active" : ""}`}
+                    onClick={() => setSelectedId(trace.id)}
+                  >
+                    <span className="top">
+                      <span className="agent">{trace.agent_name}</span>
+                      <span className={`badge ${trace.status}`}>{trace.status}</span>
+                    </span>
+                    <span className="input">{trace.input}</span>
+                    <span className="meta">
+                      <span>{trace.steps.length} steps</span>
+                      <span>{flaggedCount(trace)} flagged claims</span>
+                      <span>{fmtDate(trace.created_at)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="panel">
+            <h2>Failure kinds</h2>
+            <p className="hint">
+              Flagged claims by kind, across all judged traces. Invented
+              entities and unsupported numbers are the classic hallucination
+              signatures.
+            </p>
+            {failureKinds.every(([, n]) => n === 0) ? (
+              <p className="empty">
+                No flagged claims yet — judge a trace to populate this
+                breakdown.
+              </p>
+            ) : (
+              <div className="bars">
+                {failureKinds.map(([kind, n]) => (
+                  <div className="bar-row" key={kind}>
+                    <span className="name">{kind.replace(/_/g, " ")}</span>
+                    <span className="bar-track">
+                      <span
+                        className="bar-fill"
+                        style={{ display: "block", width: `${(n / maxFailure) * 100}%` }}
+                      />
+                    </span>
+                    <span className="count">{n}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="stack">
+          <section className="panel">
+            <h2>Trace replay</h2>
+            {!selected ? (
+              <p className="empty">
+                Select a trace to replay its steps — prompt, tool calls,
+                retrieval, and output with the evidence each claim was judged
+                against.
+              </p>
+            ) : (
+              <>
+                <p className="hint" style={{ marginBottom: 0 }}>
+                  <strong style={{ color: "var(--text)" }}>{selected.agent_name}</strong>{" "}
+                  · {fmtDate(selected.created_at)} ·{" "}
+                  <span className={`badge ${selected.status}`}>{selected.status}</span>
+                </p>
+                <p className="content" style={{ lineHeight: 1.6, margin: "10px 0 0" }}>
+                  {selected.input}
+                </p>
+                {selectedSummary && (
+                  <div className="summary-strip">
+                    <span>
+                      latency <b>{selectedSummary.latency.toFixed(0)} ms</b>
+                    </span>
+                    <span>
+                      cost <b>${selectedSummary.cost.toFixed(4)}</b>
+                    </span>
+                    <span>
+                      flagged claims <b>{selectedSummary.flagged}</b>
+                    </span>
+                    <span>
+                      groundedness{" "}
+                      <b>
+                        {selectedSummary.groundedness === null
+                          ? "not judged"
+                          : selectedSummary.groundedness.toFixed(2)}
+                      </b>
+                    </span>
+                    <span>
+                      judge <b>{selectedSummary.judge}</b>
+                    </span>
+                  </div>
+                )}
+                <div className="actions">
+                  <button
+                    className="btn primary"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act("judge", async () => {
+                        const judged = await api.judgeTrace(selected.id);
+                        setSelectedId(judged.id);
+                        return judged.status === "flagged"
+                          ? `Judge flagged ${flaggedCount(judged)} unsupported claim(s) in this trace.`
+                          : "Judge passed every output step in this trace.";
+                      })
+                    }
+                  >
+                    {busy === "judge" ? "Judging…" : "Judge trace"}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act("regression", async () => {
+                        const test = await api.createRegressionTest(selected.id);
+                        return `Regression test created from this trace (${test.flagged_claims.length} flagged claim(s) captured). Verify a fixed answer below.`;
+                      })
+                    }
+                  >
+                    {busy === "regression"
+                      ? "Creating…"
+                      : "Create regression test"}
+                  </button>
+                </div>
+
+                <div className="timeline">
+                  {selected.steps.map((step, i) => (
+                    <div className={`step ${step.type}`} key={step.id}>
+                      <div className="node">{i + 1}</div>
+                      <div className="body">
+                        <div className="head">
+                          <span className="type">{step.type}</span>
+                          <span className="nums">
+                            {step.latency_ms.toFixed(0)} ms · $
+                            {step.cost.toFixed(4)}
+                          </span>
+                        </div>
+                        <p className="content">{step.content}</p>
+                        {step.evidence_chunks.length > 0 && (
+                          <div className="evidence">
+                            <span className="label">Retrieved evidence</span>
+                            {step.evidence_chunks.map((chunk, j) => (
+                              <div className="chunk" key={j}>
+                                {chunk}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {step.judge_result && (
+                          <div className="judge">
+                            <div className="line">
+                              {step.judge_result.passed === null ? (
+                                <span className="badge">not judged</span>
+                              ) : step.judge_result.passed ? (
+                                <span className="badge ok">grounded</span>
+                              ) : (
+                                <span className="badge fail">flagged</span>
+                              )}
+                              {step.judge_result.groundedness_score !== null && (
+                                <span>
+                                  groundedness{" "}
+                                  <b style={{ color: "var(--text)" }}>
+                                    {step.judge_result.groundedness_score.toFixed(2)}
+                                  </b>
+                                </span>
+                              )}
+                              <span>by {step.judge_result.judge}</span>
+                            </div>
+                            {step.judge_result.groundedness_score !== null && (
+                              <div className="score-bar">
+                                <div
+                                  style={{
+                                    width: `${Math.round(step.judge_result.groundedness_score * 100)}%`,
+                                  }}
+                                />
+                              </div>
+                            )}
+                            {step.judge_result.flagged_claims.length > 0 && (
+                              <div className="flags">
+                                {step.judge_result.flagged_claims.map((flag, j) => (
+                                  <div className="flag" key={j}>
+                                    <div className="row">
+                                      <span className="badge kind">
+                                        {flag.kind.replace(/_/g, " ")}
+                                      </span>
+                                      <span style={{ color: "var(--muted)", fontSize: 12 }}>
+                                        evidence overlap {flag.overlap.toFixed(2)}
+                                      </span>
+                                    </div>
+                                    <div className="claim">“{flag.claim}”</div>
+                                    <div className="reason">{flag.reason}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="panel">
+            <h2>Regression tests</h2>
+            <p className="hint">
+              Failures converted into tests. Paste a candidate answer from a
+              fixed agent or prompt: it passes only if the judge passes it
+              against the original evidence and it repeats none of the
+              originally flagged claims. ReplayLens does not call the agent
+              itself.
+            </p>
+            {tests.length === 0 ? (
+              <p className="empty">
+                No regression tests yet. Judge a flagged trace, then choose
+                “Create regression test”.
+              </p>
+            ) : (
+              tests.map((test) => (
+                <article className="test-card" key={test.id}>
+                  <h3>{test.agent_name}</h3>
+                  <p className="q">{test.input}</p>
+                  <p className="expect">{test.expected_behavior}</p>
+                  {test.flagged_claims.length > 0 && (
+                    <div className="claim-chips">
+                      {test.flagged_claims.map((claim, i) => (
+                        <span className="chip" key={i}>
+                          must not repeat: “{claim}”
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="run-box">
+                    <textarea
+                      placeholder="Paste the candidate answer from the fixed agent…"
+                      value={candidates[test.id] ?? ""}
+                      onChange={(e) =>
+                        setCandidates((c) => ({ ...c, [test.id]: e.target.value }))
+                      }
+                      aria-label={`Candidate answer for ${test.agent_name} regression test`}
+                    />
+                    <div>
+                      <button
+                        className="btn primary small"
+                        disabled={busy !== null || !(candidates[test.id] ?? "").trim()}
+                        onClick={() =>
+                          act(`run-${test.id}`, async () => {
+                            const run = await api.runRegressionTest(
+                              test.id,
+                              (candidates[test.id] ?? "").trim()
+                            );
+                            return run.passed
+                              ? "Regression run passed — candidate is grounded and repeats no flagged claim."
+                              : `Regression run failed — ${run.judge_result.flagged_claims.length} flagged claim(s)${run.repeated_flagged_claims.length ? ", including a repeat of the original failure" : ""}.`;
+                          })
+                        }
+                      >
+                        {busy === `run-${test.id}` ? "Running…" : "Run regression test"}
+                      </button>
+                    </div>
+                  </div>
+                  {(runs[test.id] ?? []).length > 0 && (
+                    <div className="run-history">
+                      {(runs[test.id] ?? []).map((run) => (
+                        <div className="run-row" key={run.id}>
+                          <div>
+                            <div className="cand">{run.content}</div>
+                            <div className="when">
+                              {fmtDate(run.created_at)} · groundedness{" "}
+                              {run.judge_result.groundedness_score?.toFixed(2) ?? "—"}
+                              {run.repeated_flagged_claims.length > 0 &&
+                                ` · repeated ${run.repeated_flagged_claims.length} flagged claim(s)`}
+                            </div>
+                          </div>
+                          <span className={`badge ${run.passed ? "ok" : "fail"}`}>
+                            {run.passed ? "passed" : "failed"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))
+            )}
+          </section>
+        </div>
+      </div>
+
+      <p className="footer">
+        ReplayLens AI v1.0.0 · Next.js frontend talking to the FastAPI backend
+        at {API_URL} (set <code>NEXT_PUBLIC_API_URL</code> to change it). Local
+        MVP — no production deployment, users, or judge-accuracy claims. The
+        rule-based judge is deterministic; the optional LLM judge is
+        configured server-side via <code>.env</code>.
+      </p>
+    </main>
+  );
+}

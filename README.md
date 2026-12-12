@@ -7,7 +7,9 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** MVP, built and runnable locally. SQLite persistence
+> **Honest status:** v1.0.0 full-stack application, built and runnable locally
+> (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
+> original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
 > PostgreSQL persistence behind the same store interface (verified
 > against a local PostgreSQL 16; not a hosted/production deployment),
@@ -46,13 +48,16 @@ FastAPI backend (app/main.py)
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
   │                               via .env; falls back to rule-based
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
-      │
+      │  REST API + CORS for localhost:3000
       ▼
-Dashboard (static/index.html)     searchable/filterable trace list, step
-                                  replay, flagged claims, metrics with
-                                  failure-kind breakdown bars, per-trace
-                                  summary (latency/cost/flagged/judge),
-                                  regression-test runner + run history
+Next.js frontend (frontend/)      App Router + TypeScript: searchable/
+                                  filterable trace list, step replay
+                                  timeline with evidence, judge button +
+                                  flagged claims by kind, metrics +
+                                  failure-kind breakdown, regression-test
+                                  runner + run history, health indicator
+Static dashboard (static/)        original zero-build dashboard, still
+                                  served by FastAPI at /
 ```
 
 **Data model**
@@ -110,8 +115,27 @@ uvicorn app.main:app --reload
 
 Open:
 
-- Dashboard: http://127.0.0.1:8000/
+- Static dashboard: http://127.0.0.1:8000/
 - API docs (Swagger): http://127.0.0.1:8000/docs
+
+**Next.js frontend (the full application UI):** requires Node.js 18.18+.
+With the backend running (above), in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
+# production build check: npm run build && npm run start
+```
+
+The frontend talks to `http://127.0.0.1:8000` by default; set
+`NEXT_PUBLIC_API_URL` (see `frontend/.env.example`) to point it at another
+backend. If the API is down, the UI says so and shows the backend start
+command instead of failing silently. It provides: trace search + status /
+flagged-only filters, trace replay timeline with retrieved evidence,
+one-click judging with flagged claims and their kinds, metrics and
+failure-kind breakdown, regression tests with candidate-answer runs and
+persisted run history, and a live health/store/judge indicator.
 
 Traces persist in a local SQLite file (`replaylens.db` by default; set
 `REPLAYLENS_DB_PATH` to choose another location), so traces, judge results,
@@ -173,7 +197,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(53 tests; the 2 PostgreSQL integration tests skip unless
+(55 tests including CORS checks for the Next.js origin; the 2 PostgreSQL integration tests skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -237,19 +261,19 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
   PostgreSQL store is single-connection, filtering in Python like SQLite)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
-- Next.js frontend, auth, multi-agent comparison views
+- Auth, multi-agent comparison views
 - Demo agent backed by a real LLM (the current one is deterministic)
 - Docker / deployment
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-MVP (local) | Python, FastAPI, SQLite/PostgreSQL, JavaScript, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.0.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them; FastAPI backend, dashboard UI,
+against them; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).
