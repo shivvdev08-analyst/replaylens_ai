@@ -15,6 +15,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .llm_judge import build_judge
 from .models import (
+    RegressionRun,
+    RegressionRunCreate,
     RegressionTest,
     RegressionTestCreate,
     Step,
@@ -22,6 +24,7 @@ from .models import (
     Trace,
     TraceCreate,
 )
+from .regression import original_evidence, run_regression_test
 from .seed import seed_demo
 from .store import SqliteStore, Store
 
@@ -47,7 +50,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
             "failures into regression tests. MVP — SQLite or in-memory "
             "storage, rule-based judge by default, optional LLM judge."
         ),
-        version="0.5.0",
+        version="0.6.0",
     )
     store = SqliteStore(db_path) if db_path else Store()
     judge = judge if judge is not None else build_judge()
@@ -64,7 +67,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.5.0",
+        return {"ok": True, "service": "replaylens-ai", "version": "0.6.0",
                 "judge": judge.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
@@ -174,6 +177,47 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
     def list_regression_tests() -> list[RegressionTest]:
         return store.list_regression_tests()
 
+    def _regression_test_or_404(test_id: str) -> RegressionTest:
+        test = store.get_regression_test(test_id)
+        if test is None:
+            raise HTTPException(
+                status_code=404, detail="Regression test not found"
+            )
+        return test
+
+    @app.post(
+        "/regression-tests/{test_id}/run",
+        response_model=RegressionRun,
+        status_code=201,
+    )
+    def run_regression(
+        test_id: str, payload: RegressionRunCreate
+    ) -> RegressionRun:
+        """Verify a candidate answer against a regression test.
+
+        ReplayLens does not call the agent; the caller supplies the
+        candidate answer. Evidence defaults to the original trace's
+        output-step evidence unless explicitly supplied. The run passes
+        only if the configured judge passes the candidate and it repeats
+        none of the originally flagged claims. Runs are persisted.
+        """
+        test = _regression_test_or_404(test_id)
+        evidence = (
+            payload.evidence_chunks
+            if payload.evidence_chunks is not None
+            else original_evidence(store.get_trace(test.trace_id))
+        )
+        run = run_regression_test(test, payload.content, evidence, judge)
+        return store.add_regression_run(run)
+
+    @app.get(
+        "/regression-tests/{test_id}/runs",
+        response_model=list[RegressionRun],
+    )
+    def list_regression_runs(test_id: str) -> list[RegressionRun]:
+        _regression_test_or_404(test_id)
+        return store.list_regression_runs(test_id)
+
     @app.get("/metrics")
     def metrics() -> dict:
         traces = store.list_traces()
@@ -204,6 +248,10 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
                 round(total_cost / len(traces), 6) if traces else 0
             ),
             "regression_tests": len(store.list_regression_tests()),
+            "regression_runs": len(store.list_regression_runs()),
+            "regression_runs_passed": sum(
+                1 for r in store.list_regression_runs() if r.passed
+            ),
             "failure_types": {
                 # Total kept for compatibility; kinds break it down.
                 "unsupported_claim": sum(

@@ -89,3 +89,23 @@ class RegressionTest(BaseModel):
     judge_criteria: str
     flagged_claims: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=_now)
+
+
+class RegressionRunCreate(BaseModel):
+    # Candidate answer to verify (ReplayLens does not call the agent).
+    content: str = Field(min_length=1)
+    # None = reuse evidence from the original trace's output steps;
+    # an explicit list (even empty) is used as given.
+    evidence_chunks: Optional[list[str]] = None
+
+
+class RegressionRun(BaseModel):
+    id: str = Field(default_factory=_id)
+    regression_test_id: str
+    trace_id: str
+    content: str
+    evidence_chunks: list[str] = Field(default_factory=list)
+    judge_result: JudgeResult
+    repeated_flagged_claims: list[str] = Field(default_factory=list)
+    passed: bool
+    created_at: datetime = Field(default_factory=_now)

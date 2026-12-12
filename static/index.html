@@ -32,6 +32,8 @@
   .filters{display:grid;gap:8px;margin-bottom:12px;}
   .filters input[type=search],.filters select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;}
   .filters label{color:var(--muted);font-size:13px;display:flex;gap:6px;align-items:center;}
+  .regression{margin:0 24px 32px;} .reg-test{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;}
+  .reg-test textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:8px 0;min-height:56px;}
 </style>
 </head>
 <body>
@@ -67,6 +69,11 @@
     <pre id="result" class="muted"></pre>
   </section>
 </main>
+<section class="card regression">
+  <h3>Regression tests</h3>
+  <p class="muted">Paste a candidate answer from a fixed agent/prompt and run it: it passes only if the judge passes it against the original evidence and it repeats none of the originally flagged claims.</p>
+  <div id="regression-tests" class="muted">Loading…</div>
+</section>
 <script>
 let current = null;
 const $ = id => document.getElementById(id);
@@ -81,6 +88,7 @@ async function loadMetrics(){
     [m.avg_latency_ms_per_step+" ms","avg latency / step"],
     ["$"+m.total_cost_usd,"total est. cost"],
     [m.regression_tests,"regression tests"],
+    [(m.regression_runs_passed ?? 0)+"/"+(m.regression_runs ?? 0),"regression runs passed"],
   ];
   $("metrics").innerHTML = items.map(([v,l])=>`<div class="metric"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
 }
@@ -140,11 +148,40 @@ $("regression").onclick = async () => {
   const r = await fetch(`/traces/${current}/regression-test`, {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
   const test = await r.json();
   $("result").textContent = "Regression test created:\n" + JSON.stringify(test, null, 2);
-  await loadMetrics();
+  await loadMetrics(); await loadRegressionTests();
 };
+async function loadRegressionTests(){
+  const tests = await (await fetch("/regression-tests")).json();
+  if (!tests.length){ $("regression-tests").textContent = "No regression tests yet — judge a flagged trace and create one."; return; }
+  const blocks = [];
+  for (const t of tests){
+    const runs = await (await fetch(`/regression-tests/${t.id}/runs`)).json();
+    const last = runs.length ? runs[runs.length-1] : null;
+    blocks.push(`<div class="reg-test">
+      <b>${esc(t.agent_name)}</b> <span class="badge ${last ? (last.passed?'passed':'flagged') : ''}">${last ? (last.passed?'last run passed':'last run failed') : 'not run yet'}</span>
+      <div class="muted">Input: ${esc(t.input)}</div>
+      ${t.flagged_claims.map(c=>`<div class="flag">⚠ originally flagged: “${esc(c)}”</div>`).join("")}
+      <textarea id="candidate-${t.id}" placeholder="Candidate answer to verify…"></textarea>
+      <button onclick="runRegression('${t.id}')">Run regression test</button>
+      <span class="muted" id="run-result-${t.id}">${runs.length} run(s) so far</span>
+    </div>`);
+  }
+  $("regression-tests").innerHTML = blocks.join("");
+}
+async function runRegression(id){
+  const content = $("candidate-"+id).value.trim();
+  if (!content){ $("run-result-"+id).textContent = "Paste a candidate answer first."; return; }
+  const r = await fetch(`/regression-tests/${id}/run`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({content})});
+  const run = await r.json();
+  const flags = run.judge_result.flagged_claims.map(f=>f.kind).join(", ");
+  $("run-result-"+id).textContent = run.passed
+    ? "✅ Passed — judge passed, no flagged claim repeated."
+    : "❌ Failed" + (run.repeated_flagged_claims.length ? " — repeats originally flagged claim" : "") + (flags ? " — judge flags: "+flags : "") + ".";
+  await loadMetrics();
+}
 ["search","status-filter","flagged-only"].forEach(id =>
   $(id).addEventListener("input", loadTraces));
-loadMetrics(); loadTraces();
+loadMetrics(); loadTraces(); loadRegressionTests();
 </script>
 </body>
 </html>

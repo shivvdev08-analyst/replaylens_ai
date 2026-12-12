@@ -37,6 +37,7 @@ FastAPI backend (app/main.py)
   ├── Store (app/store.py)        SQLite traces/steps/regression tests
   │                               (in-memory variant used by tests)
   ├── Judge (app/judge.py)        deterministic evidence-overlap judge
+  ├── Regression (app/regression.py) candidate-answer runner for saved tests
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
   │                               via .env; falls back to rule-based
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
@@ -57,6 +58,8 @@ Dashboard (static/index.html)     searchable/filterable trace list, step
   reason, kind), `passed`
 - `RegressionTest`: `trace_id`, `input`, `expected_behavior`,
   `judge_criteria`, `flagged_claims[]`
+- `RegressionRun`: `regression_test_id`, candidate `content`,
+  `evidence_chunks[]`, `judge_result`, `repeated_flagged_claims[]`, `passed`
 
 **Judge logic (MVP):** each output step is split into claim sentences. A
 claim is flagged if (a) it contains a number that never appears in the
@@ -112,7 +115,12 @@ database (it is not duplicated on restart): one grounded
 answer and one answer claiming a 90-day refund window that contradicts the
 30-day evidence. Click **Judge trace** to see the unsupported claim flagged,
 **Replay steps** to step through the timeline, and **Create regression
-test** to convert the failure into a test case.
+test** to convert the failure into a test case. Then, in the Regression
+tests section, paste a candidate answer from a fixed agent/prompt and
+**Run regression test**: it passes only if the judge passes the candidate
+against the original trace's evidence and it repeats none of the originally
+flagged claims. ReplayLens does not call the agent itself — the candidate
+answer is supplied by you — and every run is persisted.
 
 ## Run tests
 
@@ -125,9 +133,11 @@ Tests cover trace/step ingestion, judge pass + flag behaviour (including
 numbers and invented entities absent from evidence, entities supported by
 evidence, and missing evidence), LLM-judge configuration/parsing/fallback
 (fake transport, no network), trace search/filter/pagination (both
-stores), regression-test creation, metrics (including the failure-kind
+stores), regression-test creation and running (fixed candidate passes,
+repeated bad claim fails, explicit vs default evidence, run history,
+SQLite persistence), metrics (including the failure-kind
 breakdown), the seeded demo trace, dashboard serving, and SQLite
-persistence across restarts (32 tests).
+persistence across restarts (39 tests).
 
 ## API examples
 
@@ -152,6 +162,12 @@ curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/steps \
 curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/judge
 curl -X POST http://127.0.0.1:8000/traces/<TRACE_ID>/regression-test \
   -H "Content-Type: application/json" -d '{}'
+# Run a regression test against a candidate answer (evidence defaults to
+# the original trace's; pass evidence_chunks to override)
+curl -X POST http://127.0.0.1:8000/regression-tests/<TEST_ID>/run \
+  -H "Content-Type: application/json" \
+  -d '{"content":"Customers can request a full refund within 30 days of purchase."}'
+curl http://127.0.0.1:8000/regression-tests/<TEST_ID>/runs
 curl http://127.0.0.1:8000/metrics
 curl http://127.0.0.1:8000/traces
 # Search/filter traces (all parameters optional, combined with AND):
@@ -172,6 +188,8 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 | `POST /traces/{id}/judge` | Judge every step; sets trace status passed/flagged |
 | `POST /traces/{id}/regression-test` | Convert trace (and its flagged claims) into a regression test |
 | `GET /regression-tests` | List regression tests |
+| `POST /regression-tests/{id}/run` | Verify a candidate answer: judge must pass and no originally flagged claim may repeat |
+| `GET /regression-tests/{id}/runs` | List persisted runs for a regression test |
 | `GET /metrics` | Totals, pass rate, avg latency, cost, failure types |
 | `GET /health` | Health check |
 
@@ -193,6 +211,7 @@ MVP (local) | Python, FastAPI, SQLite, JavaScript, Rule-Based + Optional LLM-as-
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
-converts failures into regression tests; FastAPI backend, dashboard UI,
+converts failures into regression tests and verifies candidate fixes
+against them; FastAPI backend, dashboard UI,
 automated tests, and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).

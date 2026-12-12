@@ -5,7 +5,14 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from .models import JudgeResult, RegressionTest, Step, StepType, Trace
+from .models import (
+    JudgeResult,
+    RegressionRun,
+    RegressionTest,
+    Step,
+    StepType,
+    Trace,
+)
 
 
 def filter_traces(
@@ -67,6 +74,7 @@ class Store:
     def __init__(self) -> None:
         self._traces: dict[str, Trace] = {}
         self._regression_tests: list[RegressionTest] = []
+        self._regression_runs: list[RegressionRun] = []
         self._lock = threading.Lock()
 
     def add_trace(self, trace: Trace) -> Trace:
@@ -108,6 +116,26 @@ class Store:
     def list_regression_tests(self) -> list[RegressionTest]:
         return list(self._regression_tests)
 
+    def get_regression_test(self, test_id: str) -> RegressionTest | None:
+        return next(
+            (t for t in self._regression_tests if t.id == test_id), None
+        )
+
+    def add_regression_run(self, run: RegressionRun) -> RegressionRun:
+        with self._lock:
+            self._regression_runs.append(run)
+        return run
+
+    def list_regression_runs(
+        self, regression_test_id: str | None = None
+    ) -> list[RegressionRun]:
+        """Runs oldest first, optionally for one regression test."""
+        return [
+            r for r in self._regression_runs
+            if regression_test_id is None
+            or r.regression_test_id == regression_test_id
+        ]
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS traces (
@@ -128,6 +156,17 @@ CREATE TABLE IF NOT EXISTS steps (
     cost REAL NOT NULL,
     created_at TEXT NOT NULL,
     judge_result TEXT
+);
+CREATE TABLE IF NOT EXISTS regression_runs (
+    id TEXT PRIMARY KEY,
+    regression_test_id TEXT NOT NULL,
+    trace_id TEXT NOT NULL,
+    content TEXT NOT NULL,
+    evidence_chunks TEXT NOT NULL,
+    judge_result TEXT NOT NULL,
+    repeated_flagged_claims TEXT NOT NULL,
+    passed INTEGER NOT NULL,
+    created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS regression_tests (
     id TEXT PRIMARY KEY,
@@ -256,6 +295,55 @@ class SqliteStore:
                 judge_criteria=r["judge_criteria"],
                 flagged_claims=json.loads(r["flagged_claims"]),
                 created_at=r["created_at"],
+            )
+            for r in rows
+        ]
+
+    def get_regression_test(self, test_id: str) -> RegressionTest | None:
+        return next(
+            (t for t in self.list_regression_tests() if t.id == test_id), None
+        )
+
+    def add_regression_run(self, run: RegressionRun) -> RegressionRun:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO regression_runs "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    run.id, run.regression_test_id, run.trace_id, run.content,
+                    json.dumps(run.evidence_chunks),
+                    run.judge_result.model_dump_json(),
+                    json.dumps(run.repeated_flagged_claims),
+                    int(run.passed), run.created_at.isoformat(),
+                ),
+            )
+        return run
+
+    def list_regression_runs(
+        self, regression_test_id: str | None = None
+    ) -> list[RegressionRun]:
+        """Runs oldest first, optionally for one regression test."""
+        query = "SELECT * FROM regression_runs"
+        params: tuple = ()
+        if regression_test_id is not None:
+            query += " WHERE regression_test_id = ?"
+            params = (regression_test_id,)
+        with self._lock:
+            rows = self._conn.execute(
+                query + " ORDER BY created_at", params
+            ).fetchall()
+        return [
+            RegressionRun(
+                id=r["id"], regression_test_id=r["regression_test_id"],
+                trace_id=r["trace_id"], content=r["content"],
+                evidence_chunks=json.loads(r["evidence_chunks"]),
+                judge_result=JudgeResult.model_validate_json(
+                    r["judge_result"]
+                ),
+                repeated_flagged_claims=json.loads(
+                    r["repeated_flagged_claims"]
+                ),
+                passed=bool(r["passed"]), created_at=r["created_at"],
             )
             for r in rows
         ]
