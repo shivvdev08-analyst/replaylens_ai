@@ -4,3 +4,5 @@ import os
 # Tests must never call a real LLM provider, even if the developer's shell
 # or .env configures one: force the deterministic rule-based judge.
 os.environ["REPLAYLENS_JUDGE"] = "rule"
+# Likewise pin API-key auth off; auth tests pass a key explicitly.
+os.environ["REPLAYLENS_API_KEY"] = ""

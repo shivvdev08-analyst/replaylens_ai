@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   API_URL,
   api,
+  setApiKey,
   type AgentComparison,
   type Health,
   type Metrics,
@@ -41,6 +42,7 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [apiKeyInput, setApiKeyInput] = useState("");
 
   const selected = useMemo(
     () => traces.find((t) => t.id === selectedId) ?? traces[0] ?? null,
@@ -152,10 +154,35 @@ export default function Home() {
               <span>
                 judge <b>{health.judge}</b>
               </span>
+              <span>
+                auth <b>{health.auth}</b>
+              </span>
             </>
           ) : (
             <span>API not reachable at {API_URL}</span>
           )}
+        </div>
+        <div className="health">
+          <input
+            type="password"
+            aria-label="API key"
+            placeholder="API key (if required)"
+            value={apiKeyInput}
+            onChange={(e) => setApiKeyInput(e.target.value)}
+            style={{ width: 170 }}
+          />
+          <button
+            onClick={() => {
+              setApiKey(apiKeyInput);
+              setApiKeyInput("");
+              setNotice(apiKeyInput.trim() ? "API key saved in this browser." : "API key cleared.");
+              void refresh().catch((e) =>
+                setError(e instanceof Error ? e.message : "Failed to load data.")
+              );
+            }}
+          >
+            Save key
+          </button>
         </div>
       </header>
 
@@ -625,7 +652,7 @@ export default function Home() {
       </div>
 
       <p className="footer">
-        ReplayLens AI v1.1.0 · Next.js frontend talking to the FastAPI backend
+        ReplayLens AI v1.2.0 · Next.js frontend talking to the FastAPI backend
         at {API_URL} (set <code>NEXT_PUBLIC_API_URL</code> to change it). Local
         MVP — no production deployment, users, or judge-accuracy claims. The
         rule-based judge is deterministic; the optional LLM judge is

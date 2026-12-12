@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.1.0 full-stack application, built and runnable locally
+> **Honest status:** v1.2.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -45,6 +45,8 @@ FastAPI backend (app/main.py)
   │   (app/postgres_store.py)     interface, JSONB payloads
   ├── Judge (app/judge.py)        deterministic evidence-overlap judge
   ├── Regression (app/regression.py) candidate-answer runner for saved tests
+  ├── Auth (app/auth.py)          optional API key (REPLAYLENS_API_KEY);
+  │                               off by default, /health stays public
   ├── Comparison (app/comparison.py) per-agent pass rate / groundedness /
   │                               latency / cost / failure-kind aggregation
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
@@ -156,6 +158,16 @@ connection, so it suits a single process — pooling is a later scaling
 step. Verified locally against PostgreSQL 16 (integration tests +
 demo agent over HTTP); no hosted deployment is claimed.
 
+**API-key auth (optional, off by default):** set `REPLAYLENS_API_KEY`
+(environment or `.env`) and every API route requires that key as
+`X-API-Key: <key>` or `Authorization: Bearer <key>` (constant-time
+comparison, 401 otherwise). `GET /health` (which reports
+`"auth": "api-key"` or `"disabled"`, never the key), the static
+dashboard, and the docs stay public. The Next.js frontend has an API-key
+box in the header (stored only in that browser's localStorage), and the
+demo agent takes `--api-key` / `$REPLAYLENS_API_KEY`. This is one shared
+key for a single operator — not user accounts or multi-tenancy.
+
 The seeded demo trace (document QA agent) loads automatically into an empty
 database (it is not duplicated on restart): one grounded
 answer and one answer claiming a 90-day refund window that contradicts the
@@ -203,7 +215,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(61 tests including CORS checks for the Next.js origin and multi-agent comparison aggregation/sorting; the 2 PostgreSQL integration tests skip unless
+(66 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, and API-key auth on/off/both headers; the 2 PostgreSQL integration tests skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -272,14 +284,13 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
   PostgreSQL store is single-connection, filtering in Python like SQLite)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
-- Auth
 - Demo agent backed by a real LLM (the current one is deterministic)
 - Docker / deployment
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.1.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.2.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

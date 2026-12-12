@@ -67,6 +67,21 @@ export interface Health {
   version: string;
   judge: string;
   store: string;
+  auth: string;
+}
+
+const API_KEY_STORAGE = "replaylens-api-key";
+
+/** Optional API key, kept only in this browser's localStorage. */
+export function getApiKey(): string {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(API_KEY_STORAGE) ?? "";
+}
+
+export function setApiKey(key: string): void {
+  if (typeof window === "undefined") return;
+  if (key.trim()) window.localStorage.setItem(API_KEY_STORAGE, key.trim());
+  else window.localStorage.removeItem(API_KEY_STORAGE);
 }
 
 export interface Metrics {
@@ -109,7 +124,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(getApiKey() ? { "X-API-Key": getApiKey() } : {}),
+        ...(init?.headers ?? {}),
+      },
       cache: "no-store",
     });
   } catch {
@@ -118,6 +137,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
   if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error(
+        "API key required or invalid (401). Enter the server's REPLAYLENS_API_KEY in the API key box at the top of this page."
+      );
+    }
     const body = await res.text().catch(() => "");
     throw new Error(`API ${res.status} on ${path}${body ? `: ${body}` : ""}`);
   }

@@ -94,9 +94,11 @@ class ReplayLensClient:
     """Minimal JSON client for the ReplayLens API (stdlib urllib)."""
 
     def __init__(self, base_url: str = "http://127.0.0.1:8000",
-                 transport: Optional[Transport] = None, timeout: float = 10.0):
+                 transport: Optional[Transport] = None, timeout: float = 10.0,
+                 api_key: Optional[str] = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.api_key = api_key
         self._transport = transport or self._urllib_transport
 
     def _urllib_transport(self, method: str, path: str,
@@ -106,7 +108,8 @@ class ReplayLensClient:
             self.base_url + path,
             data=data,
             method=method,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json",
+                     **({"X-API-Key": self.api_key} if self.api_key else {})},
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as resp:
@@ -229,6 +232,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument(
         "--scenario", choices=["grounded", "hallucinated", "both"],
         default="both")
+    parser.add_argument(
+        "--api-key", default=os.environ.get("REPLAYLENS_API_KEY") or None,
+        help="API key if the server has REPLAYLENS_API_KEY set "
+             "(default: $REPLAYLENS_API_KEY)")
     parser.add_argument("--no-judge", action="store_true",
                         help="record traces without judging them")
     parser.add_argument("--regression", action="store_true",
@@ -238,7 +245,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     scenarios = (["grounded", "hallucinated"] if args.scenario == "both"
                  else [args.scenario])
-    client = ReplayLensClient(args.base_url)
+    client = ReplayLensClient(args.base_url, api_key=args.api_key)
     try:
         for scenario in scenarios:
             summary = run_scenario(

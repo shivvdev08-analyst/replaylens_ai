@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .auth import ApiKeyMiddleware, resolve_api_key
 from .comparison import SORTS, compare_agents
 from .llm_judge import build_judge
 from .models import (
@@ -46,7 +47,8 @@ def build_store(db_path: str | Path | None = None,
 
 
 def create_app(seed: bool = True, db_path: str | Path | None = None,
-               database_url: str | None = None, judge=None) -> FastAPI:
+               database_url: str | None = None, judge=None,
+               api_key: str | None = None) -> FastAPI:
     """Build the app.
 
     Storage, in precedence order: ``database_url`` (PostgreSQL, needs the
@@ -56,7 +58,9 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     store, so restarts do not duplicate it. ``judge`` defaults to
     build_judge(): rule-based unless REPLAYLENS_JUDGE=llm is configured
     (see app/llm_judge.py), in which case LLM judging falls back to the
-    rule-based judge on any provider failure.
+    rule-based judge on any provider failure. ``api_key``: None resolves
+    REPLAYLENS_API_KEY from the environment/.env (unset = auth disabled,
+    the local default); pass "" to force auth off.
     """
     app = FastAPI(
         title="ReplayLens AI",
@@ -67,8 +71,11 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.1.0",
+        version="1.2.0",
     )
+    resolved_key = resolve_api_key() if api_key is None else (api_key or None)
+    if resolved_key:
+        app.add_middleware(ApiKeyMiddleware, api_key=resolved_key)
     # The Next.js frontend runs on its own dev origin (localhost:3000);
     # allow it (and 127.0.0.1) to call this API from the browser.
     app.add_middleware(
@@ -95,8 +102,9 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "1.1.0",
-                "judge": judge.name, "store": store.name}
+        return {"ok": True, "service": "replaylens-ai", "version": "1.2.0",
+                "judge": judge.name, "store": store.name,
+                "auth": "api-key" if resolved_key else "disabled"}
 
     @app.post("/traces", response_model=Trace, status_code=201)
     def create_trace(payload: TraceCreate) -> Trace:
