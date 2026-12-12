@@ -30,7 +30,7 @@ SafeGen AI (Generate → Judge → Repair evaluation).
 ## Architecture
 
 ```
-Agent / demo script
+Agent / demo script (examples/demo_agent.py)
       │  POST /traces, POST /traces/{id}/steps
       ▼
 FastAPI backend (app/main.py)
@@ -128,6 +128,18 @@ test's run history. The dashboard also shows a failure-kind breakdown
 (total latency, estimated cost, flagged-claim count, average
 groundedness, and which judge ran).
 
+**Demo agent:** with the server running, `python examples/demo_agent.py`
+runs a small deterministic stand-in agent (keyword retrieval over a tiny
+policy knowledge base + template generation, standard library only, no
+LLM called so cost is honestly 0) against the live API. It records two
+traces — a grounded answer that passes judging and a hallucinated answer
+(invented 90-day window, invented "AcmePay" processor) that gets flagged
+for an unsupported number and an invented entity. `--scenario`,
+`--no-judge`, `--regression` (convert the failure into a regression
+test), and `--base-url` / `$REPLAYLENS_URL` are supported. To instrument
+a real agent, replace its `retrieve`/`generate_answer` and report that
+agent's real latency/cost in the step payloads.
+
 ## Run tests
 
 ```bash
@@ -143,8 +155,11 @@ stores), regression-test creation and running (fixed candidate passes,
 repeated bad claim fails, explicit vs default evidence, run history,
 SQLite persistence), metrics (including the failure-kind
 breakdown), the seeded demo trace, dashboard serving, and SQLite
-persistence across restarts, and the dashboard insight panels
-(failure breakdown, trace summary, run history) (43 tests).
+persistence across restarts, the dashboard insight panels
+(failure breakdown, trace summary, run history), and the demo agent
+(retrieval ranking, grounded pass and hallucinated flag end-to-end
+against the real app, regression conversion, unreachable-server error)
+(49 tests).
 
 ## API examples
 
@@ -207,7 +222,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
 - Next.js frontend, auth, multi-agent comparison views
-- Live demo agent that emits traces to the API
+- Demo agent backed by a real LLM (the current one is deterministic)
 - Docker / deployment
 
 ## Resume bullet (honest)
