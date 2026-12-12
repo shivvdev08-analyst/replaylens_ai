@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   API_URL,
   api,
+  type AgentComparison,
   type Health,
   type Metrics,
   type RegressionRun,
@@ -26,6 +27,8 @@ function flaggedCount(trace: Trace): number {
 export default function Home() {
   const [health, setHealth] = useState<Health | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [agents, setAgents] = useState<AgentComparison[]>([]);
+  const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
   const [runs, setRuns] = useState<Record<string, RegressionRun[]>>({});
@@ -45,21 +48,23 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt] = await Promise.all([
+    const [h, m, t, rt, ag] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly }),
       api.regressionTests(),
+      api.agentComparison(agentSort),
     ]);
     setHealth(h);
     setMetrics(m);
     setTraces(t);
     setTests(rt);
+    setAgents(ag);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
     setRuns(Object.fromEntries(histories));
-  }, [query, status, flaggedOnly]);
+  }, [query, status, flaggedOnly, agentSort]);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,6 +217,71 @@ export default function Home() {
             {metrics?.regression_runs ?? 0} runs passed
           </div>
         </div>
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Agent comparison">
+        <h2>Agent comparison</h2>
+        <p className="hint">
+          Every recorded agent (or agent version, recorded under its own
+          name) on the same footing: judge pass rate, groundedness,
+          flagged claims, latency and cost as reported by the agent, and
+          regression outcomes. Agents with no judged steps show “—” and
+          sort last on quality, never as best or worst.
+        </p>
+        <div className="filters">
+          <div className="row">
+            <label className="check" htmlFor="agent-sort">Sort by</label>
+            <select
+              id="agent-sort"
+              value={agentSort}
+              onChange={(e) => setAgentSort(e.target.value)}
+              aria-label="Sort agent comparison"
+            >
+              <option value="pass_rate">Pass rate (best first)</option>
+              <option value="avg_groundedness">Groundedness (best first)</option>
+              <option value="avg_latency_ms_per_trace">Latency / trace (fastest first)</option>
+              <option value="avg_cost_per_trace_usd">Cost / trace (cheapest first)</option>
+              <option value="traces">Trace count</option>
+              <option value="agent_name">Agent name</option>
+            </select>
+          </div>
+        </div>
+        {agents.length === 0 ? (
+          <p className="empty">No agents recorded yet — record a trace to compare.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="compare">
+              <thead>
+                <tr>
+                  <th>Agent</th><th>Traces</th><th>Pass rate</th>
+                  <th>Groundedness</th><th>Flagged claims</th>
+                  <th>Top failure</th><th>Latency / trace</th>
+                  <th>Cost / trace</th><th>Regression</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agents.map((a) => {
+                  const top = Object.entries(a.failure_types)
+                    .filter(([, n]) => n > 0)
+                    .sort((x, y) => y[1] - x[1])[0];
+                  return (
+                    <tr key={a.agent_name}>
+                      <td className="agent-name">{a.agent_name}</td>
+                      <td>{a.traces}</td>
+                      <td>{a.pass_rate === null ? "—" : `${Math.round(a.pass_rate * 100)}% (${a.judged_output_steps - a.flagged_steps}/${a.judged_output_steps})`}</td>
+                      <td>{a.avg_groundedness === null ? "—" : a.avg_groundedness.toFixed(2)}</td>
+                      <td>{a.flagged_claims}</td>
+                      <td>{top ? `${top[0].replace(/_/g, " ")} × ${top[1]}` : "—"}</td>
+                      <td>{a.avg_latency_ms_per_trace.toFixed(0)} ms</td>
+                      <td>${a.avg_cost_per_trace_usd.toFixed(4)}</td>
+                      <td>{a.regression_runs === 0 ? "—" : `${a.regression_runs_passed}/${a.regression_runs} passed`}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="grid">
@@ -555,7 +625,7 @@ export default function Home() {
       </div>
 
       <p className="footer">
-        ReplayLens AI v1.0.0 · Next.js frontend talking to the FastAPI backend
+        ReplayLens AI v1.1.0 · Next.js frontend talking to the FastAPI backend
         at {API_URL} (set <code>NEXT_PUBLIC_API_URL</code> to change it). Local
         MVP — no production deployment, users, or judge-accuracy claims. The
         rule-based judge is deterministic; the optional LLM judge is

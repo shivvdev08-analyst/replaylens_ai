@@ -215,3 +215,15 @@ textarea { width: 100%; min-height: 84px; resize: vertical; line-height: 1.5; }
 .notice.err { color: var(--danger); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .footer { color: var(--muted); font-size: 13px; margin-top: 26px; line-height: 1.6; }
+
+.table-wrap { overflow-x: auto; }
+table.compare { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+table.compare th {
+  text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .07em; padding: 8px 10px; border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+table.compare td { padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.compare tbody tr:last-child td { border-bottom: none; }
+table.compare tbody tr:hover td { background: rgba(56, 225, 198, .04); }
+table.compare td.agent-name { font-weight: 700; }

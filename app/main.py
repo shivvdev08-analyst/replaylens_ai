@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .comparison import SORTS, compare_agents
 from .llm_judge import build_judge
 from .models import (
     RegressionRun,
@@ -66,7 +67,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.0.0",
+        version="1.1.0",
     )
     # The Next.js frontend runs on its own dev origin (localhost:3000);
     # allow it (and 127.0.0.1) to call this API from the browser.
@@ -94,7 +95,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "1.0.0",
+        return {"ok": True, "service": "replaylens-ai", "version": "1.1.0",
                 "judge": judge.name, "store": store.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
@@ -301,6 +302,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                 },
             },
         }
+
+    @app.get("/agents/comparison")
+    def agents_comparison(
+        sort: str = Query(
+            default="pass_rate",
+            description="Sort agents by: " + ", ".join(sorted(SORTS)) + ".",
+        ),
+    ) -> list[dict]:
+        """Compare agents side by side, aggregated from recorded traces.
+
+        One row per agent_name: trace/step counts, judge pass rate and
+        average groundedness (null until output steps are judged),
+        flagged-claim kinds, latency/cost as reported by the agent, and
+        regression test/run outcomes. Quality sorts put unjudged agents
+        last rather than treating them as best or worst.
+        """
+        if sort not in SORTS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"sort must be one of: {', '.join(sorted(SORTS))}",
+            )
+        return compare_agents(
+            store.list_traces(),
+            store.list_regression_tests(),
+            store.list_regression_runs(),
+            sort=sort,
+        )
 
     @app.get("/", include_in_schema=False)
     def dashboard() -> FileResponse:

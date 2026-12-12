@@ -84,6 +84,26 @@ export interface Metrics {
   failure_types: Record<string, number>;
 }
 
+export interface AgentComparison {
+  agent_name: string;
+  traces: number;
+  steps: number;
+  judged_output_steps: number;
+  flagged_steps: number;
+  pass_rate: number | null;
+  avg_groundedness: number | null;
+  flagged_claims: number;
+  failure_types: Record<string, number>;
+  total_latency_ms: number;
+  avg_latency_ms_per_trace: number;
+  total_cost_usd: number;
+  avg_cost_per_trace_usd: number;
+  regression_tests: number;
+  regression_runs: number;
+  regression_runs_passed: number;
+  regression_pass_rate: number | null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -135,6 +155,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ content }),
     }),
+  agentComparison: (sort = "pass_rate") =>
+    request<AgentComparison[]>(`/agents/comparison?sort=${sort}`),
   regressionRuns: (testId: string) =>
     request<RegressionRun[]>(`/regression-tests/${testId}/runs`),
 };

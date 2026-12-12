@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.0.0 full-stack application, built and runnable locally
+> **Honest status:** v1.1.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -45,6 +45,8 @@ FastAPI backend (app/main.py)
   │   (app/postgres_store.py)     interface, JSONB payloads
   ├── Judge (app/judge.py)        deterministic evidence-overlap judge
   ├── Regression (app/regression.py) candidate-answer runner for saved tests
+  ├── Comparison (app/comparison.py) per-agent pass rate / groundedness /
+  │                               latency / cost / failure-kind aggregation
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
   │                               via .env; falls back to rule-based
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
@@ -54,7 +56,8 @@ Next.js frontend (frontend/)      App Router + TypeScript: searchable/
                                   filterable trace list, step replay
                                   timeline with evidence, judge button +
                                   flagged claims by kind, metrics +
-                                  failure-kind breakdown, regression-test
+                                  failure-kind breakdown, multi-agent
+                                  comparison table, regression-test
                                   runner + run history, health indicator
 Static dashboard (static/)        original zero-build dashboard, still
                                   served by FastAPI at /
@@ -134,7 +137,10 @@ backend. If the API is down, the UI says so and shows the backend start
 command instead of failing silently. It provides: trace search + status /
 flagged-only filters, trace replay timeline with retrieved evidence,
 one-click judging with flagged claims and their kinds, metrics and
-failure-kind breakdown, regression tests with candidate-answer runs and
+failure-kind breakdown, a multi-agent comparison table (pass rate,
+groundedness, flagged claims, top failure kind, latency/cost per trace,
+regression outcomes; sortable, unjudged agents show “—” and sort last on
+quality), regression tests with candidate-answer runs and
 persisted run history, and a live health/store/judge indicator.
 
 Traces persist in a local SQLite file (`replaylens.db` by default; set
@@ -197,7 +203,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(55 tests including CORS checks for the Next.js origin; the 2 PostgreSQL integration tests skip unless
+(61 tests including CORS checks for the Next.js origin and multi-agent comparison aggregation/sorting; the 2 PostgreSQL integration tests skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -231,6 +237,10 @@ curl -X POST http://127.0.0.1:8000/regression-tests/<TEST_ID>/run \
   -d '{"content":"Customers can request a full refund within 30 days of purchase."}'
 curl http://127.0.0.1:8000/regression-tests/<TEST_ID>/runs
 curl http://127.0.0.1:8000/metrics
+# Compare agents side by side (sort: pass_rate, avg_groundedness,
+# avg_latency_ms_per_trace, avg_cost_per_trace_usd, traces, agent_name;
+# unjudged agents have null pass_rate/groundedness and sort last on quality)
+curl "http://127.0.0.1:8000/agents/comparison?sort=pass_rate"
 curl http://127.0.0.1:8000/traces
 # Search/filter traces (all parameters optional, combined with AND):
 #   q            case-insensitive substring over agent name, input, step
@@ -253,6 +263,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 | `POST /regression-tests/{id}/run` | Verify a candidate answer: judge must pass and no originally flagged claim may repeat |
 | `GET /regression-tests/{id}/runs` | List persisted runs for a regression test |
 | `GET /metrics` | Totals, pass rate, avg latency, cost, failure types |
+| `GET /agents/comparison` | Per-agent pass rate, groundedness, failure kinds, latency/cost, regression outcomes; `sort` parameter |
 | `GET /health` | Health check |
 
 ## Roadmap (not built yet)
@@ -261,19 +272,19 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
   PostgreSQL store is single-connection, filtering in Python like SQLite)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
-- Auth, multi-agent comparison views
+- Auth
 - Demo agent backed by a real LLM (the current one is deterministic)
 - Docker / deployment
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.0.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.1.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent); FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).
