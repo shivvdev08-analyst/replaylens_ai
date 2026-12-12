@@ -8,7 +8,10 @@ each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
 > **Honest status:** MVP, built and runnable locally. SQLite persistence
-> (standard library; in-memory store for tests), deterministic rule-based
+> by default (standard library; in-memory store for tests), optional
+> PostgreSQL persistence behind the same store interface (verified
+> against a local PostgreSQL 16; not a hosted/production deployment),
+> deterministic rule-based
 > judge by default, seeded demo data. An optional provider-agnostic
 > LLM-as-judge (any OpenAI-compatible endpoint, configured via `.env`) is
 > implemented behind the same interface with automatic fallback to the
@@ -36,6 +39,8 @@ Agent / demo script (examples/demo_agent.py)
 FastAPI backend (app/main.py)
   ├── Store (app/store.py)        SQLite traces/steps/regression tests
   │                               (in-memory variant used by tests)
+  ├── PostgresStore               optional PostgreSQL backend, same
+  │   (app/postgres_store.py)     interface, JSONB payloads
   ├── Judge (app/judge.py)        deterministic evidence-overlap judge
   ├── Regression (app/regression.py) candidate-answer runner for saved tests
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
@@ -112,6 +117,15 @@ Traces persist in a local SQLite file (`replaylens.db` by default; set
 `REPLAYLENS_DB_PATH` to choose another location), so traces, judge results,
 and regression tests survive restarts. Delete the file to start fresh.
 
+**PostgreSQL (optional):** `pip install -r requirements-postgres.txt`,
+then set `REPLAYLENS_DATABASE_URL=postgresql://user:pass@host:5432/dbname`
+before starting; it takes precedence over the SQLite path and `GET
+/health` reports `"store": "postgresql"`. Same tables and semantics
+(JSONB payloads, TIMESTAMPTZ, explicit step sequence); one locked
+connection, so it suits a single process — pooling is a later scaling
+step. Verified locally against PostgreSQL 16 (integration tests +
+demo agent over HTTP); no hosted deployment is claimed.
+
 The seeded demo trace (document QA agent) loads automatically into an empty
 database (it is not duplicated on restart): one grounded
 answer and one answer claiming a 90-day refund window that contradicts the
@@ -159,7 +173,9 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(49 tests).
+(53 tests; the 2 PostgreSQL integration tests skip unless
+`REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
+truncate the ReplayLens tables).
 
 ## API examples
 
@@ -217,8 +233,8 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 
 ## Roadmap (not built yet)
 
-- PostgreSQL persistence (swap `SqliteStore` for a PostgreSQL repository
-  behind the same store interface)
+- PostgreSQL connection pooling / SQL-side search push-down (the current
+  PostgreSQL store is single-connection, filtering in Python like SQLite)
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
 - Next.js frontend, auth, multi-agent comparison views
@@ -228,7 +244,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-MVP (local) | Python, FastAPI, SQLite, JavaScript, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+MVP (local) | Python, FastAPI, SQLite/PostgreSQL, JavaScript, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

@@ -25,20 +25,34 @@ from .models import (
     TraceCreate,
 )
 from .regression import original_evidence, run_regression_test
+from .postgres_store import PostgresStore
 from .seed import seed_demo
 from .store import SqliteStore, Store
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
-def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None) -> FastAPI:
+def build_store(db_path: str | Path | None = None,
+                database_url: str | None = None):
+    """Pick the store: PostgreSQL if a database URL is given, else SQLite
+    if a path is given, else in-memory (tests)."""
+    if database_url:
+        return PostgresStore(database_url)
+    if db_path:
+        return SqliteStore(db_path)
+    return Store()
+
+
+def create_app(seed: bool = True, db_path: str | Path | None = None,
+               database_url: str | None = None, judge=None) -> FastAPI:
     """Build the app.
 
-    With ``db_path`` (or the REPLAYLENS_DB_PATH env var for the module-level
-    app) traces persist in SQLite across restarts; without it the store is
-    in-memory, which is what the tests use. The demo trace is seeded only
-    into an empty store, so restarts do not duplicate it. ``judge`` defaults
-    to build_judge(): rule-based unless REPLAYLENS_JUDGE=llm is configured
+    Storage, in precedence order: ``database_url`` (PostgreSQL, needs the
+    optional psycopg driver), ``db_path`` (SQLite file), or in-memory
+    (what the tests use). The module-level app reads REPLAYLENS_DATABASE_URL
+    / REPLAYLENS_DB_PATH. The demo trace is seeded only into an empty
+    store, so restarts do not duplicate it. ``judge`` defaults to
+    build_judge(): rule-based unless REPLAYLENS_JUDGE=llm is configured
     (see app/llm_judge.py), in which case LLM judging falls back to the
     rule-based judge on any provider failure.
     """
@@ -47,12 +61,13 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
         description=(
             "Black-box recorder for AI agents: capture traces, replay steps, "
             "judge groundedness against retrieved evidence, and convert "
-            "failures into regression tests. MVP — SQLite or in-memory "
-            "storage, rule-based judge by default, optional LLM judge."
+            "failures into regression tests. MVP — PostgreSQL, SQLite or "
+            "in-memory storage, rule-based judge by default, optional "
+            "LLM judge."
         ),
-        version="0.8.0",
+        version="0.9.0",
     )
-    store = SqliteStore(db_path) if db_path else Store()
+    store = build_store(db_path=db_path, database_url=database_url)
     judge = judge if judge is not None else build_judge()
     if seed and not store.list_traces():
         seed_demo(store)
@@ -67,8 +82,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
 
     @app.get("/health")
     def health() -> dict:
-        return {"ok": True, "service": "replaylens-ai", "version": "0.8.0",
-                "judge": judge.name}
+        return {"ok": True, "service": "replaylens-ai", "version": "0.9.0",
+                "judge": judge.name, "store": store.name}
 
     @app.post("/traces", response_model=Trace, status_code=201)
     def create_trace(payload: TraceCreate) -> Trace:
@@ -286,9 +301,11 @@ def create_app(seed: bool = True, db_path: str | Path | None = None, judge=None)
 
 
 # The runnable app persists to SQLite by default (override the location
-# with REPLAYLENS_DB_PATH, or set it to ":memory:"-style throwaway use by
-# calling create_app() directly in tests).
+# with REPLAYLENS_DB_PATH). Set REPLAYLENS_DATABASE_URL to a PostgreSQL
+# URL to use PostgresStore instead (pip install -r
+# requirements-postgres.txt); it takes precedence over the SQLite path.
 app = create_app(
     seed=True,
     db_path=os.environ.get("REPLAYLENS_DB_PATH", "replaylens.db"),
+    database_url=os.environ.get("REPLAYLENS_DATABASE_URL") or None,
 )

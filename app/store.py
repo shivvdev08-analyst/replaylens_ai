@@ -71,6 +71,8 @@ class Store:
     only depends on the methods below, so SqliteStore is a drop-in swap.
     """
 
+    name = "in-memory"
+
     def __init__(self) -> None:
         self._traces: dict[str, Trace] = {}
         self._regression_tests: list[RegressionTest] = []
@@ -186,9 +188,12 @@ class SqliteStore:
 
     Traces, steps (with an explicit sequence so replay order is stable),
     judge results, and regression tests survive process restarts. This is
-    deliberately SQLite for the local MVP — not PostgreSQL; the same method
-    interface is the seam where a PostgreSQL repository would slot in later.
+    deliberately SQLite for the local MVP; PostgresStore
+    (app/postgres_store.py) implements the same method interface for
+    deployments that set REPLAYLENS_DATABASE_URL.
     """
+
+    name = "sqlite"
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
