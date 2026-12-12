@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.2.0 full-stack application, built and runnable locally
+> **Honest status:** v1.3.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -19,7 +19,10 @@ and turns failures into regression tests.
 > implemented behind the same interface with automatic fallback to the
 > rule-based judge; it is unit-tested with a fake transport and has not
 > been verified against a live provider. No users, no revenue, no
-> production deployment, and no judge-accuracy claims.
+> production deployment, and no judge-accuracy claims. Dockerfiles and a
+Docker Compose stack for both services are included (see below); they
+were configuration-tested but not image-build-verified in the
+development environment, which had no Docker daemon.
 
 ## Why
 
@@ -196,6 +199,23 @@ test), and `--base-url` / `$REPLAYLENS_URL` are supported. To instrument
 a real agent, replace its `retrieve`/`generate_answer` and report that
 agent's real latency/cost in the step payloads.
 
+**Docker (backend + frontend):** with Docker installed,
+`docker compose up --build` builds both images (unprivileged containers,
+health checks; the frontend waits for a healthy backend) and serves the
+frontend at http://localhost:3000 and the API at http://127.0.0.1:8000.
+Traces persist in the `replaylens-data` named volume (SQLite at
+`/data/replaylens.db`); the PostgreSQL driver is in the backend image, so
+setting `REPLAYLENS_DATABASE_URL` switches stores without a rebuild.
+`REPLAYLENS_API_KEY` and the LLM-judge variables pass through from your
+shell environment (unset = disabled / rule-based). `NEXT_PUBLIC_API_URL`
+is inlined into the browser bundle at build time and must be reachable
+from the browser, so it defaults to `http://127.0.0.1:8000` (the
+compose-published backend port), not the internal service name. Honest
+scope: the Docker configuration is covered by tests and the exact
+backend/frontend commands were smoke-tested outside Docker, but the
+images themselves were not build-verified in the development
+environment (no Docker daemon there) and nothing is deployed publicly.
+
 ## Run tests
 
 ```bash
@@ -215,7 +235,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(66 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, and API-key auth on/off/both headers; the 2 PostgreSQL integration tests skip unless
+(71 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, and Docker/Compose configuration invariants; the 2 PostgreSQL integration tests skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -285,17 +305,17 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
 - Demo agent backed by a real LLM (the current one is deterministic)
-- Docker / deployment
+- Public deployment of the Docker stack (configuration included; not deployed)
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.2.0 (local) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.3.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
 against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent); FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
-automated tests, and an optional provider-agnostic LLM judge (`.env`-configured,
+automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).

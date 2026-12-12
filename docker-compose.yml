@@ -1,0 +1,50 @@
+# ReplayLens AI full stack: FastAPI backend + Next.js frontend.
+#
+#   docker compose up --build
+#   Frontend: http://localhost:3000   Backend: http://127.0.0.1:8000/health
+#
+# Optional configuration (export in your shell or a local .env next to this
+# file; never commit real secrets):
+#   REPLAYLENS_API_KEY        require this key on every API route
+#   REPLAYLENS_DATABASE_URL   use PostgreSQL instead of the SQLite volume
+#   REPLAYLENS_JUDGE=llm + REPLAYLENS_LLM_BASE_URL/_MODEL/_API_KEY
+#                             provider-agnostic LLM judge (rule-based fallback)
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: replaylens-ai-backend
+    ports:
+      - "8000:8000"
+    environment:
+      REPLAYLENS_DB_PATH: /data/replaylens.db
+      REPLAYLENS_API_KEY: ${REPLAYLENS_API_KEY:-}
+      REPLAYLENS_DATABASE_URL: ${REPLAYLENS_DATABASE_URL:-}
+      REPLAYLENS_JUDGE: ${REPLAYLENS_JUDGE:-}
+      REPLAYLENS_LLM_BASE_URL: ${REPLAYLENS_LLM_BASE_URL:-}
+      REPLAYLENS_LLM_MODEL: ${REPLAYLENS_LLM_MODEL:-}
+      REPLAYLENS_LLM_API_KEY: ${REPLAYLENS_LLM_API_KEY:-}
+    volumes:
+      - replaylens-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Inlined into the browser bundle at build time; must be reachable
+        # from the browser. The backend port is published on the host, so
+        # loopback works for local use. Override for a real deployment.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+    image: replaylens-ai-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  replaylens-data:
