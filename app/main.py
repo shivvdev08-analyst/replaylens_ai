@@ -15,11 +15,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .auth import ApiKeyMiddleware, resolve_api_key
+from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .models import (
+    BatchJudgeCreate,
     RegressionRun,
     RegressionRunCreate,
     RegressionTest,
@@ -78,7 +80,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.13.0",
+        version="1.14.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -107,9 +109,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             raise HTTPException(status_code=404, detail="Trace not found")
         return trace
 
+    def _judge_and_save(trace: Trace) -> Trace:
+        """Judge every step of one trace and persist the verdicts."""
+        # Relevance is scored against the recorded user input;
+        # instruction checks also see prompt steps, where format
+        # instructions usually live.
+        instructions = "\n".join(
+            [trace.input]
+            + [s.content for s in trace.steps if s.type.value == "prompt"]
+        )
+        for step in trace.steps:
+            step.judge_result = judge.judge_step(
+                step, request=trace.input, instructions=instructions
+            )
+        flagged = any(
+            s.judge_result and s.judge_result.passed is False
+            for s in trace.steps
+        )
+        trace.status = "flagged" if flagged else "passed"
+        return store.save_trace(trace)
+
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.13.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.14.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -158,6 +180,68 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         if limit is None:
             return traces[offset:]
         return traces[offset:offset + limit]
+
+    @app.post("/traces/judge-all")
+    def judge_all(payload: BatchJudgeCreate | None = None) -> dict:
+        """Judge a backlog of traces in one call, oldest first.
+
+        By default only traces with an unjudged output step are judged
+        (already-judged traces are skipped, never silently re-judged);
+        pass ``only_unjudged: false`` to re-judge everything matching,
+        e.g. after a judge upgrade — with an LLM judge configured that
+        spends one provider call per output step, hence the ``limit``
+        cap (default 50) and the ``remaining_unjudged`` count so a
+        backlog can be drained in bounded calls. Traces with no output
+        steps are skipped: there is nothing to judge.
+        """
+        payload = payload or BatchJudgeCreate()
+        needle = (payload.agent_name or "").strip().lower()
+
+        def _matching(traces):
+            return [
+                t for t in traces
+                if not needle or needle in t.agent_name.lower()
+            ]
+
+        # list_traces is newest first; a backlog drains oldest first.
+        considered = _matching(list(reversed(store.list_traces())))
+        results = []
+        skipped_judged = skipped_no_output = 0
+        for trace in considered:
+            if not output_steps(trace):
+                skipped_no_output += 1
+                continue
+            if payload.only_unjudged and not needs_judging(trace):
+                skipped_judged += 1
+                continue
+            if len(results) >= payload.limit:
+                # Keep scanning so skip counts cover every considered
+                # trace; the unjudged remainder is reported separately.
+                continue
+            judged = _judge_and_save(trace)
+            results.append({
+                "trace_id": judged.id,
+                "agent_name": judged.agent_name,
+                "status": judged.status,
+                "flagged_claims": flagged_claim_count(judged),
+            })
+        return {
+            "judge": judge.name,
+            "only_unjudged": payload.only_unjudged,
+            "limit": payload.limit,
+            "considered": len(considered),
+            "judged": len(results),
+            "passed": sum(1 for r in results if r["status"] == "passed"),
+            "flagged": sum(1 for r in results if r["status"] == "flagged"),
+            "flagged_claims": sum(r["flagged_claims"] for r in results),
+            "skipped_already_judged": skipped_judged,
+            "skipped_no_output_steps": skipped_no_output,
+            "remaining_unjudged": sum(
+                1 for t in _matching(store.list_traces())
+                if needs_judging(t)
+            ),
+            "results": results,
+        }
 
     @app.post("/traces/compare")
     def compare_traces(payload: TraceCompareCreate) -> dict:
@@ -209,23 +293,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.post("/traces/{trace_id}/judge", response_model=Trace)
     def judge_trace(trace_id: str) -> Trace:
-        trace = _trace_or_404(trace_id)
-        # Relevance is scored against the recorded user input;
-        # instruction checks also see prompt steps, where format
-        # instructions usually live.
-        instructions = "\n".join(
-            [trace.input]
-            + [s.content for s in trace.steps if s.type.value == "prompt"]
-        )
-        for step in trace.steps:
-            step.judge_result = judge.judge_step(
-                step, request=trace.input, instructions=instructions
-            )
-        flagged = any(
-            s.judge_result and s.judge_result.passed is False for s in trace.steps
-        )
-        trace.status = "flagged" if flagged else "passed"
-        return store.save_trace(trace)
+        return _judge_and_save(_trace_or_404(trace_id))
 
     @app.post(
         "/traces/{trace_id}/regression-test",

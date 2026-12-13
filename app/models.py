@@ -117,6 +117,18 @@ class RegressionRun(BaseModel):
     created_at: datetime = Field(default_factory=_now)
 
 
+class BatchJudgeCreate(BaseModel):
+    # Judge a backlog of traces in one call (POST /traces/judge-all).
+    # only_unjudged=True (default) skips traces whose output steps all
+    # have verdicts; False re-judges everything matching, e.g. after a
+    # judge upgrade — with an LLM judge that spends provider calls.
+    only_unjudged: bool = True
+    # Case-insensitive agent-name substring; None = every agent.
+    agent_name: Optional[str] = None
+    # Cap on traces judged in this call, oldest first.
+    limit: int = Field(default=50, ge=1, le=200)
+
+
 class TraceCompareCreate(BaseModel):
     # Baseline trace and the trace diffed against it (deltas are b - a).
     trace_a_id: str = Field(min_length=1)

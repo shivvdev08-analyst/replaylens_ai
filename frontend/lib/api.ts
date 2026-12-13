@@ -141,6 +141,21 @@ export interface AgentComparison {
   regression_pass_rate: number | null;
 }
 
+export interface BatchJudgeResult {
+  judge: string;
+  only_unjudged: boolean;
+  limit: number;
+  considered: number;
+  judged: number;
+  passed: number;
+  flagged: number;
+  flagged_claims: number;
+  skipped_already_judged: number;
+  skipped_no_output_steps: number;
+  remaining_unjudged: number;
+  results: { trace_id: string; agent_name: string; status: string; flagged_claims: number }[];
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -243,6 +258,11 @@ export const api = {
     }),
   judgeTrace: (id: string) =>
     request<Trace>(`/traces/${id}/judge`, { method: "POST" }),
+  judgeAll: () =>
+    request<BatchJudgeResult>("/traces/judge-all", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   createRegressionTest: (traceId: string) =>
     request<RegressionTest>(`/traces/${traceId}/regression-test`, {
       method: "POST",

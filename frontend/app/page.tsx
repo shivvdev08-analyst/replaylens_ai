@@ -494,6 +494,20 @@ export default function Home() {
               </label>
             </div>
             <div className="actions">
+              <button
+                className="btn"
+                disabled={busy === "judge-all"}
+                onClick={() =>
+                  void act("judge-all", async () => {
+                    const out = await api.judgeAll();
+                    return out.judged === 0
+                      ? `Nothing to judge: ${out.skipped_already_judged} trace(s) already judged, ${out.skipped_no_output_steps} with no output steps.`
+                      : `Judged ${out.judged} trace(s) with ${out.judge}: ${out.passed} passed, ${out.flagged} flagged (${out.flagged_claims} flagged claims). ${out.remaining_unjudged} unjudged remaining.`;
+                  })
+                }
+              >
+                {busy === "judge-all" ? "Judging…" : "Judge all unjudged"}
+              </button>
               <label className="btn" style={{ cursor: "pointer" }}>
                 Import trace JSON
                 <input
