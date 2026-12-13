@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.8.0 full-stack application, built and runnable locally
+> **Honest status:** v1.9.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -89,10 +89,15 @@ Static dashboard (static/)        original zero-build dashboard, still
 claim is flagged if (a) it contains a number that never appears in the
 retrieved evidence, (b) it names an entity — a capitalised proper-noun
 phrase (including CamelCase brands) or an acronym — that never appears in
-the evidence (an invented-entity flag; the reason names the entity), (c) no
-evidence is attached, or (d) its significant-word overlap with the evidence
-is below 0.35. Each flag carries a `kind` (`invented_entity`,
-`unsupported_number`, `missing_evidence`, `low_overlap`, `llm_flagged`),
+the evidence (an invented-entity flag; the reason names the entity),
+(c) it reverses the polarity of the best-matching evidence sentence — a
+negation flip such as "customers cannot request a refund" against evidence
+saying they can, which word overlap alone cannot see (the reason quotes the
+evidence sentence; cue-word heuristic, not negation-scope parsing, so double
+negation can still fool it), (d) no evidence is attached, or (e) its
+significant-word overlap with the evidence is below 0.35. Each flag carries
+a `kind` (`invented_entity`, `negation_mismatch`, `unsupported_number`,
+`missing_evidence`, `low_overlap`, `llm_flagged`),
 and `/metrics`
 breaks failures down by kind. Groundedness is the mean claim overlap. Entity
 detection is a capitalisation heuristic, not NER: it can miss lowercase
@@ -116,12 +121,12 @@ applicable); very low scores flag even if the model forgets to.
 **Judge evaluation:** `GET /judge/evaluation` (or `python -m
 app.judge_eval`) scores the deterministic rule-based judge on 20
 hand-labelled synthetic cases — grounded answers, invented
-numbers/entities, missing evidence, instruction violations, plus hard
-cases a lexical judge is expected to miss (a negation flip, a
+numbers/entities, missing evidence, instruction violations, negation
+flips, plus hard cases a lexical judge is expected to miss (a
 synonym-heavy paraphrase, a unit conversion) — and reports a confusion
 matrix with precision/recall/F1 overall and per flag kind. Current
-score on those cases: accuracy 0.85, precision 0.818, recall 0.90,
-F1 0.857, with the three hard-case misses named in the report. This is
+score on those cases: accuracy 0.90, precision 0.833, recall 1.0,
+F1 0.909, with the two hard-case misses named in the report. This is
 a regression guard against judge changes, not a real-world accuracy
 claim; the endpoint always evaluates the rule judge (scoring an LLM
 judge would spend provider calls per request), and
@@ -137,7 +142,7 @@ is a local server). Any OpenAI-compatible chat-completions endpoint works
 library only, no provider SDK. `GET /health` names the active judge. If
 the provider times out, errors, or returns malformed JSON, judging falls
 back to the rule-based judge and the result's `judge` field says so
-(e.g. `rule-based-v3 (llm fallback: TimeoutError)`) — a trace never
+(e.g. `rule-based-v4 (llm fallback: TimeoutError)`) — a trace never
 claims LLM judging that did not happen. Incomplete LLM configuration
 also leaves the rule-based judge in place.
 
@@ -300,7 +305,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(135 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, and the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
+(143 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned), and negation-flip detection (polarity vs best-matching evidence sentence, rule-and-exception chunks, metrics breakdown)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -376,7 +381,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.8.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.9.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

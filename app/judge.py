@@ -5,7 +5,9 @@ claim sentences and checks how much of each claim's vocabulary is supported
 by the retrieved evidence chunks attached to that step. Claims with low
 evidence overlap, containing numbers that never appear in the evidence, or
 naming entities (capitalised proper-noun phrases and acronyms) that never
-appear in the evidence, are flagged as unsupported. Entity detection is a
+appear in the evidence, or reversing the polarity of the best-matching
+evidence sentence (a negation flip: "customers cannot request..." against
+evidence saying they can), are flagged as unsupported. Entity detection is a
 capitalisation heuristic, not NER: it can miss lowercase invented names and
 can flag title-case phrasing, which is why the reason names the entity.
 
@@ -115,6 +117,68 @@ def _entity_supported(entity: str, evidence_text: str) -> bool:
 def split_claims(content: str) -> list[str]:
     parts = re.split(r"(?<=[.!?])\s+", content.strip())
     return [p.strip() for p in parts if len(p.strip()) > 3]
+
+
+# --- Negation polarity (rule-based-v4) -------------------------------------
+# Word overlap cannot see polarity: "customers cannot request a refund
+# within 30 days" overlaps almost perfectly with evidence saying they can.
+# So each claim's negation polarity is compared with the best-matching
+# evidence *sentence* (not the whole chunk: a chunk can affirm one thing
+# and negate another). This is a cue-word heuristic, not scope parsing:
+# double negation ("not uncommon") and a negation about an aspect the
+# evidence never addresses can still fool it, which is why the flag reason
+# quotes the evidence sentence it matched.
+
+_NEGATION_RE = re.compile(
+    r"\b(?:not|no|never|cannot|without|unable|ineligible)\b|n't\b",
+    re.IGNORECASE,
+)
+# A polarity comparison is only meaningful when the claim and the evidence
+# sentence are clearly about the same statement.
+NEGATION_MIN_OVERLAP = 0.5
+_NEGATION_TIE_MARGIN = 0.15
+
+
+def has_negation(text: str) -> bool:
+    return bool(_NEGATION_RE.search(text))
+
+
+def negation_mismatch(
+    claim: str, evidence_chunks: list[str]
+) -> str | None:
+    """Best-matching evidence sentence if its polarity reverses the claim's.
+
+    Returns None when no evidence sentence matches the claim closely
+    enough to compare polarity, or when a comparably close sentence
+    agrees with the claim's polarity (the chunk may state both a rule
+    and its exception).
+    """
+    claim_tokens = _tokens(claim)
+    if not claim_tokens or not evidence_chunks:
+        return None
+    scored: list[tuple[float, int, str]] = []
+    for chunk in evidence_chunks:
+        for sentence in split_claims(chunk):
+            shared = len(claim_tokens & _tokens(sentence))
+            overlap = shared / len(claim_tokens)
+            if overlap >= NEGATION_MIN_OVERLAP and (
+                shared >= 3 or overlap == 1.0
+            ):
+                scored.append((overlap, shared, sentence))
+    if not scored:
+        return None
+    best_overlap = max(s[0] for s in scored)
+    claim_negated = has_negation(claim)
+    # A close sentence agreeing with the claim supports it, even if an
+    # equally close sentence states the opposite rule for another case.
+    if any(
+        overlap >= best_overlap - _NEGATION_TIE_MARGIN
+        and has_negation(sentence) == claim_negated
+        for overlap, _shared, sentence in scored
+    ):
+        return None
+    best = max(scored, key=lambda s: (s[0], s[1]))
+    return best[2]
 
 
 # --- Relevance & instruction-following (rule-based-v3) ---------------------
@@ -285,7 +349,7 @@ class Judge(Protocol):
 class RuleBasedJudge:
     """Deterministic evidence-overlap judge (MVP default)."""
 
-    name = "rule-based-v3"
+    name = "rule-based-v4"
 
     def __init__(self, threshold: float = OVERLAP_THRESHOLD):
         self.threshold = threshold
@@ -336,6 +400,15 @@ class RuleBasedJudge:
             )
             reasons: list[str] = []
             kinds: list[str] = []
+            reversed_sentence = negation_mismatch(
+                claim, step.evidence_chunks
+            )
+            if reversed_sentence is not None:
+                kinds.append("negation_mismatch")
+                reasons.append(
+                    "Claim reverses the polarity of the evidence: \""
+                    + reversed_sentence + "\""
+                )
             if unsupported_numbers:
                 kinds.append("unsupported_number")
                 reasons.append(
@@ -356,9 +429,11 @@ class RuleBasedJudge:
                     claim=claim,
                     overlap=round(overlap, 3),
                     reason="; ".join(reasons),
-                    kind=(
-                        "invented_entity" if "invented_entity" in kinds
-                        else kinds[0]
+                    kind=next(
+                        k for k in (
+                            "invented_entity", "negation_mismatch",
+                            "unsupported_number",
+                        ) if k in kinds
                     ),
                 ))
             elif not step.evidence_chunks:

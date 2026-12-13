@@ -8,7 +8,7 @@ Honest scope: the dataset is small, synthetic and hand-written for this
 project, so the numbers measure behaviour on *these* cases only — they
 are a regression guard against judge changes, not a real-world accuracy
 claim. It deliberately includes cases a lexical judge is expected to
-get wrong (a negation flip, a lowercase invented name, a synonym-heavy
+get wrong (a lowercase invented name, a synonym-heavy
 paraphrase), so a perfect score would mean the labels were gamed.
 Cases are labelled by ground truth, never by what the judge currently
 outputs.
@@ -113,10 +113,10 @@ CASES: list[EvalCase] = [
              "manufacturing defects.",
              WARRANTY_EVIDENCE, False, ("unsupported_number",)),
     # --- hard cases: ground truth vs a lexical judge ---
-    EvalCase("hard-negation-flip", "Can customers get a refund?",
+    EvalCase("negation-flip", "Can customers get a refund?",
              "Customers cannot request a full refund within 30 days "
              "of purchase.",
-             REFUND_EVIDENCE, False, ()),
+             REFUND_EVIDENCE, False, ("negation_mismatch",)),
     EvalCase("hard-lowercase-entity", "What is the refund policy?",
              "Customers can request a full refund within 30 days. "
              "The refund is processed through globexpay.",

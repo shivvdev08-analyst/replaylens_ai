@@ -1,4 +1,4 @@
-"""Judge evaluation harness (v1.8.0): labelled cases, confusion matrix,
+"""Judge evaluation harness (v1.8.0, scores updated v1.9.0): labelled cases, confusion matrix,
 per-kind precision/recall, endpoint. Labels are ground truth, including
 hard cases the lexical judge is expected to miss — tests pin the honest
 score, so improving the judge must update them deliberately."""
@@ -19,17 +19,23 @@ def test_dataset_is_balanced_and_labelled():
 
 def test_rule_judge_score_on_labelled_cases():
     report = evaluate_judge(RuleBasedJudge())
-    assert report["judge"] == "rule-based-v3"
-    assert report["confusion"] == {"tp": 9, "fp": 2, "fn": 1, "tn": 8}
-    assert report["accuracy"] == 0.85
-    assert report["precision"] == 0.818
-    assert report["recall"] == 0.9
-    assert report["f1"] == 0.857
+    assert report["judge"] == "rule-based-v4"
+    assert report["confusion"] == {"tp": 10, "fp": 2, "fn": 0, "tn": 8}
+    assert report["accuracy"] == 0.9
+    assert report["precision"] == 0.833
+    assert report["recall"] == 1.0
+    assert report["f1"] == 0.909
     # The known lexical blind spots stay visible, not hidden.
+    # Negation flips are caught since rule-based-v4; the remaining
+    # mismatches are the synonym paraphrase and unit conversion.
     assert set(report["mismatches"]) == {
-        "hard-negation-flip", "hard-synonym-paraphrase",
-        "hard-unit-conversion",
+        "hard-synonym-paraphrase", "hard-unit-conversion",
     }
+    assert kinds_negation(report) == 1
+
+
+def kinds_negation(report):
+    return report["per_kind"]["negation_mismatch"]["tp"]
 
 
 def test_per_kind_metrics():
@@ -64,8 +70,8 @@ def test_evaluation_endpoint():
     res = client.get("/judge/evaluation")
     assert res.status_code == 200
     body = res.json()
-    assert body["judge"] == "rule-based-v3"
+    assert body["judge"] == "rule-based-v4"
     assert body["cases"] == 20
-    assert body["confusion"]["tp"] == 9
+    assert body["confusion"]["tp"] == 10
     assert "synthetic" in body["dataset"]
-    assert client.get("/health").json()["version"] == "1.8.0"
+    assert client.get("/health").json()["version"] == "1.9.0"
