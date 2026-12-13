@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.12.0 full-stack application, built and runnable locally
+> **Honest status:** v1.13.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -57,6 +57,8 @@ FastAPI backend (app/main.py)
   │                               latency/cost/flagged-claim deltas
   ├── Trace I/O (app/trace_io.py) versioned JSON export/import of one
   │                               trace (fresh IDs, derived status)
+  ├── Trend (app/trend.py)        metrics bucketed by day/hour: pass
+  │                               rate, groundedness, latency, cost
   ├── Judge eval (app/judge_eval.py) hand-labelled cases scoring the
   │                               judge itself (precision/recall/F1)
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
@@ -148,6 +150,18 @@ recomputed from them — a hand-edited file cannot label a flagged run
 "passed". Wrong format/version and out-of-range judge scores are
 rejected with 422. The Next.js frontend has Export JSON (on the
 selected trace) and Import trace JSON controls.
+
+**Metrics trend:** `GET /metrics/trend?bucket=day|hour&limit=14`
+buckets traces by their recorded `created_at` (UTC) and reports traces,
+judged/flagged steps, flagged claims, pass rate, average groundedness,
+average latency per step, and total cost per bucket — so a prompt or
+model change can be checked for improvement or regression over time.
+Empty buckets inside the range are included (a gap is information),
+`limit` (1–90) keeps the most recent buckets, and quality fields are
+`null` for a bucket with no judged output steps, never an invented 0.
+Judging time is not recorded separately, so a trace counts in the bucket
+when the run happened, with its current judge outcome. The Next.js
+frontend shows the daily trend as a Metrics trend panel.
 
 **Judge evaluation:** `GET /judge/evaluation` (or `python -m
 app.judge_eval`) scores the deterministic rule-based judge on 20
@@ -423,12 +437,12 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.12.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.13.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), and versioned JSON trace export/import for sharing failing runs; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, and a daily metrics trend (pass rate/groundedness/latency/cost over time); FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).

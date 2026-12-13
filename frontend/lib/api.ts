@@ -101,6 +101,24 @@ export interface Metrics {
   failure_types: Record<string, number>;
 }
 
+export interface TrendBucket {
+  bucket_start: string;
+  traces: number;
+  judged_output_steps: number;
+  flagged_steps: number;
+  flagged_claims: number;
+  pass_rate: number | null;
+  avg_groundedness: number | null;
+  avg_latency_ms_per_step: number | null;
+  total_cost_usd: number;
+}
+
+export interface MetricsTrend {
+  bucket: string;
+  bucketed_by: string;
+  buckets: TrendBucket[];
+}
+
 export interface AgentComparison {
   agent_name: string;
   traces: number;
@@ -206,6 +224,7 @@ export interface TraceFilters {
 export const api = {
   health: () => request<Health>("/health"),
   metrics: () => request<Metrics>("/metrics"),
+  metricsTrend: () => request<MetricsTrend>("/metrics/trend?bucket=day&limit=14"),
   traces: (filters: TraceFilters = {}) => {
     const params = new URLSearchParams();
     if (filters.q?.trim()) params.set("q", filters.q.trim());

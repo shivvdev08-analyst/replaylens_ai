@@ -36,6 +36,7 @@ from .postgres_store import PostgresStore
 from .seed import seed_demo
 from .trace_diff import diff_traces
 from .trace_io import build_export, materialize_import
+from .trend import BUCKETS, metrics_trend
 from .store import SqliteStore, Store
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -77,7 +78,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.12.0",
+        version="1.13.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -108,7 +109,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.12.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.13.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -382,6 +383,24 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                 },
             },
         }
+
+    @app.get("/metrics/trend")
+    def metrics_trend_endpoint(
+        bucket: str = Query(default="day", description="day or hour"),
+        limit: int = Query(default=14, ge=1, le=90,
+                           description="Most recent buckets to return"),
+    ) -> dict:
+        """Pass rate / groundedness / latency / cost over time.
+
+        Traces bucket by recorded created_at (UTC), empty buckets in
+        range included; quality is null until output steps are judged.
+        """
+        if bucket not in BUCKETS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"bucket must be one of: {', '.join(sorted(BUCKETS))}",
+            )
+        return metrics_trend(store.list_traces(), bucket=bucket, limit=limit)
 
     @app.get("/agents/comparison")
     def agents_comparison(

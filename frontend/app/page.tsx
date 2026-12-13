@@ -9,6 +9,7 @@ import {
   type JudgeEvaluation,
   type Health,
   type Metrics,
+  type MetricsTrend,
   type RegressionRun,
   type RegressionTest,
   type Trace,
@@ -32,6 +33,7 @@ export default function Home() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [agents, setAgents] = useState<AgentComparison[]>([]);
   const [judgeEval, setJudgeEval] = useState<JudgeEvaluation | null>(null);
+  const [trend, setTrend] = useState<MetricsTrend | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -56,13 +58,14 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly }),
       api.regressionTests(),
       api.agentComparison(agentSort),
       api.judgeEvaluation(),
+      api.metricsTrend(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -70,6 +73,7 @@ export default function Home() {
     setTests(rt);
     setAgents(ag);
     setJudgeEval(je);
+    setTrend(tr);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -384,6 +388,45 @@ export default function Home() {
             </ul>
             {traceDiff.changed_steps === 0 && <p className="empty">No step content or evidence differences.</p>}
           </div>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Metrics trend">
+        <h2>Metrics trend (daily, UTC)</h2>
+        <p className="hint">
+          Pass rate, groundedness, latency and cost per day traces were
+          recorded — watch these after a prompt or model change. Empty
+          days are shown; quality is — until output steps are judged.
+        </p>
+        {trend && trend.buckets.length > 0 ? (
+          <div className="bars">
+            {trend.buckets.map((b) => (
+              <div className="bar-row trend-row" key={b.bucket_start}>
+                <span className="name">{b.bucket_start.slice(0, 10)}</span>
+                <span className="bar-track">
+                  <span
+                    className="bar-fill trend-fill"
+                    style={{
+                      display: "block",
+                      width: `${Math.round((b.pass_rate ?? 0) * 100)}%`,
+                    }}
+                  />
+                </span>
+                <span className="count">
+                  {b.pass_rate === null ? "—" : `${Math.round(b.pass_rate * 100)}%`}
+                </span>
+                <span className="trend-meta">
+                  {b.traces} traces · {b.flagged_claims} flagged claims ·
+                  groundedness {b.avg_groundedness ?? "—"} ·{" "}
+                  {b.avg_latency_ms_per_step ?? "—"} ms/step · $
+                  {b.total_cost_usd.toFixed(4)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">No traces recorded yet.</p>
         )}
       </section>
 
