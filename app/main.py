@@ -29,11 +29,13 @@ from .models import (
     Trace,
     TraceCompareCreate,
     TraceCreate,
+    TraceImportCreate,
 )
 from .regression import original_evidence, run_regression_test
 from .postgres_store import PostgresStore
 from .seed import seed_demo
 from .trace_diff import diff_traces
+from .trace_io import build_export, materialize_import
 from .store import SqliteStore, Store
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -75,7 +77,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.11.0",
+        version="1.12.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -106,7 +108,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.11.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.12.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -168,9 +170,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             _trace_or_404(payload.trace_b_id),
         )
 
+    @app.post("/traces/import", response_model=Trace, status_code=201)
+    def import_trace(payload: TraceImportCreate) -> Trace:
+        """Import a trace exported by GET /traces/{id}/export.
+
+        The copy gets fresh trace/step IDs (importing never overwrites
+        the original) and, when the file carries judge results, its
+        status is recomputed from them rather than trusted.
+        """
+        try:
+            trace = materialize_import(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return store.add_trace(trace)
+
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:
         return _trace_or_404(trace_id)
+
+    @app.get("/traces/{trace_id}/export")
+    def export_trace(trace_id: str) -> dict:
+        """Export one trace as a versioned JSON envelope.
+
+        Steps, evidence, latency/cost and judge results included, so a
+        failing run can be attached to a bug report and re-imported
+        into another ReplayLens with POST /traces/import.
+        """
+        return build_export(_trace_or_404(trace_id))
 
     @app.post("/traces/{trace_id}/steps", response_model=Step, status_code=201)
     def add_step(trace_id: str, payload: StepCreate) -> Step:

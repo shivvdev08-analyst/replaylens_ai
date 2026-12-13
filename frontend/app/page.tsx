@@ -450,6 +450,27 @@ export default function Home() {
                 Flagged only (judge found unsupported claims)
               </label>
             </div>
+            <div className="actions">
+              <label className="btn" style={{ cursor: "pointer" }}>
+                Import trace JSON
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    void act("import", async () => {
+                      const envelope = JSON.parse(await file.text());
+                      const imported = await api.importTrace(envelope);
+                      setSelectedId(imported.id);
+                      return `Imported trace from ${imported.agent_name} (${imported.steps.length} steps, status ${imported.status}). It is a copy with fresh IDs; the original is untouched.`;
+                    });
+                  }}
+                />
+              </label>
+            </div>
             {loading ? (
               <p className="empty">Loading traces…</p>
             ) : traces.length === 0 ? (
@@ -585,6 +606,28 @@ export default function Home() {
                     {busy === "regression"
                       ? "Creating…"
                       : "Create regression test"}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act("export", async () => {
+                        const envelope = await api.exportTrace(selected.id);
+                        const blob = new Blob(
+                          [JSON.stringify(envelope, null, 2)],
+                          { type: "application/json" }
+                        );
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `replaylens-trace-${selected.id}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        return "Trace exported as JSON — attach it to a bug report or import it into another ReplayLens.";
+                      })
+                    }
+                  >
+                    {busy === "export" ? "Exporting…" : "Export JSON"}
                   </button>
                 </div>
 

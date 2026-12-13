@@ -215,6 +215,13 @@ export const api = {
     return request<Trace[]>(`/traces${qs ? `?${qs}` : ""}`);
   },
   trace: (id: string) => request<Trace>(`/traces/${id}`),
+  exportTrace: (id: string) =>
+    request<Record<string, unknown>>(`/traces/${id}/export`),
+  importTrace: (envelope: unknown) =>
+    request<Trace>("/traces/import", {
+      method: "POST",
+      body: JSON.stringify(envelope),
+    }),
   judgeTrace: (id: string) =>
     request<Trace>(`/traces/${id}/judge`, { method: "POST" }),
   createRegressionTest: (traceId: string) =>

@@ -1,4 +1,4 @@
-"""Pairwise trace diff (v1.11.0): POST /traces/compare diffs B against A."""
+"""Pairwise trace diff (v1.12.0): POST /traces/compare diffs B against A."""
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -141,4 +141,4 @@ def test_diff_evidence_change_counts_as_changed():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.11.0"
+    assert _client().get("/health").json()["version"] == "1.12.0"

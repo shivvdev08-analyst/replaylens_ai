@@ -121,3 +121,28 @@ class TraceCompareCreate(BaseModel):
     # Baseline trace and the trace diffed against it (deltas are b - a).
     trace_a_id: str = Field(min_length=1)
     trace_b_id: str = Field(min_length=1)
+
+
+class ImportedStep(BaseModel):
+    # One step of an imported trace export. IDs from the file are ignored
+    # on purpose (see app/trace_io.py): imports always get fresh IDs.
+    type: StepType
+    content: str = Field(min_length=1)
+    evidence_chunks: list[str] = Field(default_factory=list, max_length=100)
+    latency_ms: float = Field(default=0, ge=0)
+    cost: float = Field(default=0, ge=0)
+    judge_result: Optional[JudgeResult] = None
+
+
+class ImportedTrace(BaseModel):
+    agent_name: str = Field(min_length=1)
+    input: str = Field(min_length=1)
+    status: str = "completed"
+    steps: list[ImportedStep] = Field(default_factory=list, max_length=500)
+
+
+class TraceImportCreate(BaseModel):
+    # Versioned envelope produced by GET /traces/{id}/export.
+    format: str
+    format_version: int
+    trace: ImportedTrace
