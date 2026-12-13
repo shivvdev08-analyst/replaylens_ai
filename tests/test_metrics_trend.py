@@ -75,4 +75,4 @@ def test_trend_endpoint_and_validation():
     assert client.get("/metrics/trend?bucket=week").status_code == 422
     assert client.get("/metrics/trend?limit=0").status_code == 422
     assert client.get("/metrics/trend?limit=91").status_code == 422
-    assert client.get("/health").json()["version"] == "1.14.0"
+    assert client.get("/health").json()["version"] == "1.15.0"

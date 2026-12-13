@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.14.0 full-stack application, built and runnable locally
+> **Honest status:** v1.15.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -39,6 +39,7 @@ SafeGen AI (Generate → Judge → Repair evaluation).
 
 ```
 Agent / demo script (examples/demo_agent.py)
+Python client (sdk/replaylens_client.py)  single-file, stdlib-only
       │  POST /traces, POST /traces/{id}/steps
       ▼
 FastAPI backend (app/main.py)
@@ -177,6 +178,20 @@ LLM judge configured a backlog drains in bounded calls instead of
 spending unbounded provider calls; `only_unjudged: false` explicitly
 re-judges everything matching, e.g. after a judge upgrade. The Next.js
 frontend has a **Judge all unjudged** button in the Traces panel.
+
+**Python instrumentation client:** `sdk/replaylens_client.py` is a
+single-file, standard-library-only client an agent can copy in instead of
+hand-rolling HTTP: `client.trace(agent, input, judge_on_exit=True)` context
+manager, `rec.prompt/tool/retrieval/output(...)` step helpers, and
+`rec.timed_step("retrieval")` which measures the block's latency (cost is
+whatever the agent reports, never estimated by the client). A step whose
+block raises is recorded as failed (`retrieval step failed: ...`) so the
+trace shows where the run broke, and the original exception still
+propagates. Base URL/API key come from `REPLAYLENS_URL` /
+`REPLAYLENS_API_KEY`; unreachable-server and HTTP errors raise
+`ReplayLensError` naming the URL/status. It is not published on PyPI.
+`examples/instrumented_agent.py` is a runnable deterministic agent using
+it (`--hallucinate` invents a 90-day window so judging flags it).
 
 **Judge evaluation:** `GET /judge/evaluation` (or `python -m
 app.judge_eval`) scores the deterministic rule-based judge on 20
@@ -457,12 +472,12 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.14.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.15.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), and limit-capped batch judging of the unjudged trace backlog; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).
