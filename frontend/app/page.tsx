@@ -6,6 +6,7 @@ import {
   api,
   setApiKey,
   type AgentComparison,
+  type JudgeEvaluation,
   type Health,
   type Metrics,
   type RegressionRun,
@@ -29,6 +30,7 @@ export default function Home() {
   const [health, setHealth] = useState<Health | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [agents, setAgents] = useState<AgentComparison[]>([]);
+  const [judgeEval, setJudgeEval] = useState<JudgeEvaluation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -50,18 +52,20 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag] = await Promise.all([
+    const [h, m, t, rt, ag, je] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly }),
       api.regressionTests(),
       api.agentComparison(agentSort),
+      api.judgeEvaluation(),
     ]);
     setHealth(h);
     setMetrics(m);
     setTraces(t);
     setTests(rt);
     setAgents(ag);
+    setJudgeEval(je);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -310,6 +314,32 @@ export default function Home() {
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Judge evaluation">
+        <h2>Judge evaluation</h2>
+        <p className="hint">
+          How good is the judge itself? The deterministic rule-based judge
+          scored on {judgeEval?.cases ?? "—"} hand-labelled synthetic cases
+          (grounded answers, invented numbers/entities, missing evidence,
+          instruction violations, plus hard cases a lexical judge is
+          expected to miss). A regression guard, not a real-world accuracy
+          claim.
+        </p>
+        {judgeEval ? (
+          <p>
+            <strong>{judgeEval.judge}</strong>: accuracy{" "}
+            {judgeEval.accuracy === null ? "—" : `${Math.round(judgeEval.accuracy * 100)}%`},
+            precision {judgeEval.precision ?? "—"}, recall{" "}
+            {judgeEval.recall ?? "—"}, F1 {judgeEval.f1 ?? "—"} (TP{" "}
+            {judgeEval.confusion.tp}, FP {judgeEval.confusion.fp}, FN{" "}
+            {judgeEval.confusion.fn}, TN {judgeEval.confusion.tn}).
+            {judgeEval.mismatches.length > 0 &&
+              ` Known misses: ${judgeEval.mismatches.join(", ")}.`}
+          </p>
+        ) : (
+          <p className="empty">Evaluation unavailable.</p>
         )}
       </section>
 

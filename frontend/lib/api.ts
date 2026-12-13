@@ -123,6 +123,18 @@ export interface AgentComparison {
   regression_pass_rate: number | null;
 }
 
+export interface JudgeEvaluation {
+  judge: string;
+  dataset: string;
+  cases: number;
+  confusion: { tp: number; fp: number; fn: number; tn: number };
+  accuracy: number | null;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+  mismatches: string[];
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -183,6 +195,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ content }),
     }),
+  judgeEvaluation: () => request<JudgeEvaluation>("/judge/evaluation"),
   agentComparison: (sort = "pass_rate") =>
     request<AgentComparison[]>(`/agents/comparison?sort=${sort}`),
   regressionRuns: (testId: string) =>

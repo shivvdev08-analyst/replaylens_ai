@@ -16,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .auth import ApiKeyMiddleware, resolve_api_key
 from .comparison import SORTS, compare_agents
+from .judge import RuleBasedJudge
+from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .models import (
     RegressionRun,
@@ -71,7 +73,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.7.0",
+        version="1.8.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -102,7 +104,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.7.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.8.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -366,6 +368,17 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             store.list_regression_runs(),
             sort=sort,
         )
+
+    @app.get("/judge/evaluation")
+    def judge_evaluation() -> dict:
+        """Score the rule-based judge on hand-labelled synthetic cases.
+
+        Always the deterministic rule judge, even when an LLM judge is
+        configured: evaluating the LLM judge would spend provider calls
+        per request. Small synthetic dataset — a regression guard, not
+        a real-world accuracy claim (see app/judge_eval.py).
+        """
+        return evaluate_judge(RuleBasedJudge())
 
     @app.get("/", include_in_schema=False)
     def dashboard() -> FileResponse:
