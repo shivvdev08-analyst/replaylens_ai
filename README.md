@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.5.0 full-stack application, built and runnable locally
+> **Honest status:** v1.6.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -217,6 +217,20 @@ test), and `--base-url` / `$REPLAYLENS_URL` are supported. To instrument
 a real agent, replace its `retrieve`/`generate_answer` and report that
 agent's real latency/cost in the step payloads.
 
+**Real-LLM demo agent:** `examples/llm_demo_agent.py` runs the same
+retrieval loop but generates the answer with any OpenAI-compatible
+endpoint (`REPLAYLENS_AGENT_BASE_URL`/`_MODEL`/`_API_KEY`, falling back
+to the `REPLAYLENS_LLM_*` judge variables; standard library only). It
+records the prompt (with model name), retrieved evidence, measured LLM
+latency, token usage, and an estimated cost only when you set
+`REPLAYLENS_AGENT_INPUT_USD_PER_1M`/`_OUTPUT_USD_PER_1M` for your model
+— otherwise cost is recorded as 0 and labelled unknown. The LLM is
+called before the trace is created, so a provider failure leaves no
+partial trace; `--question`, `--no-judge`, and `--regression` (convert
+only if judging flags the answer) are supported. It is unit-tested
+with a fake transport against the real app and has not been verified
+against a live provider in the development environment (no key there).
+
 **Docker (backend + frontend):** with Docker installed,
 `docker compose up --build` builds both images (unprivileged containers,
 health checks; the frontend waits for a healthy backend) and serves the
@@ -253,7 +267,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(108 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
+(115 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), and the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -320,13 +334,12 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 
 - Verify the LLM judge against a live provider; extend it to relevance
   and instruction-following scores
-- Demo agent backed by a real LLM (the current one is deterministic)
 - Public deployment of the Docker stack (configuration included; not deployed)
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.5.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.6.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
