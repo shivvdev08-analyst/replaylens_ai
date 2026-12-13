@@ -27,11 +27,13 @@ from .models import (
     Step,
     StepCreate,
     Trace,
+    TraceCompareCreate,
     TraceCreate,
 )
 from .regression import original_evidence, run_regression_test
 from .postgres_store import PostgresStore
 from .seed import seed_demo
+from .trace_diff import diff_traces
 from .store import SqliteStore, Store
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -73,7 +75,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.10.0",
+        version="1.11.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -104,7 +106,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.10.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.11.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -153,6 +155,18 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         if limit is None:
             return traces[offset:]
         return traces[offset:offset + limit]
+
+    @app.post("/traces/compare")
+    def compare_traces(payload: TraceCompareCreate) -> dict:
+        """Diff trace B against baseline trace A, step by step.
+
+        Steps align by position; latency/cost deltas are b - a, as
+        reported by the agent. Judge fields are null for unjudged steps.
+        """
+        return diff_traces(
+            _trace_or_404(payload.trace_a_id),
+            _trace_or_404(payload.trace_b_id),
+        )
 
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:

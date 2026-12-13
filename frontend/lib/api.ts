@@ -135,6 +135,39 @@ export interface JudgeEvaluation {
   mismatches: string[];
 }
 
+export interface TraceDiffStep {
+  index: number;
+  change: "unchanged" | "changed" | "added" | "removed";
+  type_a: string | null;
+  type_b: string | null;
+  content_a: string | null;
+  content_b: string | null;
+  evidence_changed: boolean;
+  latency_delta_ms: number;
+  cost_delta_usd: number;
+  judge_a: { passed: boolean | null; groundedness_score: number | null; flagged_kinds: string[] };
+  judge_b: { passed: boolean | null; groundedness_score: number | null; flagged_kinds: string[] };
+}
+
+export interface TraceDiff {
+  alignment: string;
+  agent_changed: boolean;
+  input_changed: boolean;
+  status_a: string;
+  status_b: string;
+  a: { id: string; agent_name: string; flagged_claims: number; avg_groundedness: number | null };
+  b: { id: string; agent_name: string; flagged_claims: number; avg_groundedness: number | null };
+  deltas: {
+    steps: number;
+    total_latency_ms: number;
+    total_cost_usd: number;
+    flagged_claims: number;
+    avg_groundedness: number | null;
+  };
+  steps: TraceDiffStep[];
+  changed_steps: number;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -196,6 +229,11 @@ export const api = {
       body: JSON.stringify({ content }),
     }),
   judgeEvaluation: () => request<JudgeEvaluation>("/judge/evaluation"),
+  compareTraces: (traceAId: string, traceBId: string) =>
+    request<TraceDiff>("/traces/compare", {
+      method: "POST",
+      body: JSON.stringify({ trace_a_id: traceAId, trace_b_id: traceBId }),
+    }),
   agentComparison: (sort = "pass_rate") =>
     request<AgentComparison[]>(`/agents/comparison?sort=${sort}`),
   regressionRuns: (testId: string) =>

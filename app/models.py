@@ -115,3 +115,9 @@ class RegressionRun(BaseModel):
     repeated_flagged_claims: list[str] = Field(default_factory=list)
     passed: bool
     created_at: datetime = Field(default_factory=_now)
+
+
+class TraceCompareCreate(BaseModel):
+    # Baseline trace and the trace diffed against it (deltas are b - a).
+    trace_a_id: str = Field(min_length=1)
+    trace_b_id: str = Field(min_length=1)

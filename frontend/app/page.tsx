@@ -12,6 +12,7 @@ import {
   type RegressionRun,
   type RegressionTest,
   type Trace,
+  type TraceDiff,
 } from "@/lib/api";
 
 function fmtDate(iso: string): string {
@@ -45,6 +46,9 @@ export default function Home() {
   const [candidates, setCandidates] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [apiKeyInput, setApiKeyInput] = useState("");
+  const [diffA, setDiffA] = useState("");
+  const [diffB, setDiffB] = useState("");
+  const [traceDiff, setTraceDiff] = useState<TraceDiff | null>(null);
 
   const selected = useMemo(
     () => traces.find((t) => t.id === selectedId) ?? traces[0] ?? null,
@@ -313,6 +317,72 @@ export default function Home() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Trace diff">
+        <h2>Trace diff</h2>
+        <p className="hint">
+          Changed the prompt or model? Pick a baseline run (A) and a newer
+          run (B) to see exactly which steps changed, with latency, cost
+          and flagged-claim deltas (B − A). Steps align by position, so an
+          inserted step shifts later alignment.
+        </p>
+        <div className="filters">
+          <div className="row">
+            <label className="check" htmlFor="diff-a">Baseline A</label>
+            <select id="diff-a" value={diffA} onChange={(e) => setDiffA(e.target.value)} aria-label="Baseline trace">
+              <option value="">Select trace…</option>
+              {traces.map((t) => (
+                <option key={t.id} value={t.id}>{t.agent_name} · {t.status} · {fmtDate(t.created_at)}</option>
+              ))}
+            </select>
+            <label className="check" htmlFor="diff-b">Compare B</label>
+            <select id="diff-b" value={diffB} onChange={(e) => setDiffB(e.target.value)} aria-label="Comparison trace">
+              <option value="">Select trace…</option>
+              {traces.map((t) => (
+                <option key={t.id} value={t.id}>{t.agent_name} · {t.status} · {fmtDate(t.created_at)}</option>
+              ))}
+            </select>
+            <button
+              disabled={!diffA || !diffB || busy === "diff"}
+              onClick={() =>
+                void act("diff", async () => {
+                  setTraceDiff(await api.compareTraces(diffA, diffB));
+                  return "Trace diff ready below.";
+                })
+              }
+            >
+              Compare traces
+            </button>
+          </div>
+        </div>
+        {traceDiff && (
+          <div>
+            <p>
+              <strong>{traceDiff.a.agent_name}</strong> ({traceDiff.status_a}) →{" "}
+              <strong>{traceDiff.b.agent_name}</strong> ({traceDiff.status_b}):{" "}
+              {traceDiff.changed_steps} step(s) changed, flagged claims{" "}
+              {traceDiff.deltas.flagged_claims >= 0 ? "+" : ""}{traceDiff.deltas.flagged_claims},
+              latency {traceDiff.deltas.total_latency_ms >= 0 ? "+" : ""}{traceDiff.deltas.total_latency_ms.toFixed(0)} ms,
+              cost {traceDiff.deltas.total_cost_usd >= 0 ? "+" : "−"}${Math.abs(traceDiff.deltas.total_cost_usd).toFixed(4)},
+              groundedness {traceDiff.deltas.avg_groundedness === null ? "— (unjudged side)" : `${traceDiff.deltas.avg_groundedness >= 0 ? "+" : ""}${traceDiff.deltas.avg_groundedness.toFixed(2)}`}.
+            </p>
+            <ul>
+              {traceDiff.steps.filter((st) => st.change !== "unchanged").map((st) => (
+                <li key={st.index}>
+                  Step {st.index + 1} ({st.type_b ?? st.type_a}) {st.change}
+                  {st.evidence_changed ? ", evidence changed" : ""}:{" "}
+                  {st.content_a && <span>A: “{st.content_a}” </span>}
+                  {st.content_b && <span>B: “{st.content_b}”</span>}
+                  {st.judge_a.flagged_kinds.length > 0 && ` · A flagged: ${st.judge_a.flagged_kinds.join(", ")}`}
+                  {st.judge_b.flagged_kinds.length > 0 && ` · B flagged: ${st.judge_b.flagged_kinds.join(", ")}`}
+                </li>
+              ))}
+            </ul>
+            {traceDiff.changed_steps === 0 && <p className="empty">No step content or evidence differences.</p>}
           </div>
         )}
       </section>
