@@ -7,7 +7,9 @@ evidence overlap, containing numbers that never appear in the evidence, or
 naming entities (capitalised proper-noun phrases and acronyms) that never
 appear in the evidence, or reversing the polarity of the best-matching
 evidence sentence (a negation flip: "customers cannot request..." against
-evidence saying they can), are flagged as unsupported. Entity detection is a
+evidence saying they can), are flagged as unsupported. Numbers carrying a
+unit are compared as quantities, so "720 hours" is supported by evidence
+saying "30 days" while "30 hours" is not supported by "30 days". Entity detection is a
 capitalisation heuristic, not NER: it can miss lowercase invented names and
 can flag title-case phrasing, which is why the reason names the entity.
 
@@ -22,6 +24,7 @@ endpoint, with this judge as its fallback.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Protocol
 
@@ -47,6 +50,96 @@ def _tokens(text: str) -> set[str]:
 
 def _numbers(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text))
+
+
+# --- Unit-aware quantities (rule-based-v5) ---------------------------------
+# A bare-number check gets units wrong in both directions: it false-flags
+# "720 hours" against evidence "30 days" (same duration, different number)
+# and false-passes "30 hours" against "30 days" (same number, different
+# duration). So a number followed by a known unit is compared as a
+# quantity converted to a per-dimension base unit. Only unambiguous units
+# are listed: "month" is excluded (28-31 days) and single letters like
+# "m"/"s" are excluded (minute vs metre); a year is taken as 365 days.
+# Numbers without a unit keep the original bare-number check.
+_UNIT_FACTORS: dict[str, tuple[str, float]] = {}
+for _dim, _units in {
+    "time": {  # base: seconds
+        "second": 1, "seconds": 1, "sec": 1, "secs": 1,
+        "minute": 60, "minutes": 60, "min": 60, "mins": 60,
+        "hour": 3600, "hours": 3600, "hr": 3600, "hrs": 3600,
+        "day": 86400, "days": 86400,
+        "week": 604800, "weeks": 604800,
+        "year": 31536000, "years": 31536000,
+    },
+    "length": {  # base: metres
+        "millimetre": 0.001, "millimetres": 0.001,
+        "millimeter": 0.001, "millimeters": 0.001, "mm": 0.001,
+        "centimetre": 0.01, "centimetres": 0.01,
+        "centimeter": 0.01, "centimeters": 0.01, "cm": 0.01,
+        "metre": 1, "metres": 1, "meter": 1, "meters": 1,
+        "kilometre": 1000, "kilometres": 1000,
+        "kilometer": 1000, "kilometers": 1000, "km": 1000,
+        "inch": 0.0254, "inches": 0.0254,
+        "foot": 0.3048, "feet": 0.3048,
+        "mile": 1609.344, "miles": 1609.344,
+    },
+    "mass": {  # base: grams
+        "gram": 1, "grams": 1,
+        "kilogram": 1000, "kilograms": 1000, "kg": 1000,
+        "pound": 453.59237, "pounds": 453.59237,
+        "lb": 453.59237, "lbs": 453.59237,
+    },
+}.items():
+    for _unit, _factor in _units.items():
+        _UNIT_FACTORS[_unit] = (_dim, _factor)
+
+_QUANTITY_RE = re.compile(
+    r"(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?"
+    r"[\s-]*(" + "|".join(sorted(_UNIT_FACTORS, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+
+
+def _quantities(text: str) -> list[tuple[str, float, str]]:
+    """(dimension, value in base unit, raw label) per quantity in text.
+
+    Ranges ("5-7 days", "5 to 7 days") yield both endpoints.
+    """
+    found = []
+    for m in _QUANTITY_RE.finditer(text):
+        dimension, factor = _UNIT_FACTORS[m.group(3).lower()]
+        for value in (m.group(1), m.group(2)):
+            if value is not None:
+                found.append((
+                    dimension, float(value) * factor,
+                    f"{value} {m.group(3).lower()}",
+                ))
+    return found
+
+
+def unsupported_numbers(claim: str, evidence_text: str) -> list[str]:
+    """Claim numbers/quantities the evidence does not support, as labels.
+
+    A quantity is supported only by an equal quantity (after conversion)
+    in the evidence; the same bare number with a different unit does not
+    support it. A bare number is supported by appearing in the evidence,
+    as before.
+    """
+    evidence_quantities = _quantities(evidence_text)
+    evidence_numbers = _numbers(evidence_text)
+    covered: set[str] = set()
+    unsupported: list[str] = []
+    for dimension, base_value, label in _quantities(claim):
+        covered.add(label.split()[0])
+        if not any(
+            dim == dimension
+            and math.isclose(value, base_value, rel_tol=1e-9, abs_tol=1e-9)
+            for dim, value, _ in evidence_quantities
+        ):
+            unsupported.append(label)
+    for number in sorted(_numbers(claim) - covered - evidence_numbers):
+        unsupported.append(number)
+    return unsupported
 
 
 # Capitalised word, including CamelCase brands (AcmePay). A phrase joins
@@ -349,7 +442,7 @@ class Judge(Protocol):
 class RuleBasedJudge:
     """Deterministic evidence-overlap judge (MVP default)."""
 
-    name = "rule-based-v4"
+    name = "rule-based-v5"
 
     def __init__(self, threshold: float = OVERLAP_THRESHOLD):
         self.threshold = threshold
@@ -369,7 +462,6 @@ class RuleBasedJudge:
 
         evidence_text = " ".join(step.evidence_chunks)
         evidence_tokens = _tokens(evidence_text)
-        evidence_numbers = _numbers(evidence_text)
         claims = split_claims(step.content)
 
         if not claims:
@@ -390,7 +482,7 @@ class RuleBasedJudge:
             overlap = len(claim_tokens & evidence_tokens) / len(claim_tokens)
             overlaps.append(overlap)
 
-            unsupported_numbers = _numbers(claim) - evidence_numbers
+            claim_unsupported = unsupported_numbers(claim, evidence_text)
             unsupported_entities = (
                 [
                     e for e in extract_entities(claim)
@@ -409,12 +501,12 @@ class RuleBasedJudge:
                     "Claim reverses the polarity of the evidence: \""
                     + reversed_sentence + "\""
                 )
-            if unsupported_numbers:
+            if claim_unsupported:
                 kinds.append("unsupported_number")
                 reasons.append(
                     "Number(s) "
-                    + ", ".join(sorted(unsupported_numbers))
-                    + " not found in retrieved evidence"
+                    + ", ".join(claim_unsupported)
+                    + " not supported by retrieved evidence"
                 )
             if unsupported_entities:
                 kinds.append("invented_entity")

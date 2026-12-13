@@ -93,7 +93,7 @@ def test_fallback_on_transport_error_uses_rule_judge_and_says_so():
     # Rule judge still catches the 90-day / AcmePay problems.
     assert result.passed is False
     assert result.flagged_claims
-    assert result.judge == "rule-based-v4 (llm fallback: TimeoutError)"
+    assert result.judge == "rule-based-v5 (llm fallback: TimeoutError)"
 
 
 def test_fallback_on_malformed_model_output():

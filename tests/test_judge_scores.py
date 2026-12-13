@@ -60,7 +60,7 @@ def test_no_request_means_no_relevance_flag_or_score():
     assert result.relevance_score is None
     assert result.instruction_following_score is None
     assert result.passed is True
-    assert result.judge == "rule-based-v4"
+    assert result.judge == "rule-based-v5"
 
 
 # --- rule-based instruction checks ------------------------------------------

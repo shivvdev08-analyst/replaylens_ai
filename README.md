@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.9.0 full-stack application, built and runnable locally
+> **Honest status:** v1.10.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -86,8 +86,11 @@ Static dashboard (static/)        original zero-build dashboard, still
   `evidence_chunks[]`, `judge_result`, `repeated_flagged_claims[]`, `passed`
 
 **Judge logic (MVP):** each output step is split into claim sentences. A
-claim is flagged if (a) it contains a number that never appears in the
-retrieved evidence, (b) it names an entity — a capitalised proper-noun
+claim is flagged if (a) it contains a number the retrieved evidence does
+not support — numbers carrying a unit are compared as quantities, so
+"720 hours" is supported by evidence saying "30 days" while "30 hours"
+is not supported by "30 days" (unambiguous time/length/mass units only;
+"month" is excluded as 28–31 days, a year counts as 365 days), (b) it names an entity — a capitalised proper-noun
 phrase (including CamelCase brands) or an acronym — that never appears in
 the evidence (an invented-entity flag; the reason names the entity),
 (c) it reverses the polarity of the best-matching evidence sentence — a
@@ -123,10 +126,10 @@ app.judge_eval`) scores the deterministic rule-based judge on 20
 hand-labelled synthetic cases — grounded answers, invented
 numbers/entities, missing evidence, instruction violations, negation
 flips, plus hard cases a lexical judge is expected to miss (a
-synonym-heavy paraphrase, a unit conversion) — and reports a confusion
+synonym-heavy paraphrase) — and reports a confusion
 matrix with precision/recall/F1 overall and per flag kind. Current
-score on those cases: accuracy 0.90, precision 0.833, recall 1.0,
-F1 0.909, with the two hard-case misses named in the report. This is
+score on those cases: accuracy 0.95, precision 0.909, recall 1.0,
+F1 0.952, with the one hard-case miss named in the report. This is
 a regression guard against judge changes, not a real-world accuracy
 claim; the endpoint always evaluates the rule judge (scoring an LLM
 judge would spend provider calls per request), and
@@ -142,7 +145,7 @@ is a local server). Any OpenAI-compatible chat-completions endpoint works
 library only, no provider SDK. `GET /health` names the active judge. If
 the provider times out, errors, or returns malformed JSON, judging falls
 back to the rule-based judge and the result's `judge` field says so
-(e.g. `rule-based-v4 (llm fallback: TimeoutError)`) — a trace never
+(e.g. `rule-based-v5 (llm fallback: TimeoutError)`) — a trace never
 claims LLM judging that did not happen. Incomplete LLM configuration
 also leaves the rule-based judge in place.
 
@@ -381,7 +384,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.9.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.10.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

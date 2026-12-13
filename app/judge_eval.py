@@ -125,7 +125,7 @@ CASES: list[EvalCase] = [
              "Buyers may ask for their money back in full during the "
              "first month after buying.",
              REFUND_EVIDENCE, True, ()),
-    EvalCase("hard-unit-conversion", "What is the refund policy?",
+    EvalCase("unit-conversion", "What is the refund policy?",
              "Customers can request a full refund within 720 hours "
              "of purchase.",
              REFUND_EVIDENCE, True, ()),
