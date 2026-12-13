@@ -20,7 +20,7 @@ from .models import RegressionRun, RegressionTest, Trace
 
 FAILURE_KINDS = (
     "invented_entity", "unsupported_number", "missing_evidence",
-    "low_overlap", "llm_flagged",
+    "low_overlap", "low_relevance", "instruction_violation", "llm_flagged",
 )
 
 # sort key -> (field, reverse). None values (unjudged agents) always sort
@@ -28,6 +28,8 @@ FAILURE_KINDS = (
 SORTS = {
     "pass_rate": ("pass_rate", True),
     "avg_groundedness": ("avg_groundedness", True),
+    "avg_relevance": ("avg_relevance", True),
+    "avg_instruction_following": ("avg_instruction_following", True),
     "avg_latency_ms_per_trace": ("avg_latency_ms_per_trace", False),
     "avg_cost_per_trace_usd": ("avg_cost_per_trace_usd", False),
     "traces": ("traces", True),
@@ -47,11 +49,18 @@ def _agent_stats(agent_name: str, traces: list[Trace],
         s for s in judged
         if s.judge_result and s.judge_result.passed is False
     ]
-    scores = [
-        s.judge_result.groundedness_score
-        for s in judged
-        if s.judge_result and s.judge_result.groundedness_score is not None
-    ]
+    def _avg(field: str):
+        # None = not applicable (no request / no detectable instruction);
+        # excluded from the average, and the average itself is None when
+        # no judged step was scored on this dimension.
+        values = [
+            getattr(s.judge_result, field) for s in judged
+            if s.judge_result
+            and getattr(s.judge_result, field) is not None
+        ]
+        return round(sum(values) / len(values), 3) if values else None
+
+    scores = _avg("groundedness_score")
     total_latency = sum(s.latency_ms for s in steps)
     total_cost = sum(s.cost for s in steps)
     n_traces = len(traces)
@@ -65,9 +74,9 @@ def _agent_stats(agent_name: str, traces: list[Trace],
             round((len(judged) - len(flagged)) / len(judged), 3)
             if judged else None
         ),
-        "avg_groundedness": (
-            round(sum(scores) / len(scores), 3) if scores else None
-        ),
+        "avg_groundedness": scores,
+        "avg_relevance": _avg("relevance_score"),
+        "avg_instruction_following": _avg("instruction_following_score"),
         "flagged_claims": sum(
             len(s.judge_result.flagged_claims)
             for s in flagged if s.judge_result

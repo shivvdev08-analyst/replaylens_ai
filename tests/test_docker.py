@@ -75,4 +75,4 @@ def test_empty_compose_defaults_mean_not_configured():
         "REPLAYLENS_LLM_API_KEY": "",
     }
     assert resolve_api_key(empty) is None
-    assert build_judge(empty).name == "rule-based-v2"
+    assert build_judge(empty).name == "rule-based-v3"

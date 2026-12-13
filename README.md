@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.6.0 full-stack application, built and runnable locally
+> **Honest status:** v1.7.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -75,7 +75,8 @@ Static dashboard (static/)        original zero-build dashboard, still
 - `Step`: `id`, `trace_id`, `type` (`prompt` | `tool` | `retrieval` |
   `output`), `content`, `evidence_chunks[]`, `latency_ms`, `cost`,
   `judge_result`
-- `JudgeResult`: `groundedness_score`, `flagged_claims[]` (claim, overlap,
+- `JudgeResult`: `groundedness_score`, `relevance_score`,
+  `instruction_following_score`, `flagged_claims[]` (claim, overlap,
   reason, kind), `passed`
 - `RegressionTest`: `trace_id`, `input`, `expected_behavior`,
   `judge_criteria`, `flagged_claims[]`
@@ -96,6 +97,20 @@ detection is a capitalisation heuristic, not NER: it can miss lowercase
 invented names and can flag title-case phrasing. This is deterministic and
 testable, and no accuracy is claimed for it.
 
+**Relevance & instruction-following scores:** judging also scores the
+output against the recorded request. Relevance is the share of the
+request's topic terms (significant words minus question/meta words) that
+the output addresses — a lexical heuristic, not semantic relevance, so the
+`low_relevance` flag threshold is a permissive 0.20. Instruction-following
+checks only explicit, mechanically decidable instructions found in the
+trace input or prompt steps (sentence/word limits, bullet-list or JSON
+format, quoted include/exclude terms); each failure is an
+`instruction_violation` flag naming the instruction. When there is no
+recorded request, or no detectable instruction, the score is `null` —
+never a fabricated 1.0 — and `/metrics` / `/agents/comparison` averages
+exclude nulls. The LLM judge returns the same two scores (null when not
+applicable); very low scores flag even if the model forgets to.
+
 **Optional LLM judge:** copy `.env.example` to `.env` (gitignored) and set
 `REPLAYLENS_JUDGE=llm`, `REPLAYLENS_LLM_BASE_URL`, and
 `REPLAYLENS_LLM_MODEL` (plus `REPLAYLENS_LLM_API_KEY` unless the endpoint
@@ -104,7 +119,7 @@ is a local server). Any OpenAI-compatible chat-completions endpoint works
 library only, no provider SDK. `GET /health` names the active judge. If
 the provider times out, errors, or returns malformed JSON, judging falls
 back to the rule-based judge and the result's `judge` field says so
-(e.g. `rule-based-v2 (llm fallback: TimeoutError)`) — a trace never
+(e.g. `rule-based-v3 (llm fallback: TimeoutError)`) — a trace never
 claims LLM judging that did not happen. Incomplete LLM configuration
 also leaves the rule-based judge in place.
 
@@ -267,7 +282,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(115 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), and the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
+(130 tests including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -301,7 +316,8 @@ curl -X POST http://127.0.0.1:8000/regression-tests/<TEST_ID>/run \
   -d '{"content":"Customers can request a full refund within 30 days of purchase."}'
 curl http://127.0.0.1:8000/regression-tests/<TEST_ID>/runs
 curl http://127.0.0.1:8000/metrics
-# Compare agents side by side (sort: pass_rate, avg_groundedness,
+# Compare agents side by side (sort: pass_rate, avg_groundedness, avg_relevance,
+# avg_instruction_following,
 # avg_latency_ms_per_trace, avg_cost_per_trace_usd, traces, agent_name;
 # unjudged agents have null pass_rate/groundedness and sort last on quality)
 curl "http://127.0.0.1:8000/agents/comparison?sort=pass_rate"
@@ -332,14 +348,14 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 
 ## Roadmap (not built yet)
 
-- Verify the LLM judge against a live provider; extend it to relevance
-  and instruction-following scores
+- Verify the LLM judge (and the real-LLM demo agent) against a live
+  provider — needs a provider key in the development environment
 - Public deployment of the Docker stack (configuration included; not deployed)
 
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.6.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.7.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

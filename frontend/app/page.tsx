@@ -266,6 +266,7 @@ export default function Home() {
             >
               <option value="pass_rate">Pass rate (best first)</option>
               <option value="avg_groundedness">Groundedness (best first)</option>
+              <option value="avg_relevance">Relevance (best first)</option>
               <option value="avg_latency_ms_per_trace">Latency / trace (fastest first)</option>
               <option value="avg_cost_per_trace_usd">Cost / trace (cheapest first)</option>
               <option value="traces">Trace count</option>
@@ -281,7 +282,7 @@ export default function Home() {
               <thead>
                 <tr>
                   <th>Agent</th><th>Traces</th><th>Pass rate</th>
-                  <th>Groundedness</th><th>Flagged claims</th>
+                  <th>Groundedness</th><th>Relevance</th><th>Flagged claims</th>
                   <th>Top failure</th><th>Latency / trace</th>
                   <th>Cost / trace</th><th>Regression</th>
                 </tr>
@@ -297,6 +298,7 @@ export default function Home() {
                       <td>{a.traces}</td>
                       <td>{a.pass_rate === null ? "—" : `${Math.round(a.pass_rate * 100)}% (${a.judged_output_steps - a.flagged_steps}/${a.judged_output_steps})`}</td>
                       <td>{a.avg_groundedness === null ? "—" : a.avg_groundedness.toFixed(2)}</td>
+                      <td>{a.avg_relevance === null ? "—" : a.avg_relevance.toFixed(2)}</td>
                       <td>{a.flagged_claims}</td>
                       <td>{top ? `${top[0].replace(/_/g, " ")} × ${top[1]}` : "—"}</td>
                       <td>{a.avg_latency_ms_per_trace.toFixed(0)} ms</td>
@@ -524,6 +526,22 @@ export default function Home() {
                                   groundedness{" "}
                                   <b style={{ color: "var(--text)" }}>
                                     {step.judge_result.groundedness_score.toFixed(2)}
+                                  </b>
+                                </span>
+                              )}
+                              {step.judge_result.relevance_score !== null && (
+                                <span>
+                                  relevance{" "}
+                                  <b style={{ color: "var(--text)" }}>
+                                    {step.judge_result.relevance_score.toFixed(2)}
+                                  </b>
+                                </span>
+                              )}
+                              {step.judge_result.instruction_following_score !== null && (
+                                <span>
+                                  instructions{" "}
+                                  <b style={{ color: "var(--text)" }}>
+                                    {step.judge_result.instruction_following_score.toFixed(2)}
                                   </b>
                                 </span>
                               )}

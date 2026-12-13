@@ -71,7 +71,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.6.0",
+        version="1.7.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -102,7 +102,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.6.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.7.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -167,8 +167,17 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     @app.post("/traces/{trace_id}/judge", response_model=Trace)
     def judge_trace(trace_id: str) -> Trace:
         trace = _trace_or_404(trace_id)
+        # Relevance is scored against the recorded user input;
+        # instruction checks also see prompt steps, where format
+        # instructions usually live.
+        instructions = "\n".join(
+            [trace.input]
+            + [s.content for s in trace.steps if s.type.value == "prompt"]
+        )
         for step in trace.steps:
-            step.judge_result = judge.judge_step(step)
+            step.judge_result = judge.judge_step(
+                step, request=trace.input, instructions=instructions
+            )
         flagged = any(
             s.judge_result and s.judge_result.passed is False for s in trace.steps
         )
@@ -260,6 +269,16 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/metrics")
     def metrics() -> dict:
+        def _avg_score(steps, field):
+            # None scores (not applicable) are excluded, never averaged
+            # as 0 or 1; null when nothing was scored.
+            values = [
+                getattr(s.judge_result, field) for s in steps
+                if s.judge_result
+                and getattr(s.judge_result, field) is not None
+            ]
+            return round(sum(values) / len(values), 3) if values else None
+
         traces = store.list_traces()
         steps = [s for t in traces for s in t.steps]
         judged = [
@@ -279,6 +298,11 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "pass_rate": (
                 round((len(judged) - len(flagged_steps)) / len(judged), 3)
                 if judged else None
+            ),
+            "avg_groundedness": _avg_score(judged, "groundedness_score"),
+            "avg_relevance": _avg_score(judged, "relevance_score"),
+            "avg_instruction_following": _avg_score(
+                judged, "instruction_following_score"
             ),
             "avg_latency_ms_per_step": (
                 round(total_latency / len(steps), 1) if steps else 0
@@ -309,7 +333,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                     )
                     for kind in (
                         "invented_entity", "unsupported_number",
-                        "missing_evidence", "low_overlap", "llm_flagged",
+                        "missing_evidence", "low_overlap", "low_relevance",
+                        "instruction_violation", "llm_flagged",
                     )
                 },
             },

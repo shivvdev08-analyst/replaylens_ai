@@ -9,9 +9,13 @@ appear in the evidence, are flagged as unsupported. Entity detection is a
 capitalisation heuristic, not NER: it can miss lowercase invented names and
 can flag title-case phrasing, which is why the reason names the entity.
 
+It also scores relevance (share of the request's topic terms the output
+addresses) and instruction-following (explicit, mechanically checkable
+instructions only: sentence/word limits, bullet/JSON format, quoted
+include/exclude terms); both are None when there is nothing to measure.
 This is NOT an LLM judge and makes no accuracy claim. The `Judge` protocol
 below is the plug-in point: `app/llm_judge.py` implements the same
-`judge_step(step) -> JudgeResult` interface against any OpenAI-compatible
+`judge_step(step, request, instructions) -> JudgeResult` interface against any OpenAI-compatible
 endpoint, with this judge as its fallback.
 """
 from __future__ import annotations
@@ -113,24 +117,191 @@ def split_claims(content: str) -> list[str]:
     return [p.strip() for p in parts if len(p.strip()) > 3]
 
 
+# --- Relevance & instruction-following (rule-based-v3) ---------------------
+# Both are deterministic heuristics, labelled as such, with the same honesty
+# rule as groundedness: when there is nothing to measure (no recorded
+# request, or no detectable explicit instruction) the score is None, never
+# a fabricated 1.0.
+
+RELEVANCE_THRESHOLD = 0.2
+
+# Question/meta words carry no topic, so they must not dilute relevance:
+# "What is the refund policy?" is about {refund, policy}, and a good answer
+# is not penalised for not repeating "what".
+_REQUEST_META_WORDS = {
+    "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
+    "does", "did", "done", "long", "much", "many", "please", "tell", "give",
+    "answer", "explain", "describe", "list", "write", "respond", "reply",
+    "mention", "include", "including", "sentence", "sentences", "word",
+    "words", "bullet", "bullets", "json", "briefly", "short", "using",
+    "only", "exactly", "format", "question", "following",
+}
+
+
+def relevance_score(request: str | None, content: str) -> float | None:
+    """Share of the request's topic terms that the output addresses.
+
+    Topic terms are the request's significant tokens minus question/meta
+    words. This is a lexical heuristic, not semantic relevance: a correct
+    paraphrase using none of the request's words scores low, which is why
+    the flag threshold is deliberately permissive. None when no request
+    (or no topic terms) was recorded.
+    """
+    if not request:
+        return None
+    topic = _tokens(request) - _REQUEST_META_WORDS
+    if not topic:
+        return None
+    addressed = topic & _tokens(content)
+    return round(len(addressed) / len(topic), 3)
+
+
+_NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+_NUM = r"(\d+|" + "|".join(_NUMBER_WORDS) + r")"
+
+
+def _num(text: str) -> int:
+    return int(text) if text.isdigit() else _NUMBER_WORDS[text]
+
+
+def instruction_checks(
+    instructions: str | None, content: str
+) -> list[tuple[str, bool]]:
+    """Detect explicit, mechanically checkable instructions and verify them.
+
+    Returns [(description, satisfied), ...] for each instruction found in
+    ``instructions`` (the trace input plus any prompt steps). Only checks
+    that can be decided deterministically are supported: sentence/word
+    limits, bullet-list and JSON format, and quoted include/exclude terms.
+    Anything else ("be friendly", "cite sources") is not guessed at — no
+    detectable instruction means an empty list and a None score.
+    """
+    if not instructions:
+        return []
+    text = instructions.lower()
+    checks: list[tuple[str, bool]] = []
+
+    m = re.search(
+        rf"\b(?:in|at most|maximum of|max(?:imum)?|no more than|under|within)"
+        rf"\s+{_NUM}\s+sentences?\b"
+        rf"|\b{_NUM}\s+sentences?\s+or\s+(?:less|fewer)\b"
+        rf"|\b(?:a\s+)?single\s+sentence\b",
+        text,
+    )
+    if m:
+        limit = _num(m.group(1) or m.group(2) or "one")
+        checks.append((
+            f"at most {limit} sentence(s)",
+            len(split_claims(content)) <= limit,
+        ))
+
+    m = re.search(
+        rf"\b(?:in|at most|maximum of|max(?:imum)?|no more than|under|within)"
+        rf"\s+{_NUM}\s+words?\b"
+        rf"|\b{_NUM}\s+words?\s+or\s+(?:less|fewer)\b",
+        text,
+    )
+    if m:
+        limit = _num(m.group(1) or m.group(2))
+        checks.append((
+            f"at most {limit} words",
+            len(re.findall(r"\S+", content)) <= limit,
+        ))
+
+    if re.search(r"\bbullet(?:ed)?\s+(?:list|points?)\b", text):
+        checks.append((
+            "bullet list",
+            any(
+                line.strip().startswith(("-", "*", "•"))
+                for line in content.splitlines()
+            ),
+        ))
+
+    if re.search(
+        r"\b(?:as|in|with|using)\s+json\b|\bjson\s+format\b", text
+    ):
+        body = content.strip().strip("`")
+        if body.lower().startswith("json"):
+            body = body[4:].strip()
+        try:
+            import json as _json
+            _json.loads(body)
+            valid = True
+        except ValueError:
+            valid = False
+        checks.append(("valid JSON", valid))
+
+    for term in re.findall(
+        r"\b(?:do not|don't|never)\s+(?:mention|include|use)\s+"
+        r"(?:the\s+(?:word|term)\s+)?[\"'“]([^\"'”]+)[\"'”]",
+        text,
+    ):
+        checks.append((
+            f'do not mention "{term}"', term not in content.lower()
+        ))
+    for term in re.findall(
+        r"(?<!not )(?<!n't )\b(?:mention|include)\s+"
+        r"(?:the\s+(?:word|term)\s+)?[\"'“]([^\"'”]+)[\"'”]",
+        text,
+    ):
+        # A term already covered by a do-not check is not also required.
+        if not any(term in desc for desc, _ in checks):
+            checks.append((
+                f'mention "{term}"', term in content.lower()
+            ))
+    return checks
+
+
+def instruction_following(
+    instructions: str | None, content: str
+) -> tuple[float | None, list[str]]:
+    """(score, failed instruction descriptions); score None if unchecked."""
+    checks = instruction_checks(instructions, content)
+    if not checks:
+        return None, []
+    failed = [desc for desc, ok in checks if not ok]
+    return round((len(checks) - len(failed)) / len(checks), 3), failed
+
+
 class Judge(Protocol):
     name: str
 
-    def judge_step(self, step: Step) -> JudgeResult:
+    def judge_step(
+        self, step: Step, request: str | None = None,
+        instructions: str | None = None,
+    ) -> JudgeResult:
+        """Judge an output step.
+
+        ``request`` is the recorded user input (for relevance);
+        ``instructions`` is request + prompt-step text (for explicit
+        instruction checks), defaulting to ``request``.
+        """
         ...
 
 
 class RuleBasedJudge:
     """Deterministic evidence-overlap judge (MVP default)."""
 
-    name = "rule-based-v2"
+    name = "rule-based-v3"
 
     def __init__(self, threshold: float = OVERLAP_THRESHOLD):
         self.threshold = threshold
 
-    def judge_step(self, step: Step) -> JudgeResult:
+    def judge_step(
+        self, step: Step, request: str | None = None,
+        instructions: str | None = None,
+    ) -> JudgeResult:
         if step.type != StepType.output:
             return JudgeResult(step_id=step.id, judge=self.name)
+
+        relevance = relevance_score(request, step.content)
+        instruction_score, failed_instructions = instruction_following(
+            instructions if instructions is not None else request,
+            step.content,
+        )
 
         evidence_text = " ".join(step.evidence_chunks)
         evidence_tokens = _tokens(evidence_text)
@@ -139,7 +310,10 @@ class RuleBasedJudge:
 
         if not claims:
             return JudgeResult(
-                step_id=step.id, groundedness_score=1.0, passed=True, judge=self.name
+                step_id=step.id, groundedness_score=1.0,
+                relevance_score=relevance,
+                instruction_following_score=instruction_score,
+                passed=True, judge=self.name,
             )
 
         flagged: list[FlaggedClaim] = []
@@ -205,10 +379,35 @@ class RuleBasedJudge:
                     kind="low_overlap",
                 ))
 
+        # Relevance / instruction failures flag the whole output, not a
+        # claim sentence: answering the wrong question, or breaking an
+        # explicit format instruction, is a failure even when every claim
+        # is grounded in evidence.
+        if relevance is not None and relevance < RELEVANCE_THRESHOLD:
+            flagged.append(FlaggedClaim(
+                claim=step.content,
+                overlap=relevance,
+                reason=(
+                    f"Low relevance ({relevance:.2f} < "
+                    f"{RELEVANCE_THRESHOLD}): output addresses almost none "
+                    "of the request's topic terms"
+                ),
+                kind="low_relevance",
+            ))
+        for desc in failed_instructions:
+            flagged.append(FlaggedClaim(
+                claim=step.content,
+                overlap=instruction_score or 0.0,
+                reason=f"Instruction not followed: {desc}",
+                kind="instruction_violation",
+            ))
+
         score = round(sum(overlaps) / len(overlaps), 3) if overlaps else 1.0
         return JudgeResult(
             step_id=step.id,
             groundedness_score=score,
+            relevance_score=relevance,
+            instruction_following_score=instruction_score,
             flagged_claims=flagged,
             passed=len(flagged) == 0,
             judge=self.name,

@@ -12,6 +12,8 @@ export interface FlaggedClaim {
 export interface JudgeResult {
   step_id: string;
   groundedness_score: number | null;
+  relevance_score: number | null;
+  instruction_following_score: number | null;
   flagged_claims: FlaggedClaim[];
   passed: boolean | null;
   judge: string;
@@ -107,6 +109,8 @@ export interface AgentComparison {
   flagged_steps: number;
   pass_rate: number | null;
   avg_groundedness: number | null;
+  avg_relevance: number | null;
+  avg_instruction_following: number | null;
   flagged_claims: number;
   failure_types: Record<string, number>;
   total_latency_ms: number;

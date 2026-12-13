@@ -61,7 +61,10 @@ def run_regression_test(
 ) -> RegressionRun:
     """Judge a candidate answer against a regression test.
 
-    ``judge`` is any object with ``judge_step(step) -> JudgeResult``
+    ``judge`` is any object with
+    ``judge_step(step, request, instructions) -> JudgeResult``; the
+    candidate is scored for relevance/instructions against the original
+    trace input captured in the test.
     (rule-based or LLM-with-fallback). The run passes only if the judge
     passes the candidate AND no originally flagged claim is repeated.
     """
@@ -71,7 +74,9 @@ def run_regression_test(
         content=content,
         evidence_chunks=evidence_chunks,
     )
-    judge_result = judge.judge_step(candidate_step)
+    judge_result = judge.judge_step(
+        candidate_step, request=test.input, instructions=test.input
+    )
     repeated = repeated_flagged_claims(test, content)
     return RegressionRun(
         regression_test_id=test.id,
