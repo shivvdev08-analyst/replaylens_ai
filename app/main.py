@@ -37,6 +37,7 @@ from .models import (
     TraceCreate,
     PurgeCreate,
     TraceImportCreate,
+    TraceTagsUpdate,
 )
 from .retention import purge_candidates
 from .redaction import redact_many, redact_text, resolve_redaction
@@ -98,7 +99,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.21.0",
+        version="1.22.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -170,7 +171,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.21.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.22.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -186,6 +187,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             agent_name=payload.agent_name,
             input=_redact(payload.input),
             status=payload.status,
+            # Tags are stored text too: scrub them like other ingestion.
+            tags=_redact_all(payload.tags),
         )
         return store.add_trace(trace)
 
@@ -207,6 +210,11 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             default=False,
             description="Only traces with at least one judged-failed step.",
         ),
+        tag: str | None = Query(
+            default=None,
+            description="Exact tag match (tags are normalised lowercase, "
+            "e.g. prod, prompt-v2).",
+        ),
         limit: int | None = Query(default=None, ge=1, le=200),
         offset: int = Query(default=0, ge=0),
     ) -> list[Trace]:
@@ -216,7 +224,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         traces = store.search_traces(
             q=q, agent_name=agent_name, status=status,
-            flagged_only=flagged_only,
+            flagged_only=flagged_only, tag=tag,
         )
         if limit is None:
             return traces[offset:]
@@ -311,6 +319,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         # An imported file is exactly where a secret recorded elsewhere
         # would re-enter storage, so it goes through the same scrub.
         trace.input = _redact(trace.input)
+        trace.tags = _redact_all(trace.tags)
         for step in trace.steps:
             step.content = _redact(step.content)
             step.evidence_chunks = _redact_all(step.evidence_chunks)
@@ -323,6 +332,19 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:
         return _trace_or_404(trace_id)
+
+    @app.put("/traces/{trace_id}/tags", response_model=Trace)
+    def update_trace_tags(trace_id: str,
+                          payload: TraceTagsUpdate) -> Trace:
+        """Replace a trace's tags (normalised; empty list clears them).
+
+        Lets an operator label a run after the fact — e.g. tag the
+        traces from a bad deploy "incident-2026-12" so they can be
+        filtered and compared as a group.
+        """
+        trace = _trace_or_404(trace_id)
+        trace.tags = _redact_all(payload.tags)
+        return store.save_trace(trace)
 
     @app.delete("/traces/{trace_id}")
     def delete_trace(trace_id: str) -> dict:

@@ -40,8 +40,11 @@ CREATE TABLE IF NOT EXISTS traces (
     agent_name TEXT NOT NULL,
     input TEXT NOT NULL,
     status TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb
 );
+ALTER TABLE traces ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL
+    DEFAULT '[]'::jsonb;
 CREATE TABLE IF NOT EXISTS steps (
     id TEXT PRIMARY KEY,
     trace_id TEXT NOT NULL REFERENCES traces(id),
@@ -264,12 +267,15 @@ class PostgresStore:
         return run
 
     def _upsert_trace(self, cur, trace: Trace) -> None:
+        from psycopg.types.json import Jsonb
+
         cur.execute(
-            "INSERT INTO traces VALUES (%s,%s,%s,%s,%s) "
+            "INSERT INTO traces VALUES (%s,%s,%s,%s,%s,%s) "
             "ON CONFLICT(id) DO UPDATE SET agent_name=EXCLUDED.agent_name, "
-            "input=EXCLUDED.input, status=EXCLUDED.status",
+            "input=EXCLUDED.input, status=EXCLUDED.status, "
+            "tags=EXCLUDED.tags",
             (trace.id, trace.agent_name, trace.input, trace.status,
-             trace.created_at),
+             trace.created_at, Jsonb(trace.tags)),
         )
 
     def _upsert_step(self, cur, step: Step, sequence: int) -> None:
@@ -385,6 +391,7 @@ class PostgresStore:
         return Trace(
             id=row["id"], agent_name=row["agent_name"], input=row["input"],
             status=row["status"], created_at=row["created_at"], steps=steps,
+            tags=row.get("tags") or [],
         )
 
     def close(self) -> None:

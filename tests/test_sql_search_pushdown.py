@@ -108,7 +108,7 @@ def test_postgres_sql_builder_escapes_and_placeholders():
     where, params = build_trace_search_sql(
         "postgres", q="100%_x", agent_name="doc_qa",
         status="flagged", flagged_only=True)
-    assert where.count("%s") == len(params) == 7  # agent+status+5 q cols
+    assert where.count("%s") == len(params) == 8  # agent+status+6 q cols (incl. tags)
     assert "ILIKE" in where
     assert "(s.judge_result ->> 'passed') = 'false'" in where
     assert "evidence_chunks::text" in where

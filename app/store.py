@@ -21,6 +21,7 @@ def filter_traces(
     agent_name: str | None = None,
     status: str | None = None,
     flagged_only: bool = False,
+    tag: str | None = None,
 ) -> list[Trace]:
     """Apply search/filter criteria to traces, preserving input order.
 
@@ -28,8 +29,10 @@ def filter_traces(
     trace input, every step's content and evidence chunks, and flagged
     claim text/reasons — so searching "90 days" finds the trace whose
     judge flagged that claim. ``agent_name`` is a case-insensitive
-    substring, ``status`` an exact (case-insensitive) match, and
-    ``flagged_only`` keeps traces with at least one judged-failed step.
+    substring, ``status`` an exact (case-insensitive) match,
+    ``flagged_only`` keeps traces with at least one judged-failed step,
+    and ``tag`` is an exact match against the trace's normalised tags
+    (so tag=prod does not match a trace tagged "production").
     All supplied criteria must match (AND). This function is the exact
     semantic definition: the in-memory store applies it directly, and
     the SQLite/PostgreSQL stores first narrow candidates in SQL (see
@@ -39,11 +42,14 @@ def filter_traces(
     needle = q.strip().lower() if q else None
     agent_needle = agent_name.strip().lower() if agent_name else None
     status_needle = status.strip().lower() if status else None
+    tag_needle = "-".join(tag.strip().lower().split()) if tag else None
 
     def matches(trace: Trace) -> bool:
         if agent_needle and agent_needle not in trace.agent_name.lower():
             return False
         if status_needle and trace.status.lower() != status_needle:
+            return False
+        if tag_needle and tag_needle not in trace.tags:
             return False
         if flagged_only and not any(
             s.judge_result and s.judge_result.passed is False
@@ -51,7 +57,7 @@ def filter_traces(
         ):
             return False
         if needle:
-            haystacks = [trace.agent_name, trace.input]
+            haystacks = [trace.agent_name, trace.input, *trace.tags]
             for step in trace.steps:
                 haystacks.append(step.content)
                 haystacks.extend(step.evidence_chunks)
@@ -93,6 +99,7 @@ def build_trace_search_sql(
     agent_name: str | None = None,
     status: str | None = None,
     flagged_only: bool = False,
+    tag: str | None = None,
 ) -> tuple[str, list]:
     """WHERE clause (possibly empty) + params narrowing trace candidates.
 
@@ -129,6 +136,16 @@ def build_trace_search_sql(
         else:
             conditions.append(f"lower(traces.status) = lower({ph})")
         params.append(status.strip())
+    if tag and tag.strip():
+        # Tags are stored as a JSON array; matching the quoted tag text
+        # narrows to traces carrying exactly that tag (a substring of a
+        # longer tag cannot match because of the surrounding quotes).
+        # Exact verification in filter_traces still has the final say.
+        normalized = "-".join(tag.strip().lower().split())
+        if _q_is_sql_safe(normalized):
+            conditions.append(like("traces.tags" if dialect == "sqlite"
+                                    else "traces.tags::text"))
+            params.append(_like_pattern(f'"{normalized}"'))
     if flagged_only:
         if dialect == "sqlite":
             failed = "json_extract(s.judge_result, '$.passed') = 0"
@@ -149,12 +166,14 @@ def build_trace_search_sql(
                 "s.judge_result::text",
             ]
         step_match = " OR ".join(like(c) for c in step_cols)
+        tags_col = "traces.tags" if dialect == "sqlite" else "traces.tags::text"
         conditions.append(
             f"({like('traces.agent_name')} OR {like('traces.input')} OR "
+            f"{like(tags_col)} OR "
             "EXISTS (SELECT 1 FROM steps s WHERE s.trace_id = traces.id "
             f"AND ({step_match})))"
         )
-        params.extend([pattern] * 5)
+        params.extend([pattern] * 6)
     where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
     return where, params
 
@@ -262,7 +281,8 @@ CREATE TABLE IF NOT EXISTS traces (
     agent_name TEXT NOT NULL,
     input TEXT NOT NULL,
     status TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS steps (
     id TEXT PRIMARY KEY,
@@ -331,6 +351,15 @@ class SqliteStore:
         )
         with self._lock, self._conn:
             self._conn.executescript(_SCHEMA)
+            # Databases created before tags existed have no tags column;
+            # CREATE TABLE IF NOT EXISTS cannot add one, so migrate in
+            # place (existing traces simply get no tags).
+            columns = {r[1] for r in self._conn.execute(
+                "PRAGMA table_info(traces)")}
+            if "tags" not in columns:
+                self._conn.execute(
+                    "ALTER TABLE traces ADD COLUMN tags "
+                    "TEXT NOT NULL DEFAULT '[]'")
 
     # -- writes ---------------------------------------------------------
     def add_trace(self, trace: Trace) -> Trace:
@@ -395,11 +424,12 @@ class SqliteStore:
 
     def _upsert_trace(self, trace: Trace) -> None:
         self._conn.execute(
-            "INSERT INTO traces VALUES (?,?,?,?,?) "
+            "INSERT INTO traces VALUES (?,?,?,?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET agent_name=excluded.agent_name, "
-            "input=excluded.input, status=excluded.status",
+            "input=excluded.input, status=excluded.status, "
+            "tags=excluded.tags",
             (trace.id, trace.agent_name, trace.input, trace.status,
-             trace.created_at.isoformat()),
+             trace.created_at.isoformat(), json.dumps(trace.tags)),
         )
 
     def _upsert_step(self, step: Step, sequence: int) -> None:
@@ -532,6 +562,7 @@ class SqliteStore:
         return Trace(
             id=row["id"], agent_name=row["agent_name"], input=row["input"],
             status=row["status"], created_at=row["created_at"], steps=steps,
+            tags=json.loads(row["tags"] or "[]"),
         )
 
     def close(self) -> None:

@@ -43,6 +43,7 @@ export interface Trace {
   agent_name: string;
   input: string;
   status: string;
+  tags: string[];
   created_at: string;
   steps: Step[];
 }
@@ -289,6 +290,7 @@ export interface TraceFilters {
   q?: string;
   status?: string;
   flaggedOnly?: boolean;
+  tag?: string;
 }
 
 export const api = {
@@ -300,6 +302,7 @@ export const api = {
     if (filters.q?.trim()) params.set("q", filters.q.trim());
     if (filters.status) params.set("status", filters.status);
     if (filters.flaggedOnly) params.set("flagged_only", "true");
+    if (filters.tag?.trim()) params.set("tag", filters.tag.trim());
     const qs = params.toString();
     return request<Trace[]>(`/traces${qs ? `?${qs}` : ""}`);
   },

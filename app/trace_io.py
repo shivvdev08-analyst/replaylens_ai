@@ -57,6 +57,7 @@ def materialize_import(payload: TraceImportCreate) -> Trace:
         agent_name=payload.trace.agent_name,
         input=payload.trace.input,
         status=payload.trace.status,
+        tags=list(payload.trace.tags),
     )
     for imported in payload.trace.steps:
         step = Step(

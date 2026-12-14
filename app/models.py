@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _now() -> datetime:
@@ -23,7 +23,43 @@ class StepType(str, Enum):
     output = "output"
 
 
-class TraceCreate(BaseModel):
+MAX_TAGS = 20
+MAX_TAG_LENGTH = 50
+
+
+def normalize_tags(tags: list[str]) -> list[str]:
+    """Normalise trace tags: trim, lowercase, spaces to '-', dedupe.
+
+    Tags label runs for later filtering (e.g. "prod", "prompt-v2",
+    "experiment:rag-2"). Normalising on the way in means the tag filter
+    can be an exact match instead of guessing at case/spacing variants.
+    Empty tags are dropped; too many/too long raise ValueError (-> 422).
+    """
+    out: list[str] = []
+    for raw in tags:
+        tag = "-".join(raw.strip().lower().split())
+        if not tag:
+            continue
+        if len(tag) > MAX_TAG_LENGTH:
+            raise ValueError(
+                f"tag {tag!r} is longer than {MAX_TAG_LENGTH} characters")
+        if tag not in out:
+            out.append(tag)
+    if len(out) > MAX_TAGS:
+        raise ValueError(f"at most {MAX_TAGS} tags per trace")
+    return out
+
+
+class _Tagged(BaseModel):
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("tags", mode="after")
+    @classmethod
+    def _normalize(cls, value: list[str]) -> list[str]:
+        return normalize_tags(value)
+
+
+class TraceCreate(_Tagged):
     agent_name: str = Field(min_length=1)
     input: str = Field(min_length=1)
     status: str = "completed"
@@ -89,7 +125,7 @@ class Step(BaseModel):
     judge_result: Optional[JudgeResult] = None
 
 
-class Trace(BaseModel):
+class Trace(_Tagged):
     id: str = Field(default_factory=_id)
     agent_name: str
     input: str
@@ -172,11 +208,15 @@ class ImportedStep(BaseModel):
     judge_result: Optional[JudgeResult] = None
 
 
-class ImportedTrace(BaseModel):
+class ImportedTrace(_Tagged):
     agent_name: str = Field(min_length=1)
     input: str = Field(min_length=1)
     status: str = "completed"
     steps: list[ImportedStep] = Field(default_factory=list, max_length=500)
+
+
+class TraceTagsUpdate(_Tagged):
+    """Replace a trace's tags wholesale (PUT /traces/{id}/tags)."""
 
 
 class TraceImportCreate(BaseModel):

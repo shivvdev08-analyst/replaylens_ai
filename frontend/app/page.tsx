@@ -44,6 +44,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [tag, setTag] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export default function Home() {
     const [h, m, t, rt, ag, je, tr, qg] = await Promise.all([
       api.health(),
       api.metrics(),
-      api.traces({ q: query, status, flaggedOnly }),
+      api.traces({ q: query, status, flaggedOnly, tag }),
       api.regressionTests(),
       api.agentComparison(agentSort),
       api.judgeEvaluation(),
@@ -82,7 +83,7 @@ export default function Home() {
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
     setRuns(Object.fromEntries(histories));
-  }, [query, status, flaggedOnly, agentSort]);
+  }, [query, status, flaggedOnly, tag, agentSort]);
 
   useEffect(() => {
     let cancelled = false;
@@ -555,6 +556,13 @@ export default function Home() {
                   <option value="flagged">Flagged</option>
                 </select>
               </div>
+              <input
+                type="search"
+                placeholder="Filter by exact tag (e.g. prod, prompt-v2)…"
+                value={tag}
+                onChange={(e) => setTag(e.target.value)}
+                aria-label="Filter by tag"
+              />
               <label className="check">
                 <input
                   type="checkbox"
@@ -621,6 +629,9 @@ export default function Home() {
                     </span>
                     <span className="input">{trace.input}</span>
                     <span className="meta">
+                      {trace.tags.map((t) => (
+                        <span key={t} className="badge">{t}</span>
+                      ))}
                       <span>{trace.steps.length} steps</span>
                       <span>{flaggedCount(trace)} flagged claims</span>
                       <span>{fmtDate(trace.created_at)}</span>

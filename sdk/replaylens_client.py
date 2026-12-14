@@ -240,20 +240,25 @@ class ReplayLensClient:
     def health(self) -> dict:
         return self._request("GET", "/health")
 
-    def start_trace(self, agent_name: str, input: str) -> TraceRecorder:
-        trace = self._request("POST", "/traces", {
+    def start_trace(self, agent_name: str, input: str,
+                    tags: Optional[list] = None) -> TraceRecorder:
+        payload = {
             "agent_name": _require_text("agent_name", agent_name),
             "input": _require_text("input", input),
-        })
+        }
+        if tags:
+            payload["tags"] = list(tags)
+        trace = self._request("POST", "/traces", payload)
         return TraceRecorder(self, trace)
 
     @contextmanager
     def trace(self, agent_name: str, input: str,
-              judge_on_exit: bool = False) -> Iterator[TraceRecorder]:
+              judge_on_exit: bool = False,
+              tags: Optional[list] = None) -> Iterator[TraceRecorder]:
         """Create a trace, yield its recorder, optionally judge on clean
         exit (never on exception — a crashed run is not judged as if it
         had answered)."""
-        recorder = self.start_trace(agent_name, input)
+        recorder = self.start_trace(agent_name, input, tags=tags)
         yield recorder
         if judge_on_exit:
             recorder.judge()
@@ -268,11 +273,12 @@ class ReplayLensClient:
                     agent_name: Optional[str] = None,
                     status: Optional[str] = None,
                     flagged_only: Optional[bool] = None,
+                    tag: Optional[str] = None,
                     limit: Optional[int] = None,
                     offset: Optional[int] = None) -> list:
         params = {k: v for k, v in {
             "q": q, "agent_name": agent_name, "status": status,
-            "flagged_only": flagged_only, "limit": limit,
+            "flagged_only": flagged_only, "tag": tag, "limit": limit,
             "offset": offset}.items() if v is not None}
         query = ("?" + urllib.parse.urlencode(params)) if params else ""
         return self._request("GET", f"/traces{query}")
