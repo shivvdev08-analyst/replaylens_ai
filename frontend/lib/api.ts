@@ -9,6 +9,12 @@ export interface FlaggedClaim {
   kind: string;
 }
 
+export interface HumanFeedback {
+  verdict: "agree" | "disagree";
+  note: string;
+  created_at: string;
+}
+
 export interface JudgeResult {
   step_id: string;
   groundedness_score: number | null;
@@ -17,6 +23,7 @@ export interface JudgeResult {
   flagged_claims: FlaggedClaim[];
   passed: boolean | null;
   judge: string;
+  human_feedback: HumanFeedback | null;
 }
 
 export interface Step {
@@ -111,6 +118,14 @@ export interface Metrics {
   regression_runs: number;
   regression_runs_passed: number;
   failure_types: Record<string, number>;
+  human_feedback: {
+    labelled_steps: number;
+    agree: number;
+    disagree: number;
+    agreement_rate: number | null;
+    disagreed_with_pass: number;
+    disagreed_with_flag: number;
+  };
 }
 
 export interface TrendBucket {
@@ -294,6 +309,15 @@ export const api = {
     request<Trace>("/traces/import", {
       method: "POST",
       body: JSON.stringify(envelope),
+    }),
+  labelFeedback: (traceId: string, stepId: string, verdict: "agree" | "disagree") =>
+    request<Step>(`/traces/${traceId}/steps/${stepId}/feedback`, {
+      method: "POST",
+      body: JSON.stringify({ verdict }),
+    }),
+  clearFeedback: (traceId: string, stepId: string) =>
+    request<Step>(`/traces/${traceId}/steps/${stepId}/feedback`, {
+      method: "DELETE",
     }),
   judgeTrace: (id: string) =>
     request<Trace>(`/traces/${id}/judge`, { method: "POST" }),

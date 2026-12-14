@@ -48,6 +48,20 @@ class FlaggedClaim(BaseModel):
     kind: str = "unsupported_claim"
 
 
+class HumanFeedback(BaseModel):
+    # An operator's label on one judge verdict (see app/feedback.py).
+    # Stored inside JudgeResult so it persists/exports with the verdict;
+    # re-judging replaces the result and clears the label.
+    verdict: str  # "agree" | "disagree"
+    note: str = ""
+    created_at: datetime = Field(default_factory=_now)
+
+
+class FeedbackCreate(BaseModel):
+    verdict: str = Field(pattern="^(agree|disagree)$")
+    note: str = Field(default="", max_length=2000)
+
+
 class JudgeResult(BaseModel):
     step_id: str
     groundedness_score: Optional[float] = None  # None = not judged (non-output step)
@@ -58,6 +72,9 @@ class JudgeResult(BaseModel):
     flagged_claims: list[FlaggedClaim] = Field(default_factory=list)
     passed: Optional[bool] = None
     judge: str = "rule-based-v5"
+    # None = no human has labelled this verdict (default keeps older
+    # persisted results readable).
+    human_feedback: Optional[HumanFeedback] = None
 
 
 class Step(BaseModel):

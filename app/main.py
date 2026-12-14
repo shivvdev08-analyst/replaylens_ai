@@ -17,11 +17,14 @@ from fastapi.staticfiles import StaticFiles
 from .auth import ApiKeyMiddleware, resolve_api_key
 from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
+from .feedback import feedback_summary
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .models import (
     BatchJudgeCreate,
+    FeedbackCreate,
+    HumanFeedback,
     RegressionRun,
     RegressionRunCreate,
     RegressionTest,
@@ -87,7 +90,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.18.0",
+        version="1.19.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -145,7 +148,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.18.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.19.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled"}
@@ -323,6 +326,50 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     def judge_trace(trace_id: str) -> Trace:
         return _judge_and_save(_trace_or_404(trace_id))
 
+    def _judged_step_or_error(trace_id: str, step_id: str):
+        trace = _trace_or_404(trace_id)
+        step = next((s for s in trace.steps if s.id == step_id), None)
+        if step is None:
+            raise HTTPException(status_code=404, detail="Step not found")
+        if step.judge_result is None or step.judge_result.passed is None:
+            # There is no verdict to agree or disagree with yet.
+            raise HTTPException(
+                status_code=422,
+                detail="Step has no judge verdict to label; judge the "
+                "trace first",
+            )
+        return trace, step
+
+    @app.post(
+        "/traces/{trace_id}/steps/{step_id}/feedback", response_model=Step
+    )
+    def label_step_feedback(
+        trace_id: str, step_id: str, payload: FeedbackCreate
+    ) -> Step:
+        """Record whether a human agrees with this step's judge verdict.
+
+        One label per verdict (posting again replaces it); re-judging
+        clears it, since the human labelled the old verdict. The note
+        goes through the same secret/PII redaction as other ingestion.
+        Agreement stats land in /metrics as ``human_feedback``.
+        """
+        trace, step = _judged_step_or_error(trace_id, step_id)
+        step.judge_result.human_feedback = HumanFeedback(
+            verdict=payload.verdict, note=_redact(payload.note)
+        )
+        store.save_trace(trace)
+        return step
+
+    @app.delete(
+        "/traces/{trace_id}/steps/{step_id}/feedback", response_model=Step
+    )
+    def clear_step_feedback(trace_id: str, step_id: str) -> Step:
+        """Remove the human label from a step's judge verdict."""
+        trace, step = _judged_step_or_error(trace_id, step_id)
+        step.judge_result.human_feedback = None
+        store.save_trace(trace)
+        return step
+
     @app.post(
         "/traces/{trace_id}/regression-test",
         response_model=RegressionTest,
@@ -464,6 +511,9 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "cost_usd_per_trace": distribution(
                 trace_totals(traces, "cost"), ndigits=6
             ),
+            # Human labels on judge verdicts: agreement rate is null
+            # until someone labels a step (see app/feedback.py).
+            "human_feedback": feedback_summary(traces),
             "regression_tests": len(store.list_regression_tests()),
             "regression_runs": len(store.list_regression_runs()),
             "regression_runs_passed": sum(

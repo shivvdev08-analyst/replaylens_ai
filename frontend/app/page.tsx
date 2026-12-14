@@ -260,6 +260,19 @@ export default function Home() {
           </div>
         </div>
         <div className="metric">
+          <div className="label">Judge agreement</div>
+          <div className="value">
+            {metrics?.human_feedback.agreement_rate == null
+              ? "—"
+              : `${Math.round(metrics.human_feedback.agreement_rate * 100)}%`}
+          </div>
+          <div className="sub">
+            {metrics
+              ? `${metrics.human_feedback.labelled_steps} verdict(s) labelled by a human, ${metrics.human_feedback.disagreed_with_pass} pass(es) and ${metrics.human_feedback.disagreed_with_flag} flag(s) overruled`
+              : ""}
+          </div>
+        </div>
+        <div className="metric">
           <div className="label">Regression tests</div>
           <div className="value">{metrics?.regression_tests ?? "—"}</div>
           <div className="sub">
@@ -827,6 +840,57 @@ export default function Home() {
                                     <div className="reason">{flag.reason}</div>
                                   </div>
                                 ))}
+                              </div>
+                            )}
+                            {step.judge_result.passed !== null && (
+                              <div className="line" style={{ marginTop: 8 }}>
+                                <span>Do you agree with this verdict?</span>
+                                <button
+                                  className="btn small"
+                                  disabled={busy !== null}
+                                  onClick={() =>
+                                    act(`fb-${step.id}`, async () => {
+                                      await api.labelFeedback(selected.id, step.id, "agree");
+                                      return "Labelled: you agree with the judge on this step.";
+                                    })
+                                  }
+                                >
+                                  Agree
+                                </button>
+                                <button
+                                  className="btn small"
+                                  disabled={busy !== null}
+                                  onClick={() =>
+                                    act(`fb-${step.id}`, async () => {
+                                      await api.labelFeedback(selected.id, step.id, "disagree");
+                                      return "Labelled: you disagree with the judge on this step.";
+                                    })
+                                  }
+                                >
+                                  Disagree
+                                </button>
+                                {step.judge_result.human_feedback && (
+                                  <>
+                                    <span className="badge">
+                                      human: {step.judge_result.human_feedback.verdict}
+                                      {step.judge_result.human_feedback.note
+                                        ? ` — ${step.judge_result.human_feedback.note}`
+                                        : ""}
+                                    </span>
+                                    <button
+                                      className="btn small"
+                                      disabled={busy !== null}
+                                      onClick={() =>
+                                        act(`fb-${step.id}`, async () => {
+                                          await api.clearFeedback(selected.id, step.id);
+                                          return "Human label removed from this step.";
+                                        })
+                                      }
+                                    >
+                                      Clear label
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             )}
                           </div>
