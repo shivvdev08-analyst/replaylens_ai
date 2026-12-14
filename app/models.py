@@ -146,6 +146,15 @@ class BatchJudgeCreate(BaseModel):
     limit: int = Field(default=50, ge=1, le=200)
 
 
+class PurgeCreate(BaseModel):
+    # Retention purge (POST /traces/purge): delete traces older than this
+    # many days. dry_run defaults True -- report only, delete nothing --
+    # so a retention call must opt in to actually deleting.
+    older_than_days: int = Field(ge=1, le=3650)
+    agent_name: Optional[str] = None
+    dry_run: bool = True
+
+
 class TraceCompareCreate(BaseModel):
     # Baseline trace and the trace diffed against it (deltas are b - a).
     trace_a_id: str = Field(min_length=1)

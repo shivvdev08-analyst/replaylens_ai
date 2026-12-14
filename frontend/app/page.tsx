@@ -754,6 +754,25 @@ export default function Home() {
                   >
                     {busy === "export" ? "Exporting…" : "Export JSON"}
                   </button>
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          "Delete this trace permanently? Its steps and any regression tests made from it are deleted too."
+                        )
+                      )
+                        return;
+                      void act("delete", async () => {
+                        const r = await api.deleteTrace(selected.id);
+                        setSelectedId(null);
+                        return `Trace deleted (${r.steps} step(s), ${r.regression_tests} regression test(s) removed with it).`;
+                      });
+                    }}
+                  >
+                    {busy === "delete" ? "Deleting…" : "Delete trace"}
+                  </button>
                 </div>
 
                 <div className="timeline">

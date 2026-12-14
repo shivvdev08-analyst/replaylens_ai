@@ -319,6 +319,11 @@ export const api = {
     request<Step>(`/traces/${traceId}/steps/${stepId}/feedback`, {
       method: "DELETE",
     }),
+  deleteTrace: (id: string) =>
+    request<{ deleted: boolean; steps: number; regression_tests: number }>(
+      `/traces/${id}`,
+      { method: "DELETE" }
+    ),
   judgeTrace: (id: string) =>
     request<Trace>(`/traces/${id}/judge`, { method: "POST" }),
   judgeAll: () =>

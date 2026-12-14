@@ -197,6 +197,28 @@ class Store:
         """Newest-first traces matching filter_traces() criteria."""
         return filter_traces(self.list_traces(), **filters)
 
+    def delete_trace(self, trace_id: str) -> dict | None:
+        """Delete a trace and everything derived from it (steps live on the
+        trace; regression tests/runs copy its input/flagged claims).
+        Returns deletion counts, or None if the trace does not exist."""
+        with self._lock:
+            trace = self._traces.pop(trace_id, None)
+            if trace is None:
+                return None
+            tests = [t for t in self._regression_tests
+                     if t.trace_id == trace_id]
+            self._regression_tests = [
+                t for t in self._regression_tests if t.trace_id != trace_id
+            ]
+            runs = [r for r in self._regression_runs
+                    if r.trace_id == trace_id]
+            self._regression_runs = [
+                r for r in self._regression_runs if r.trace_id != trace_id
+            ]
+        return {"trace_id": trace_id, "steps": len(trace.steps),
+                "regression_tests": len(tests),
+                "regression_runs": len(runs)}
+
     def add_step(self, trace_id: str, step: Step) -> Step | None:
         with self._lock:
             trace = self._traces.get(trace_id)
@@ -321,6 +343,27 @@ class SqliteStore:
     def save_trace(self, trace: Trace) -> Trace:
         """Persist mutations (status, judge results) made after creation."""
         return self.add_trace(trace)
+
+    def delete_trace(self, trace_id: str) -> dict | None:
+        """Delete trace + steps + derived regression tests/runs in one
+        transaction; counts returned, None if the trace does not exist."""
+        with self._lock, self._conn:
+            exists = self._conn.execute(
+                "SELECT 1 FROM traces WHERE id = ?", (trace_id,)
+            ).fetchone()
+            if exists is None:
+                return None
+            counts = {}
+            for key, table in (("steps", "steps"),
+                               ("regression_tests", "regression_tests"),
+                               ("regression_runs", "regression_runs")):
+                cur = self._conn.execute(
+                    f"DELETE FROM {table} WHERE trace_id = ?", (trace_id,)
+                )
+                counts[key] = cur.rowcount
+            self._conn.execute(
+                "DELETE FROM traces WHERE id = ?", (trace_id,))
+        return {"trace_id": trace_id, **counts}
 
     def add_step(self, trace_id: str, step: Step) -> Step | None:
         with self._lock:

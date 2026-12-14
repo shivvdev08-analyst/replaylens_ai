@@ -34,8 +34,10 @@ from .models import (
     Trace,
     TraceCompareCreate,
     TraceCreate,
+    PurgeCreate,
     TraceImportCreate,
 )
+from .retention import purge_candidates
 from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
 from .percentiles import distribution, trace_totals
@@ -90,7 +92,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.19.0",
+        version="1.20.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -148,7 +150,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.19.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.20.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled"}
@@ -300,6 +302,62 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:
         return _trace_or_404(trace_id)
+
+    @app.delete("/traces/{trace_id}")
+    def delete_trace(trace_id: str) -> dict:
+        """Delete one trace and everything derived from it.
+
+        Steps, judge results/feedback, and regression tests/runs made
+        from this trace (they copy its input and flagged claims) are
+        removed too -- a privacy/retention delete that left copies
+        behind would not be a delete. Returns what was removed;
+        404 when the trace does not exist (deleting twice is an
+        error the caller should see, not a silent success).
+        """
+        deleted = store.delete_trace(trace_id)
+        if deleted is None:
+            raise HTTPException(status_code=404, detail="Trace not found")
+        return {"deleted": True, **deleted}
+
+    @app.post("/traces/purge")
+    def purge_traces(payload: PurgeCreate) -> dict:
+        """Retention purge: traces older than ``older_than_days``.
+
+        Dry-run by default -- reports the cutoff and matching trace
+        ids and deletes nothing. Pass ``dry_run: false`` to delete
+        (each trace cascades like DELETE /traces/{id}); the response
+        then carries the removed counts. ``agent_name`` optionally
+        narrows to one agent (substring, like trace search).
+        """
+        cutoff, matched = purge_candidates(
+            store.list_traces(),
+            older_than_days=payload.older_than_days,
+            agent_name=payload.agent_name,
+        )
+        result = {
+            "dry_run": payload.dry_run,
+            "older_than_days": payload.older_than_days,
+            "agent_name": payload.agent_name,
+            "cutoff": cutoff.isoformat(),
+            "matched_traces": len(matched),
+            "trace_ids": [t.id for t in matched],
+            "deleted_traces": 0,
+            "deleted_steps": 0,
+            "deleted_regression_tests": 0,
+            "deleted_regression_runs": 0,
+        }
+        if not payload.dry_run:
+            for trace in matched:
+                deleted = store.delete_trace(trace.id)
+                if deleted is None:  # raced with another delete
+                    continue
+                result["deleted_traces"] += 1
+                result["deleted_steps"] += deleted["steps"]
+                result["deleted_regression_tests"] += (
+                    deleted["regression_tests"])
+                result["deleted_regression_runs"] += (
+                    deleted["regression_runs"])
+        return result
 
     @app.get("/traces/{trace_id}/export")
     def export_trace(trace_id: str) -> dict:

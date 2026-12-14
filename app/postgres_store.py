@@ -192,6 +192,23 @@ class PostgresStore:
         """Persist mutations (status, judge results) made after creation."""
         return self.add_trace(trace)
 
+    def delete_trace(self, trace_id: str) -> dict | None:
+        """Delete trace + steps + derived regression tests/runs in one
+        transaction; counts returned, None if the trace does not exist."""
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM traces WHERE id = %s", (trace_id,))
+            if cur.fetchone() is None:
+                return None
+            counts = {}
+            for key, table in (("steps", "steps"),
+                               ("regression_tests", "regression_tests"),
+                               ("regression_runs", "regression_runs")):
+                cur.execute(
+                    f"DELETE FROM {table} WHERE trace_id = %s", (trace_id,))
+                counts[key] = cur.rowcount
+            cur.execute("DELETE FROM traces WHERE id = %s", (trace_id,))
+        return {"trace_id": trace_id, **counts}
+
     def add_step(self, trace_id: str, step: Step) -> Step | None:
         with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT 1 FROM traces WHERE id = %s", (trace_id,))
