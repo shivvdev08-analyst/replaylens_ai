@@ -54,6 +54,7 @@ from .percentiles import distribution, trace_totals
 from .postgres_store import PostgresStore
 from .quality_gate import evaluate_quality_gate
 from .seed import seed_demo
+from .tag_summary import SORTS as TAG_SORTS, summarize_tags
 from .trace_diff import diff_traces
 from .trace_io import build_export, materialize_import
 from .trend import BUCKETS, metrics_trend
@@ -107,7 +108,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.25.0",
+        version="1.26.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -179,7 +180,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.25.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.26.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -852,6 +853,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             min_occurrences=min_occurrences,
             limit=limit,
         )
+
+    @app.get("/tags")
+    def tags_summary(
+        sort: str = Query(
+            default="traces",
+            description="Sort tags by: " + ", ".join(sorted(TAG_SORTS)) + ".",
+        ),
+        limit: int = Query(default=50, ge=1, le=200),
+    ) -> dict:
+        """Compare tagged groups (prod vs prompt-v2) side by side.
+
+        Per tag: traces, agents, judge pass rate and average
+        groundedness over judged output steps (null until judged),
+        flagged claims, latency/cost as reported, last seen. A trace
+        with several tags counts once in each tag; untagged traces are
+        counted separately. Quality sorts put unjudged tags last.
+        """
+        if sort not in TAG_SORTS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"sort must be one of: {', '.join(sorted(TAG_SORTS))}",
+            )
+        return summarize_tags(store.list_traces(), sort=sort, limit=limit)
 
     @app.get("/judge/evaluation")
     def judge_evaluation() -> dict:

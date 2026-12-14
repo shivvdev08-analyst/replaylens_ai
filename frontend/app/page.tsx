@@ -12,6 +12,7 @@ import {
   type Metrics,
   type MetricsTrend,
   type QualityGate,
+  type TagSummary,
   type RegressionRun,
   type RegressionSuiteResult,
   type RegressionTest,
@@ -39,6 +40,7 @@ export default function Home() {
   const [trend, setTrend] = useState<MetricsTrend | null>(null);
   const [gate, setGate] = useState<QualityGate | null>(null);
   const [failures, setFailures] = useState<FailureClusters | null>(null);
+  const [tagSummary, setTagSummary] = useState<TagSummary | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -65,7 +67,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag }),
@@ -75,6 +77,7 @@ export default function Home() {
       api.metricsTrend(),
       api.qualityGate(),
       api.failures(),
+      api.tagSummary(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -85,6 +88,7 @@ export default function Home() {
     setTrend(tr);
     setGate(qg);
     setFailures(fc);
+    setTagSummary(ts);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -455,6 +459,43 @@ export default function Home() {
           </ul>
         ) : (
           <p className="empty">No flagged claims yet — judge some traces.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Tag summary">
+        <h2>Tag summary</h2>
+        <p className="hint">
+          Tagged groups (prod, prompt-v2, an experiment) compared side by
+          side. A trace with several tags counts in each; quality is —
+          until output steps are judged. Click a tag to filter traces.
+        </p>
+        {tagSummary && tagSummary.tags.length > 0 ? (
+          <ul>
+            {tagSummary.tags.map((t) => (
+              <li key={t.tag}>
+                <button type="button" onClick={() => setTag(t.tag)}>
+                  {t.tag}
+                </button>{" "}
+                <span className="trend-meta">
+                  · {t.traces} traces · pass{" "}
+                  {t.pass_rate === null
+                    ? "—"
+                    : `${Math.round(t.pass_rate * 100)}%`}{" "}
+                  · groundedness{" "}
+                  {t.avg_groundedness === null
+                    ? "—"
+                    : t.avg_groundedness.toFixed(2)}{" "}
+                  · {t.flagged_claims} flagged claims · last{" "}
+                  {fmtDate(t.last_seen)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No tagged traces yet — tag runs prod / prompt-v2 to compare groups.</p>
+        )}
+        {tagSummary && tagSummary.untagged_traces > 0 && (
+          <p className="hint">{tagSummary.untagged_traces} untagged traces not in any group.</p>
         )}
       </section>
 

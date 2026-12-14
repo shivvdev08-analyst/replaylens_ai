@@ -252,6 +252,30 @@ export interface FailureClusters {
   note: string;
 }
 
+export interface TagSummaryRow {
+  tag: string;
+  traces: number;
+  agents: string[];
+  judged_output_steps: number;
+  passed_steps: number;
+  flagged_steps: number;
+  flagged_claims: number;
+  pass_rate: number | null;
+  avg_groundedness: number | null;
+  total_latency_ms: number;
+  total_cost_usd: number;
+  last_seen: string;
+}
+
+export interface TagSummary {
+  total_tags: number;
+  total_traces: number;
+  untagged_traces: number;
+  returned: number;
+  tags: TagSummaryRow[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -422,6 +446,7 @@ export const api = {
   judgeEvaluation: () => request<JudgeEvaluation>("/judge/evaluation"),
   qualityGate: () => request<QualityGate>("/quality-gate"),
   failures: () => request<FailureClusters>("/failures?limit=10"),
+  tagSummary: () => request<TagSummary>("/tags?sort=traces&limit=20"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

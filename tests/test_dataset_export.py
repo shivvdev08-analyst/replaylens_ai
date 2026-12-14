@@ -1,4 +1,4 @@
-"""Eval-dataset JSONL export (v1.25.0): traces become labelled rows --
+"""Eval-dataset JSONL export (v1.26.0): traces become labelled rows --
 one per output step, oldest first, unjudged never given a fake label."""
 import json
 
@@ -115,4 +115,4 @@ def test_exported_rows_are_the_redacted_stored_text():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.25.0"
+    assert _client().get("/health").json()["version"] == "1.26.0"
