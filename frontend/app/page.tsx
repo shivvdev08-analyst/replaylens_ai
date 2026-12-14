@@ -10,6 +10,7 @@ import {
   type Health,
   type Metrics,
   type MetricsTrend,
+  type QualityGate,
   type RegressionRun,
   type RegressionTest,
   type Trace,
@@ -34,6 +35,7 @@ export default function Home() {
   const [agents, setAgents] = useState<AgentComparison[]>([]);
   const [judgeEval, setJudgeEval] = useState<JudgeEvaluation | null>(null);
   const [trend, setTrend] = useState<MetricsTrend | null>(null);
+  const [gate, setGate] = useState<QualityGate | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -58,7 +60,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly }),
@@ -66,6 +68,7 @@ export default function Home() {
       api.agentComparison(agentSort),
       api.judgeEvaluation(),
       api.metricsTrend(),
+      api.qualityGate(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -74,6 +77,7 @@ export default function Home() {
     setAgents(ag);
     setJudgeEval(je);
     setTrend(tr);
+    setGate(qg);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -427,6 +431,47 @@ export default function Home() {
           </div>
         ) : (
           <p className="empty">No traces recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Quality gate">
+        <h2>Quality gate (CI)</h2>
+        <p className="hint">
+          One pass/fail decision over judged traces — default thresholds:
+          pass rate at least 80%, average groundedness at least 0.7.
+          A gate never passes on missing data: with nothing judged it
+          reports insufficient data. In CI, run{" "}
+          <code>python examples/quality_gate.py --min-pass-rate 0.9</code>{" "}
+          and let its exit code fail the build.
+        </p>
+        {gate ? (
+          <>
+            <p>
+              <strong>
+                {gate.status === "passed"
+                  ? "✓ Passed"
+                  : gate.status === "failed"
+                    ? "✗ Failed"
+                    : "— Insufficient data"}
+              </strong>{" "}
+              · {gate.scope.traces} traces ·{" "}
+              {gate.scope.judged_output_steps} judged output steps · pass
+              rate {gate.scope.pass_rate ?? "—"} · groundedness{" "}
+              {gate.scope.avg_groundedness ?? "—"} ·{" "}
+              {gate.scope.flagged_claims} flagged claims
+            </p>
+            <ul>
+              {gate.checks.map((c) => (
+                <li key={c.name}>
+                  {c.passed === true ? "✓" : c.passed === false ? "✗" : "—"}{" "}
+                  {c.name}: actual {c.actual ?? "no data"}, threshold{" "}
+                  {c.threshold}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">Quality gate unavailable.</p>
         )}
       </section>
 

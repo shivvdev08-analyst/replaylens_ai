@@ -156,6 +156,30 @@ export interface BatchJudgeResult {
   results: { trace_id: string; agent_name: string; status: string; flagged_claims: number }[];
 }
 
+export interface QualityGateCheck {
+  name: string;
+  threshold: number;
+  actual: number | null;
+  passed: boolean | null;
+  detail: string;
+}
+
+export interface QualityGate {
+  status: "passed" | "failed" | "insufficient_data";
+  passed: boolean;
+  scope: {
+    agent_name: string | null;
+    last_n_traces: number | null;
+    traces: number;
+    judged_output_steps: number;
+    flagged_claims: number;
+    pass_rate: number | null;
+    avg_groundedness: number | null;
+  };
+  checks: QualityGateCheck[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -275,6 +299,7 @@ export const api = {
       body: JSON.stringify({ content }),
     }),
   judgeEvaluation: () => request<JudgeEvaluation>("/judge/evaluation"),
+  qualityGate: () => request<QualityGate>("/quality-gate"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

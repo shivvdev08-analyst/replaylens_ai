@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.15.0 full-stack application, built and runnable locally
+> **Honest status:** v1.16.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -64,6 +64,8 @@ FastAPI backend (app/main.py)
   │   (app/batch_judge.py)        limit-capped, skips judged traces
   ├── Judge eval (app/judge_eval.py) hand-labelled cases scoring the
   │                               judge itself (precision/recall/F1)
+  ├── Quality gate                CI pass/fail decision over recent
+  │   (app/quality_gate.py)       judged traces; never passes on no data
   ├── LLM judge (app/llm_judge.py) optional, OpenAI-compatible endpoint
   │                               via .env; falls back to rule-based
   └── Seed (app/seed.py)          demo document-QA trace with a real failure
@@ -192,6 +194,21 @@ propagates. Base URL/API key come from `REPLAYLENS_URL` /
 `ReplayLensError` naming the URL/status. It is not published on PyPI.
 `examples/instrumented_agent.py` is a runnable deterministic agent using
 it (`--hallucinate` invents a 90-day window so judging flags it).
+
+**Quality gate (CI):** `GET /quality-gate` turns judged traces into one
+pass/fail decision a pipeline can act on after a prompt or model change.
+Scope is the most recent `last_n_traces` traces (optionally one
+`agent_name`); each threshold set — `min_pass_rate` (default 0.8),
+`min_avg_groundedness` (default 0.7), `max_flagged_claims`,
+`min_regression_pass_rate`, latency/cost budgets (as reported) — becomes a
+named check with its actual value. Status is `passed` only when every
+check passes, `failed` when any fails, and `insufficient_data` when a
+check cannot be evaluated (nothing judged yet, or fewer than
+`min_judged_output_steps` judged steps): the gate never passes on missing
+data. `python examples/quality_gate.py --min-pass-rate 0.9 --last-n 20`
+prints the checks and exits 0 (passed), 1 (failed), or 2 (insufficient
+data / server unreachable) for CI. The Next.js frontend shows the default
+gate in a Quality gate panel.
 
 **Judge evaluation:** `GET /judge/evaluation` (or `python -m
 app.judge_eval`) scores the deterministic rule-based judge on 20
@@ -380,7 +397,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(168 tests passing plus 5 PostgreSQL integration tests that skip without a test database, including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned), negation-flip detection (polarity vs best-matching evidence sentence, rule-and-exception chunks, metrics breakdown), unit-aware number support (720 hours supported by 30 days, 30 hours not), pairwise trace diff (changed/added/removed steps, deltas, unjudged-side nulls), trace export/import (round-trip with fresh IDs, derived status, format/version/score rejection), metrics trend (day/hour buckets, gap filling, null quality), and batch judging (unjudged backlog, already-judged/no-output skips, limit and agent filter)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
+(185 tests passing plus 5 PostgreSQL integration tests that skip without a test database, including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned), negation-flip detection (polarity vs best-matching evidence sentence, rule-and-exception chunks, metrics breakdown), unit-aware number support (720 hours supported by 30 days, 30 hours not), pairwise trace diff (changed/added/removed steps, deltas, unjudged-side nulls), trace export/import (round-trip with fresh IDs, derived status, format/version/score rejection), metrics trend (day/hour buckets, gap filling, null quality), batch judging (unjudged backlog, already-judged/no-output skips, limit and agent filter), and the CI quality gate (pass/fail/insufficient-data, recent-window and agent scope, flagged-claim/latency/cost/regression thresholds, CLI exit codes)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -425,6 +442,9 @@ curl -X POST http://127.0.0.1:8000/traces/compare \
   -d '{"trace_a_id":"<BASELINE_ID>","trace_b_id":"<NEW_RUN_ID>"}'
 # Score the rule-based judge on hand-labelled synthetic cases
 curl http://127.0.0.1:8000/judge/evaluation
+# CI quality gate over the 20 most recent traces (never passes on no data);
+# examples/quality_gate.py wraps this with exit codes 0/1/2
+curl "http://127.0.0.1:8000/quality-gate?min_pass_rate=0.9&last_n_traces=20"
 # Export one trace as versioned JSON, import it (here or elsewhere) as a copy
 curl http://127.0.0.1:8000/traces/<TRACE_ID>/export > trace.json
 curl -X POST http://127.0.0.1:8000/traces/import \
@@ -457,6 +477,7 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 | `GET /regression-tests/{id}/runs` | List persisted runs for a regression test |
 | `GET /metrics` | Totals, pass rate, avg latency, cost, failure types |
 | `GET /judge/evaluation` | Rule-based judge precision/recall/F1 on hand-labelled synthetic cases |
+| `GET /quality-gate` | CI pass/fail/insufficient-data decision over recent judged traces vs thresholds |
 | `GET /agents/comparison` | Per-agent pass rate, groundedness, failure kinds, latency/cost, regression outcomes; `sort` parameter |
 | `POST /traces/compare` | Diff trace B against baseline A: changed/added/removed steps, judge outcomes, latency/cost/flagged deltas |
 | `GET /traces/{id}/export` | Export one trace as a versioned JSON envelope (steps, evidence, judge results) |
@@ -472,12 +493,12 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.15.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.16.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).

@@ -35,6 +35,7 @@ from .models import (
 )
 from .regression import original_evidence, run_regression_test
 from .postgres_store import PostgresStore
+from .quality_gate import evaluate_quality_gate
 from .seed import seed_demo
 from .trace_diff import diff_traces
 from .trace_io import build_export, materialize_import
@@ -80,7 +81,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.15.0",
+        version="1.16.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -131,7 +132,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.15.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.16.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -469,6 +470,51 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                 detail=f"bucket must be one of: {', '.join(sorted(BUCKETS))}",
             )
         return metrics_trend(store.list_traces(), bucket=bucket, limit=limit)
+
+    @app.get("/quality-gate")
+    def quality_gate(
+        agent_name: str | None = Query(
+            default=None, description="Only traces whose agent name "
+            "contains this (case-insensitive)."),
+        last_n_traces: int | None = Query(
+            default=None, ge=1, le=1000,
+            description="Only the most recent N traces in scope."),
+        min_pass_rate: float | None = Query(default=0.8, ge=0, le=1),
+        min_avg_groundedness: float | None = Query(
+            default=0.7, ge=0, le=1),
+        max_flagged_claims: int | None = Query(default=None, ge=0),
+        min_regression_pass_rate: float | None = Query(
+            default=None, ge=0, le=1),
+        max_avg_latency_ms_per_step: float | None = Query(
+            default=None, ge=0),
+        max_avg_cost_per_trace_usd: float | None = Query(
+            default=None, ge=0),
+        min_judged_output_steps: int = Query(default=1, ge=0, le=100000),
+    ) -> dict:
+        """CI quality gate over recent judged traces.
+
+        Each threshold set becomes a named check; status is passed
+        only when every check passes, failed when any fails, and
+        insufficient_data when a check cannot be evaluated (e.g.
+        nothing judged yet) — the gate never passes on missing data.
+        Defaults: pass rate at least 0.8, groundedness at least 0.7;
+        set a minimum to 0 to effectively disable that check.
+        examples/quality_gate.py turns this into a CI exit code
+        (0 passed, 1 failed, 2 insufficient data/unreachable).
+        """
+        return evaluate_quality_gate(
+            store.list_traces(),
+            store.list_regression_runs(),
+            agent_name=agent_name,
+            last_n_traces=last_n_traces,
+            min_pass_rate=min_pass_rate,
+            min_avg_groundedness=min_avg_groundedness,
+            max_flagged_claims=max_flagged_claims,
+            min_regression_pass_rate=min_regression_pass_rate,
+            max_avg_latency_ms_per_step=max_avg_latency_ms_per_step,
+            max_avg_cost_per_trace_usd=max_avg_cost_per_trace_usd,
+            min_judged_output_steps=min_judged_output_steps,
+        )
 
     @app.get("/agents/comparison")
     def agents_comparison(
