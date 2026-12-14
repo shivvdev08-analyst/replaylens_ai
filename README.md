@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.17.0 full-stack application, built and runnable locally
+> **Honest status:** v1.18.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -52,6 +52,8 @@ FastAPI backend (app/main.py)
   ├── Regression (app/regression.py) candidate-answer runner for saved tests
   ├── Auth (app/auth.py)          optional API key (REPLAYLENS_API_KEY);
   │                               off by default, /health stays public
+  ├── Redaction (app/redaction.py) secret/PII scrub on ingestion, on by
+  │                               default; typed [redacted:<kind>] markers
   ├── Comparison (app/comparison.py) per-agent pass rate / groundedness /
   │                               latency / cost / failure-kind aggregation
   ├── Trace diff (app/trace_diff.py) pairwise run diff: changed steps,
@@ -196,6 +198,27 @@ propagates. Base URL/API key come from `REPLAYLENS_URL` /
 `ReplayLensError` naming the URL/status. It is not published on PyPI.
 `examples/instrumented_agent.py` is a runnable deterministic agent using
 it (`--hallucinate` invents a 90-day window so judging flags it).
+
+**Secret/PII redaction:** traces record prompts, tool calls and retrieved
+evidence verbatim — exactly the text most likely to contain an API key a
+user pasted in, an email address, or a card number in a retrieved chunk.
+Ingestion therefore scrubs before storage: trace input, step
+content/evidence, imported traces (including flagged-claim text) and
+regression candidates pass through `app/redaction.py`, which replaces
+recognisable secrets with typed placeholders (`[redacted:api_key]`,
+`[redacted:email]`, …) so the shape of the run stays readable without
+keeping the value. Covered: well-known provider key formats
+(OpenAI/Anthropic/Groq/GitHub/AWS/Slack/Google), bearer tokens, JWTs,
+private-key blocks, `password = …`-style assignments, URL credentials,
+emails, international-format phone numbers, and card numbers that pass
+the Luhn checksum with a card-network leading digit (so order/tracking
+numbers are left alone). Placeholders are lowercase so they do not look
+like proper nouns to the judge's invented-entity check. On by default;
+`REPLAYLENS_REDACTION=off` stores verbatim (fully local demos), an
+unrecognised value fails fast at startup, and `/health` reports the mode.
+Honest scope: pattern matching, not a DLP product — a secret with no
+recognisable shape will slip through, so this is a safety net, not a
+guarantee that stored traces are secret-free.
 
 **Quality gate (CI):** `GET /quality-gate` turns judged traces into one
 pass/fail decision a pipeline can act on after a prompt or model change.
@@ -411,7 +434,7 @@ persistence across restarts, the dashboard insight panels
 (failure breakdown, trace summary, run history), and the demo agent
 (retrieval ranking, grounded pass and hallucinated flag end-to-end
 against the real app, regression conversion, unreachable-server error)
-(191 tests passing plus 5 PostgreSQL integration tests that skip without a test database, including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned), negation-flip detection (polarity vs best-matching evidence sentence, rule-and-exception chunks, metrics breakdown), unit-aware number support (720 hours supported by 30 days, 30 hours not), pairwise trace diff (changed/added/removed steps, deltas, unjudged-side nulls), trace export/import (round-trip with fresh IDs, derived status, format/version/score rejection), metrics trend (day/hour buckets, gap filling, null quality), batch judging (unjudged backlog, already-judged/no-output skips, limit and agent filter), and the CI quality gate (pass/fail/insufficient-data, recent-window and agent scope, flagged-claim/latency/cost/regression thresholds, CLI exit codes), and latency/cost percentiles (linear-interpolation p50/p95/p99 per trace, step-less traces excluded, empty-distribution nulls, per-agent p95 sorts with null last)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
+(218 tests passing plus 5 PostgreSQL integration tests that skip without a test database, including CORS checks for the Next.js origin, multi-agent comparison aggregation/sorting, API-key auth on/off/both headers, Docker/Compose configuration invariants, and SQL search push-down equivalence (LIKE-wildcard escaping, quoted/non-ASCII queries, flagged-only) against the exact Python filter, and PostgreSQL pool configuration (env bounds, fail-fast validation), the real-LLM demo agent (config fallback, cost estimation/labelling, grounded pass and hallucinated flag end-to-end with a fake LLM transport, provider failure leaves no partial trace), and relevance/instruction-following scores (topic-term coverage, sentence/word/bullet/JSON/include-exclude checks, null when not applicable, LLM score parsing/validation, metrics/comparison averaging, the judge evaluation harness (labelled-case confusion matrix, per-kind precision/recall, known hard-case misses pinned), negation-flip detection (polarity vs best-matching evidence sentence, rule-and-exception chunks, metrics breakdown), unit-aware number support (720 hours supported by 30 days, 30 hours not), pairwise trace diff (changed/added/removed steps, deltas, unjudged-side nulls), trace export/import (round-trip with fresh IDs, derived status, format/version/score rejection), metrics trend (day/hour buckets, gap filling, null quality), batch judging (unjudged backlog, already-judged/no-output skips, limit and agent filter), and the CI quality gate (pass/fail/insufficient-data, recent-window and agent scope, flagged-claim/latency/cost/regression thresholds, CLI exit codes), latency/cost percentiles (linear-interpolation p50/p95/p99 per trace, step-less traces excluded, empty-distribution nulls, per-agent p95 sorts with null last), and secret/PII redaction (provider key formats, bearer/JWT/private-key/assignment/URL-credential/email/phone patterns, Luhn+network-digit card check, ordinary quantities and order ids untouched, scrub-before-storage on trace/step/import/regression ingestion, opt-out and fail-fast config)); the 5 PostgreSQL integration tests (round-trip, seed/order, pooled concurrent step appends/writes, health pool bounds) skip unless
 `REPLAYLENS_TEST_DATABASE_URL` points at a throwaway database — they
 truncate the ReplayLens tables).
 
@@ -507,12 +530,12 @@ curl "http://127.0.0.1:8000/traces?q=90%20days&flagged_only=true&limit=10"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.17.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.18.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), secret/PII redaction on ingestion (typed placeholders before storage, on by default), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).

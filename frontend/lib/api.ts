@@ -70,6 +70,7 @@ export interface Health {
   judge: string;
   store: string;
   auth: string;
+  redaction: string;
 }
 
 const API_KEY_STORAGE = "replaylens-api-key";

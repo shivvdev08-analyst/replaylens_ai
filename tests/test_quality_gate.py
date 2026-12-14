@@ -1,4 +1,4 @@
-"""CI quality gate (v1.17.0): GET /quality-gate + examples/quality_gate.py."""
+"""CI quality gate (v1.16.0): GET /quality-gate + examples/quality_gate.py."""
 import importlib.util
 import io
 import json
@@ -142,7 +142,7 @@ def test_invalid_thresholds_rejected():
         "/quality-gate", params={"min_pass_rate": 1.5}).status_code == 422
     assert client.get(
         "/quality-gate", params={"last_n_traces": 0}).status_code == 422
-    assert client.get("/health").json()["version"] == "1.17.0"
+    assert client.get("/health").json()["version"] == "1.18.0"
 
 
 def test_cli_exit_codes_and_unreachable_server():

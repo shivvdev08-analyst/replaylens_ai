@@ -6,3 +6,6 @@ import os
 os.environ["REPLAYLENS_JUDGE"] = "rule"
 # Likewise pin API-key auth off; auth tests pass a key explicitly.
 os.environ["REPLAYLENS_API_KEY"] = ""
+# Pin secret/PII redaction on (its default); redaction tests opt out
+# explicitly via create_app(redaction=False).
+os.environ["REPLAYLENS_REDACTION"] = "on"

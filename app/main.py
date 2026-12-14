@@ -33,6 +33,7 @@ from .models import (
     TraceCreate,
     TraceImportCreate,
 )
+from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
 from .percentiles import distribution, trace_totals
 from .postgres_store import PostgresStore
@@ -59,7 +60,8 @@ def build_store(db_path: str | Path | None = None,
 
 def create_app(seed: bool = True, db_path: str | Path | None = None,
                database_url: str | None = None, judge=None,
-               api_key: str | None = None) -> FastAPI:
+               api_key: str | None = None,
+               redaction: bool | None = None) -> FastAPI:
     """Build the app.
 
     Storage, in precedence order: ``database_url`` (PostgreSQL, needs the
@@ -71,7 +73,10 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     (see app/llm_judge.py), in which case LLM judging falls back to the
     rule-based judge on any provider failure. ``api_key``: None resolves
     REPLAYLENS_API_KEY from the environment/.env (unset = auth disabled,
-    the local default); pass "" to force auth off.
+    the local default); pass "" to force auth off. ``redaction``: None
+    resolves REPLAYLENS_REDACTION (on by default); when on, secrets/PII
+    in ingested text are replaced with typed placeholders before storage
+    (see app/redaction.py).
     """
     app = FastAPI(
         title="ReplayLens AI",
@@ -82,9 +87,16 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.17.0",
+        version="1.18.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
+    redaction_on = resolve_redaction() if redaction is None else redaction
+
+    def _redact(text: str) -> str:
+        return redact_text(text)[0] if redaction_on else text
+
+    def _redact_all(texts: list[str]) -> list[str]:
+        return redact_many(texts) if redaction_on else list(texts)
     if resolved_key:
         app.add_middleware(ApiKeyMiddleware, api_key=resolved_key)
     # The Next.js frontend runs on its own dev origin (localhost:3000);
@@ -133,9 +145,10 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.17.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.18.0",
                 "judge": judge.name, "store": store.name,
-                "auth": "api-key" if resolved_key else "disabled"}
+                "auth": "api-key" if resolved_key else "disabled",
+                "redaction": "enabled" if redaction_on else "disabled"}
         pool_info = getattr(store, "pool_info", None)
         if pool_info is not None:  # PostgreSQL store only
             body["pool"] = pool_info
@@ -145,7 +158,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     def create_trace(payload: TraceCreate) -> Trace:
         trace = Trace(
             agent_name=payload.agent_name,
-            input=payload.input,
+            input=_redact(payload.input),
             status=payload.status,
         )
         return store.add_trace(trace)
@@ -269,6 +282,16 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             trace = materialize_import(payload)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        # An imported file is exactly where a secret recorded elsewhere
+        # would re-enter storage, so it goes through the same scrub.
+        trace.input = _redact(trace.input)
+        for step in trace.steps:
+            step.content = _redact(step.content)
+            step.evidence_chunks = _redact_all(step.evidence_chunks)
+            if step.judge_result:
+                for flag in step.judge_result.flagged_claims:
+                    flag.claim = _redact(flag.claim)
+                    flag.reason = _redact(flag.reason)
         return store.add_trace(trace)
 
     @app.get("/traces/{trace_id}", response_model=Trace)
@@ -288,7 +311,10 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     @app.post("/traces/{trace_id}/steps", response_model=Step, status_code=201)
     def add_step(trace_id: str, payload: StepCreate) -> Step:
         _trace_or_404(trace_id)
-        step = Step(trace_id=trace_id, **payload.model_dump())
+        data = payload.model_dump()
+        data["content"] = _redact(data["content"])
+        data["evidence_chunks"] = _redact_all(data["evidence_chunks"])
+        step = Step(trace_id=trace_id, **data)
         added = store.add_step(trace_id, step)
         assert added is not None  # trace existence checked above
         return added
@@ -321,13 +347,17 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             trace_id=trace.id,
             agent_name=trace.agent_name,
             input=trace.input,
-            expected_behavior=payload.expected_behavior
-            or (
+            expected_behavior=(
+                _redact(payload.expected_behavior)
+                if payload.expected_behavior else None
+            ) or (
                 "Agent answer must be fully supported by retrieved evidence; "
                 "it must not repeat the flagged unsupported claim(s)."
             ),
-            judge_criteria=payload.judge_criteria
-            or (
+            judge_criteria=(
+                _redact(payload.judge_criteria)
+                if payload.judge_criteria else None
+            ) or (
                 "Every claim in the output is supported by retrieved evidence "
                 "(configured judge: no flagged claims, groundedness pass)."
             ),
@@ -369,7 +399,8 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             if payload.evidence_chunks is not None
             else original_evidence(store.get_trace(test.trace_id))
         )
-        run = run_regression_test(test, payload.content, evidence, judge)
+        run = run_regression_test(
+            test, _redact(payload.content), _redact_all(evidence), judge)
         return store.add_regression_run(run)
 
     @app.get(

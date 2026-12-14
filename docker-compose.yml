@@ -6,6 +6,8 @@
 # Optional configuration (export in your shell or a local .env next to this
 # file; never commit real secrets):
 #   REPLAYLENS_API_KEY        require this key on every API route
+#   REPLAYLENS_REDACTION=off  store ingested text verbatim (default: scrub
+#                             secrets/PII before storage)
 #   REPLAYLENS_DATABASE_URL   use PostgreSQL instead of the SQLite volume
 #   REPLAYLENS_JUDGE=llm + REPLAYLENS_LLM_BASE_URL/_MODEL/_API_KEY
 #                             provider-agnostic LLM judge (rule-based fallback)
@@ -21,6 +23,7 @@ services:
       REPLAYLENS_DB_PATH: /data/replaylens.db
       REPLAYLENS_API_KEY: ${REPLAYLENS_API_KEY:-}
       REPLAYLENS_DATABASE_URL: ${REPLAYLENS_DATABASE_URL:-}
+      REPLAYLENS_REDACTION: ${REPLAYLENS_REDACTION:-}
       REPLAYLENS_JUDGE: ${REPLAYLENS_JUDGE:-}
       REPLAYLENS_LLM_BASE_URL: ${REPLAYLENS_LLM_BASE_URL:-}
       REPLAYLENS_LLM_MODEL: ${REPLAYLENS_LLM_MODEL:-}
