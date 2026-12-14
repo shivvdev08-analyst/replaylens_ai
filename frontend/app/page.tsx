@@ -622,6 +622,31 @@ export default function Home() {
               >
                 {busy === "judge-all" ? "Judging…" : "Judge all unjudged"}
               </button>
+
+              <button
+                className="btn"
+                disabled={busy === "dataset"}
+                onClick={() =>
+                  void act("dataset", async () => {
+                    const jsonl = await api.exportDataset();
+                    const rows = jsonl.split("\n").filter(Boolean).length;
+                    const blob = new Blob([jsonl], {
+                      type: "application/x-ndjson",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "replaylens-dataset.jsonl";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    return rows === 0
+                      ? "Dataset exported, but it has 0 rows: judge some traces first (only judged output steps are labelled rows)."
+                      : `Exported eval dataset: ${rows} judged row(s) as JSONL (input, output, evidence, verdict, flagged claims).`;
+                  })
+                }
+              >
+                {busy === "dataset" ? "Exporting…" : "Export eval dataset (JSONL)"}
+              </button>
               <label className="btn" style={{ cursor: "pointer" }}>
                 Import trace JSON
                 <input

@@ -11,13 +11,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .alerts import resolve_alert_config, send_flagged_alert
 from .auth import ApiKeyMiddleware, resolve_api_key
 from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
+from .dataset_export import dataset_rows, to_jsonl
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import feedback_summary
 from .judge import RuleBasedJudge
@@ -106,7 +107,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.24.0",
+        version="1.25.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -178,7 +179,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.24.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.25.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -686,6 +687,44 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                 },
             },
         }
+
+
+    @app.get("/dataset/export")
+    def export_dataset(
+        verdict: str = Query(
+            default="judged",
+            pattern="^(judged|passed|flagged|unjudged|all)$",
+            description="Which output steps to include; judged (default) "
+            "is the labelled eval set.",
+        ),
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=1000, ge=1, le=10000,
+                           description="Max rows, oldest first."),
+    ) -> Response:
+        """Export output steps as a JSONL eval dataset (one row per step).
+
+        Each row carries input, output, evidence, verdict, judge scores,
+        flagged claims and any human feedback label, oldest first so the
+        dataset order is stable as new traces arrive. Rows are what was
+        stored (redacted at ingestion when redaction is on); unjudged
+        rows have a null judge block, never an invented label.
+        """
+        rows = dataset_rows(
+            store.list_traces(), agent_name=agent_name, tag=tag,
+            verdict=verdict, limit=limit,
+        )
+        return Response(
+            content=to_jsonl(rows),
+            media_type="application/x-ndjson",
+            headers={
+                "Content-Disposition":
+                    'attachment; filename="replaylens-dataset.jsonl"',
+                "X-ReplayLens-Rows": str(len(rows)),
+            },
+        )
 
     @app.get("/metrics/trend")
     def metrics_trend_endpoint(

@@ -326,6 +326,29 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function requestText(path: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      headers: getApiKey() ? { "X-API-Key": getApiKey() } : {},
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      `Cannot reach the ReplayLens API at ${API_URL}. Start the backend first: uvicorn app.main:app --reload (from the repository root), then reload this page.`
+    );
+  }
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error(
+        "API key required or invalid (401). Enter the server's REPLAYLENS_API_KEY in the API key box at the top of this page."
+      );
+    }
+    throw new Error(`API ${res.status} on ${path}`);
+  }
+  return res.text();
+}
+
 export interface TraceFilters {
   q?: string;
   status?: string;
@@ -347,6 +370,7 @@ export const api = {
     return request<Trace[]>(`/traces${qs ? `?${qs}` : ""}`);
   },
   trace: (id: string) => request<Trace>(`/traces/${id}`),
+  exportDataset: () => requestText("/dataset/export?verdict=judged"),
   exportTrace: (id: string) =>
     request<Record<string, unknown>>(`/traces/${id}/export`),
   importTrace: (envelope: unknown) =>
