@@ -71,6 +71,24 @@ export interface RegressionRun {
   created_at: string;
 }
 
+export interface RegressionSuiteResult {
+  status: "passed" | "failed" | "incomplete" | "empty";
+  suite_passed: boolean;
+  total_selected: number;
+  run_count: number;
+  passed: number;
+  failed: number;
+  skipped_missing_candidate: number;
+  pass_rate: number | null;
+  results: {
+    regression_test_id: string;
+    agent_name: string;
+    status: string;
+    run: RegressionRun | null;
+  }[];
+  note: string;
+}
+
 export interface Health {
   ok: boolean;
   service: string;
@@ -363,6 +381,15 @@ export const api = {
       body: JSON.stringify({}),
     }),
   regressionTests: () => request<RegressionTest[]>("/regression-tests"),
+  runRegressionSuite: (candidates: Record<string, string>) =>
+    request<RegressionSuiteResult>("/regression-tests/run-all", {
+      method: "POST",
+      body: JSON.stringify({
+        candidates: Object.fromEntries(
+          Object.entries(candidates).map(([id, content]) => [id, { content }])
+        ),
+      }),
+    }),
   runRegressionTest: (testId: string, content: string) =>
     request<RegressionRun>(`/regression-tests/${testId}/run`, {
       method: "POST",

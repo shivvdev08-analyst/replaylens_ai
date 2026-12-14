@@ -13,6 +13,7 @@ import {
   type MetricsTrend,
   type QualityGate,
   type RegressionRun,
+  type RegressionSuiteResult,
   type RegressionTest,
   type Trace,
   type TraceDiff,
@@ -51,6 +52,7 @@ export default function Home() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Record<string, string>>({});
+  const [suite, setSuite] = useState<RegressionSuiteResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [diffA, setDiffA] = useState("");
@@ -978,6 +980,41 @@ export default function Home() {
               originally flagged claims. ReplayLens does not call the agent
               itself.
             </p>
+            {tests.length > 0 && (
+              <div className="run-box">
+                <div>
+                  <button
+                    className="btn primary small"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      act("run-suite", async () => {
+                        const typed = Object.fromEntries(
+                          Object.entries(candidates)
+                            .map(([id, c]) => [id, c.trim()] as const)
+                            .filter(([, c]) => c)
+                        );
+                        const result = await api.runRegressionSuite(typed);
+                        setSuite(result);
+                        return `Regression suite ${result.status}: ${result.passed}/${result.run_count} run passed${result.skipped_missing_candidate ? `, ${result.skipped_missing_candidate} skipped (no candidate typed)` : ""}.`;
+                      })
+                    }
+                  >
+                    {busy === "run-suite"
+                      ? "Running suite…"
+                      : "Run suite with typed candidates"}
+                  </button>
+                  {suite && (
+                    <p className="hint">
+                      Suite {suite.status} — {suite.passed} passed,{" "}
+                      {suite.failed} failed,{" "}
+                      {suite.skipped_missing_candidate} skipped of{" "}
+                      {suite.total_selected} selected. A skipped test makes
+                      the suite incomplete, never passed.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
             {tests.length === 0 ? (
               <p className="empty">
                 No regression tests yet. Judge a flagged trace, then choose

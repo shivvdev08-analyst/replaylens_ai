@@ -170,6 +170,18 @@ class RegressionRun(BaseModel):
     created_at: datetime = Field(default_factory=_now)
 
 
+class RegressionSuiteCreate(BaseModel):
+    # Run many regression tests in one call (POST /regression-tests/run-all):
+    # candidate answers keyed by regression-test id. A selected test with
+    # no candidate is reported skipped and the suite is incomplete, never
+    # passed; candidate ids matching no selected test are rejected (422)
+    # before anything runs.
+    candidates: dict[str, RegressionRunCreate] = Field(
+        default_factory=dict, max_length=200)
+    # Case-insensitive agent-name substring; None = every agent's tests.
+    agent_name: Optional[str] = None
+
+
 class BatchJudgeCreate(BaseModel):
     # Judge a backlog of traces in one call (POST /traces/judge-all).
     # only_unjudged=True (default) skips traces whose output steps all

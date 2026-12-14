@@ -29,6 +29,7 @@ from .models import (
     HumanFeedback,
     RegressionRun,
     RegressionRunCreate,
+    RegressionSuiteCreate,
     RegressionTest,
     RegressionTestCreate,
     Step,
@@ -43,6 +44,11 @@ from .models import (
 from .retention import purge_candidates
 from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
+from .regression_suite import (
+    run_regression_suite,
+    select_tests,
+    unknown_candidate_ids,
+)
 from .percentiles import distribution, trace_totals
 from .postgres_store import PostgresStore
 from .quality_gate import evaluate_quality_gate
@@ -100,7 +106,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.23.0",
+        version="1.24.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -172,7 +178,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.23.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.24.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -551,6 +557,41 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         run = run_regression_test(
             test, _redact(payload.content), _redact_all(evidence), judge)
         return store.add_regression_run(run)
+
+    @app.post("/regression-tests/run-all")
+    def run_regression_suite_endpoint(
+        payload: RegressionSuiteCreate | None = None,
+    ) -> dict:
+        """Run the regression suite in one call (the CI question).
+
+        Candidates are supplied per test id; ReplayLens does not call
+        the agent. Every run is persisted like a single-test run. A
+        selected test with no candidate is skipped and the suite is
+        incomplete (never passed); candidate ids matching no selected
+        test are rejected with 422 before anything runs.
+        """
+        payload = payload or RegressionSuiteCreate()
+        selected = select_tests(
+            store.list_regression_tests(), payload.agent_name)
+        unknown = unknown_candidate_ids(selected, payload.candidates)
+        if unknown:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Candidate(s) for unknown or unselected regression "
+                    f"test id(s): {', '.join(unknown)}; nothing was run"
+                ),
+            )
+        return run_regression_suite(
+            selected,
+            payload.candidates,
+            evidence_for=lambda test: original_evidence(
+                store.get_trace(test.trace_id)),
+            judge=judge,
+            redact=_redact,
+            redact_all=_redact_all,
+            persist=store.add_regression_run,
+        )
 
     @app.get(
         "/regression-tests/{test_id}/runs",
