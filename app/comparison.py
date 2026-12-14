@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .models import RegressionRun, RegressionTest, Trace
+from .percentiles import percentile, trace_totals
 
 FAILURE_KINDS = (
     "invented_entity", "unsupported_number", "missing_evidence",
@@ -32,6 +33,8 @@ SORTS = {
     "avg_instruction_following": ("avg_instruction_following", True),
     "avg_latency_ms_per_trace": ("avg_latency_ms_per_trace", False),
     "avg_cost_per_trace_usd": ("avg_cost_per_trace_usd", False),
+    "p95_latency_ms_per_trace": ("p95_latency_ms_per_trace", False),
+    "p95_cost_per_trace_usd": ("p95_cost_per_trace_usd", False),
     "traces": ("traces", True),
     "agent_name": ("agent_name", False),
 }
@@ -59,6 +62,10 @@ def _agent_stats(agent_name: str, traces: list[Trace],
             and getattr(s.judge_result, field) is not None
         ]
         return round(sum(values) / len(values), 3) if values else None
+
+    def _pct(field: str, q: float, ndigits: int):
+        value = percentile(trace_totals(traces, field), q)
+        return round(value, ndigits) if value is not None else None
 
     scores = _avg("groundedness_score")
     total_latency = sum(s.latency_ms for s in steps)
@@ -98,6 +105,11 @@ def _agent_stats(agent_name: str, traces: list[Trace],
         "avg_cost_per_trace_usd": (
             round(total_cost / n_traces, 6) if n_traces else 0
         ),
+        # Tail latency/cost per run; None when the agent has no trace
+        # with steps (nothing reported), so it sorts last, not fastest.
+        "p50_latency_ms_per_trace": _pct("latency_ms", 50, 1),
+        "p95_latency_ms_per_trace": _pct("latency_ms", 95, 1),
+        "p95_cost_per_trace_usd": _pct("cost", 95, 6),
         "regression_tests": len(tests),
         "regression_runs": len(runs),
         "regression_runs_passed": sum(1 for r in runs if r.passed),

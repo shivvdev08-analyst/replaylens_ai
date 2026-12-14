@@ -86,6 +86,15 @@ export function setApiKey(key: string): void {
   else window.localStorage.removeItem(API_KEY_STORAGE);
 }
 
+export interface Distribution {
+  count: number;
+  min: number | null;
+  p50: number | null;
+  p95: number | null;
+  p99: number | null;
+  max: number | null;
+}
+
 export interface Metrics {
   total_traces: number;
   total_steps: number;
@@ -95,6 +104,8 @@ export interface Metrics {
   avg_latency_ms_per_step: number;
   total_cost_usd: number;
   avg_cost_per_trace_usd: number;
+  latency_ms_per_trace: Distribution;
+  cost_usd_per_trace: Distribution;
   regression_tests: number;
   regression_runs: number;
   regression_runs_passed: number;
@@ -135,6 +146,9 @@ export interface AgentComparison {
   avg_latency_ms_per_trace: number;
   total_cost_usd: number;
   avg_cost_per_trace_usd: number;
+  p50_latency_ms_per_trace: number | null;
+  p95_latency_ms_per_trace: number | null;
+  p95_cost_per_trace_usd: number | null;
   regression_tests: number;
   regression_runs: number;
   regression_runs_passed: number;

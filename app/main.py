@@ -34,6 +34,7 @@ from .models import (
     TraceImportCreate,
 )
 from .regression import original_evidence, run_regression_test
+from .percentiles import distribution, trace_totals
 from .postgres_store import PostgresStore
 from .quality_gate import evaluate_quality_gate
 from .seed import seed_demo
@@ -81,7 +82,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.16.0",
+        version="1.17.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     if resolved_key:
@@ -132,7 +133,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.16.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.17.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled"}
         pool_info = getattr(store, "pool_info", None)
@@ -422,6 +423,15 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "total_cost_usd": round(total_cost, 6),
             "avg_cost_per_trace_usd": (
                 round(total_cost / len(traces), 6) if traces else 0
+            ),
+            # Per-trace totals: averages hide the slow/expensive tail,
+            # so report p50/p95/p99 too (nulls when nothing recorded;
+            # step-less traces excluded, not counted as 0 ms runs).
+            "latency_ms_per_trace": distribution(
+                trace_totals(traces, "latency_ms"), ndigits=1
+            ),
+            "cost_usd_per_trace": distribution(
+                trace_totals(traces, "cost"), ndigits=6
             ),
             "regression_tests": len(store.list_regression_tests()),
             "regression_runs": len(store.list_regression_runs()),

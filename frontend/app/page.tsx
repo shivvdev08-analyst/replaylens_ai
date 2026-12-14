@@ -239,7 +239,11 @@ export default function Home() {
           <div className="value">
             {metrics ? `${metrics.avg_latency_ms_per_step} ms` : "—"}
           </div>
-          <div className="sub">as reported by the agent</div>
+          <div className="sub">
+            {metrics?.latency_ms_per_trace.p95 != null
+              ? `p50 ${metrics.latency_ms_per_trace.p50} ms · p95 ${metrics.latency_ms_per_trace.p95} ms per trace`
+              : "as reported by the agent"}
+          </div>
         </div>
         <div className="metric">
           <div className="label">Total cost</div>
@@ -248,7 +252,7 @@ export default function Home() {
           </div>
           <div className="sub">
             {metrics
-              ? `$${metrics.avg_cost_per_trace_usd.toFixed(4)} avg per trace`
+              ? `$${metrics.avg_cost_per_trace_usd.toFixed(4)} avg · $${(metrics.cost_usd_per_trace.p95 ?? 0).toFixed(4)} p95 per trace`
               : ""}
           </div>
         </div>
@@ -285,6 +289,8 @@ export default function Home() {
               <option value="avg_relevance">Relevance (best first)</option>
               <option value="avg_latency_ms_per_trace">Latency / trace (fastest first)</option>
               <option value="avg_cost_per_trace_usd">Cost / trace (cheapest first)</option>
+              <option value="p95_latency_ms_per_trace">p95 latency / trace (fastest tail first)</option>
+              <option value="p95_cost_per_trace_usd">p95 cost / trace (cheapest tail first)</option>
               <option value="traces">Trace count</option>
               <option value="agent_name">Agent name</option>
             </select>
@@ -300,7 +306,7 @@ export default function Home() {
                   <th>Agent</th><th>Traces</th><th>Pass rate</th>
                   <th>Groundedness</th><th>Relevance</th><th>Flagged claims</th>
                   <th>Top failure</th><th>Latency / trace</th>
-                  <th>Cost / trace</th><th>Regression</th>
+                  <th>p95 latency / trace</th><th>Cost / trace</th><th>Regression</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,6 +324,7 @@ export default function Home() {
                       <td>{a.flagged_claims}</td>
                       <td>{top ? `${top[0].replace(/_/g, " ")} × ${top[1]}` : "—"}</td>
                       <td>{a.avg_latency_ms_per_trace.toFixed(0)} ms</td>
+                      <td>{a.p95_latency_ms_per_trace === null ? "—" : `${a.p95_latency_ms_per_trace.toFixed(0)} ms`}</td>
                       <td>${a.avg_cost_per_trace_usd.toFixed(4)}</td>
                       <td>{a.regression_runs === 0 ? "—" : `${a.regression_runs_passed}/${a.regression_runs} passed`}</td>
                     </tr>
