@@ -78,6 +78,7 @@ export interface Health {
   store: string;
   auth: string;
   redaction: string;
+  alerts: string;
 }
 
 const API_KEY_STORAGE = "replaylens-api-key";

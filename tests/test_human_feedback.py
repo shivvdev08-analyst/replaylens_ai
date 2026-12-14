@@ -1,4 +1,4 @@
-"""Human feedback on judge verdicts (v1.20.0): agree/disagree labels on
+"""Human feedback on judge verdicts (v1.19.0): agree/disagree labels on
 judged steps, agreement rate + disagreement direction in /metrics."""
 from fastapi.testclient import TestClient
 
@@ -132,4 +132,4 @@ def test_feedback_persists_in_sqlite_and_note_is_redacted(tmp_path):
     assert fb["verdict"] == "disagree"
     assert "shivv.dev08@gmail.com" not in fb["note"]
     assert "[redacted:email]" in fb["note"]
-    assert reopened.get("/health").json()["version"] == "1.20.0"
+    assert reopened.get("/health").json()["version"] == "1.21.0"

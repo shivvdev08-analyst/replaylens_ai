@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .alerts import resolve_alert_config, send_flagged_alert
 from .auth import ApiKeyMiddleware, resolve_api_key
 from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
@@ -66,7 +67,9 @@ def build_store(db_path: str | Path | None = None,
 def create_app(seed: bool = True, db_path: str | Path | None = None,
                database_url: str | None = None, judge=None,
                api_key: str | None = None,
-               redaction: bool | None = None) -> FastAPI:
+               redaction: bool | None = None,
+               alert_webhook_url: str | None = None,
+               alert_transport=None) -> FastAPI:
     """Build the app.
 
     Storage, in precedence order: ``database_url`` (PostgreSQL, needs the
@@ -81,7 +84,10 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
     the local default); pass "" to force auth off. ``redaction``: None
     resolves REPLAYLENS_REDACTION (on by default); when on, secrets/PII
     in ingested text are replaced with typed placeholders before storage
-    (see app/redaction.py).
+    (see app/redaction.py). ``alert_webhook_url``: None resolves
+    REPLAYLENS_ALERT_WEBHOOK_URL (unset = no alerts); pass "" to force
+    alerts off. When set, a judging run that flags a trace POSTs a
+    trace_flagged JSON event there, best-effort (see app/alerts.py).
     """
     app = FastAPI(
         title="ReplayLens AI",
@@ -92,10 +98,18 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.20.0",
+        version="1.21.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
+    if alert_webhook_url is None:
+        alert_config = resolve_alert_config()
+    elif alert_webhook_url.strip():
+        # Explicit URL (tests/callers): validate through the same path.
+        alert_config = resolve_alert_config(
+            {"REPLAYLENS_ALERT_WEBHOOK_URL": alert_webhook_url})
+    else:
+        alert_config = None
 
     def _redact(text: str) -> str:
         return redact_text(text)[0] if redaction_on else text
@@ -121,6 +135,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         seed_demo(store)
     app.state.store = store
     app.state.judge = judge
+    app.state.alert_config = alert_config
 
     def _trace_or_404(trace_id: str) -> Trace:
         trace = store.get_trace(trace_id)
@@ -146,14 +161,20 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             for s in trace.steps
         )
         trace.status = "flagged" if flagged else "passed"
-        return store.save_trace(trace)
+        saved = store.save_trace(trace)
+        # Alert only after the verdict is persisted, and never let a
+        # broken webhook fail the judging request (send_flagged_alert
+        # swallows delivery errors; a passed trace sends nothing).
+        send_flagged_alert(alert_config, saved, transport=alert_transport)
+        return saved
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.20.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.21.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
-                "redaction": "enabled" if redaction_on else "disabled"}
+                "redaction": "enabled" if redaction_on else "disabled",
+                "alerts": "webhook" if alert_config else "disabled"}
         pool_info = getattr(store, "pool_info", None)
         if pool_info is not None:  # PostgreSQL store only
             body["pool"] = pool_info

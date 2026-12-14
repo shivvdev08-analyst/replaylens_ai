@@ -176,6 +176,9 @@ export default function Home() {
               <span>
                 redaction <b>{health.redaction}</b>
               </span>
+              <span>
+                alerts <b>{health.alerts}</b>
+              </span>
             </>
           ) : (
             <span>API not reachable at {API_URL}</span>
