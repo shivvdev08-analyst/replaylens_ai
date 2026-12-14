@@ -212,6 +212,28 @@ export interface QualityGate {
   note: string;
 }
 
+export interface FailureCluster {
+  kind: string;
+  claim: string;
+  occurrences: number;
+  trace_count: number;
+  trace_ids: string[];
+  agents: string[];
+  reasons: string[];
+  first_seen: string;
+  last_seen: string;
+  covered_by_regression_test: boolean;
+  regression_test_ids: string[];
+}
+
+export interface FailureClusters {
+  total_flagged_claims: number;
+  total_clusters: number;
+  returned: number;
+  clusters: FailureCluster[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -348,6 +370,7 @@ export const api = {
     }),
   judgeEvaluation: () => request<JudgeEvaluation>("/judge/evaluation"),
   qualityGate: () => request<QualityGate>("/quality-gate"),
+  failures: () => request<FailureClusters>("/failures?limit=10"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

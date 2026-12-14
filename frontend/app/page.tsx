@@ -6,6 +6,7 @@ import {
   api,
   setApiKey,
   type AgentComparison,
+  type FailureClusters,
   type JudgeEvaluation,
   type Health,
   type Metrics,
@@ -36,6 +37,7 @@ export default function Home() {
   const [judgeEval, setJudgeEval] = useState<JudgeEvaluation | null>(null);
   const [trend, setTrend] = useState<MetricsTrend | null>(null);
   const [gate, setGate] = useState<QualityGate | null>(null);
+  const [failures, setFailures] = useState<FailureClusters | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -61,7 +63,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag }),
@@ -70,6 +72,7 @@ export default function Home() {
       api.judgeEvaluation(),
       api.metricsTrend(),
       api.qualityGate(),
+      api.failures(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -79,6 +82,7 @@ export default function Home() {
     setJudgeEval(je);
     setTrend(tr);
     setGate(qg);
+    setFailures(fc);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -422,6 +426,35 @@ export default function Home() {
         )}
       </section>
 
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Failure clusters">
+        <h2>Failure clusters</h2>
+        <p className="hint">
+          The same flagged claim across many traces is one bug, not many.
+          Clusters group by kind + normalised claim text (numbers kept, so
+          different wrong answers stay separate), most frequent first —
+          fix the top uncovered one and convert it into a regression test.
+        </p>
+        {failures && failures.clusters.length > 0 ? (
+          <ul>
+            {failures.clusters.map((c) => (
+              <li key={`${c.kind}:${c.claim}`}>
+                <strong>{c.occurrences}×</strong> [{c.kind}] {c.claim}{" "}
+                <span className="trend-meta">
+                  · {c.trace_count} traces · {c.agents.join(", ")} · last{" "}
+                  {fmtDate(c.last_seen)} ·{" "}
+                  {c.covered_by_regression_test
+                    ? "covered by regression test"
+                    : "no regression test yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No flagged claims yet — judge some traces.</p>
+        )}
+      </section>
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Metrics trend">
         <h2>Metrics trend (daily, UTC)</h2>

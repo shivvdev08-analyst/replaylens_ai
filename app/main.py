@@ -18,6 +18,7 @@ from .alerts import resolve_alert_config, send_flagged_alert
 from .auth import ApiKeyMiddleware, resolve_api_key
 from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
+from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import feedback_summary
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
@@ -99,7 +100,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.22.0",
+        version="1.23.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -171,7 +172,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.22.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.23.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -733,6 +734,43 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             store.list_regression_tests(),
             store.list_regression_runs(),
             sort=sort,
+        )
+
+
+    @app.get("/failures")
+    def failures(
+        kind: str | None = Query(
+            default=None, description="Only this flagged-claim kind."),
+        agent_name: str | None = Query(
+            default=None, description="Only traces whose agent name "
+            "contains this (case-insensitive)."),
+        tag: str | None = Query(
+            default=None, description="Only traces with this exact tag "
+            "(normalised, as stored)."),
+        min_occurrences: int = Query(default=1, ge=1, le=100000),
+        limit: int = Query(default=20, ge=1, le=200),
+    ) -> dict:
+        """Repeated flagged claims grouped into triage clusters.
+
+        The same claim flagged across many traces is one bug: clusters
+        group by kind + normalised claim text (numbers/entities kept,
+        so different wrong answers stay separate), most frequent first,
+        with distinct traces/agents, first/last seen, and whether a
+        regression test already covers the claim.
+        """
+        if kind is not None and kind not in FAILURE_KINDS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"kind must be one of: {', '.join(sorted(FAILURE_KINDS))}",
+            )
+        return cluster_failures(
+            store.list_traces(),
+            store.list_regression_tests(),
+            kind=kind,
+            agent_name=agent_name,
+            tag=tag,
+            min_occurrences=min_occurrences,
+            limit=limit,
         )
 
     @app.get("/judge/evaluation")

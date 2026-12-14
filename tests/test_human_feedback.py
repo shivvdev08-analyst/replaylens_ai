@@ -132,4 +132,4 @@ def test_feedback_persists_in_sqlite_and_note_is_redacted(tmp_path):
     assert fb["verdict"] == "disagree"
     assert "shivv.dev08@gmail.com" not in fb["note"]
     assert "[redacted:email]" in fb["note"]
-    assert reopened.get("/health").json()["version"] == "1.22.0"
+    assert reopened.get("/health").json()["version"] == "1.23.0"
