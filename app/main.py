@@ -22,7 +22,7 @@ from .comparison import SORTS, compare_agents
 from .dataset_export import dataset_rows, to_jsonl
 from .evidence import evidence_utilisation
 from .failures import FAILURE_KINDS, cluster_failures
-from .feedback import feedback_summary
+from .feedback import disagreement_queue, feedback_summary
 from .flakiness import flakiness
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
@@ -115,7 +115,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.33.0",
+        version="1.34.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -187,7 +187,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.33.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.34.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1043,6 +1043,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                 detail=f"sort must be one of: {', '.join(sorted(TAG_SORTS))}",
             )
         return summarize_tags(store.list_traces(), sort=sort, limit=limit)
+
+    @app.get("/judge/disagreements")
+    def judge_disagreements(
+        direction: str | None = Query(
+            default=None,
+            pattern="^(suspected_false_positive|suspected_false_negative)$",
+            description="Only one direction: suspected_false_positive "
+            "(human overruled a flag) or suspected_false_negative "
+            "(human overruled a pass).",
+        ),
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent-name substring."
+        ),
+        tag: str | None = Query(
+            default=None, description="Exact tag match (normalised)."
+        ),
+        limit: int = Query(default=50, ge=1, le=200),
+    ) -> dict:
+        """Review queue of judge verdicts a human overruled.
+
+        /metrics reports the agreement rate; this returns the actual
+        disagree cases (answer, evidence, flagged claims, human note)
+        newest label first, split into suspected false positives and
+        false negatives, so judge fixes start from real examples.
+        """
+        return disagreement_queue(
+            store.list_traces(), direction=direction,
+            agent_name=agent_name, tag=tag, limit=limit)
 
     @app.get("/judge/evaluation")
     def judge_evaluation() -> dict:

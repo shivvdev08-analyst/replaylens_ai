@@ -348,6 +348,25 @@ export interface Flakiness {
   note: string;
 }
 
+export interface JudgeDisagreements {
+  labelled_steps: number;
+  agreement_rate: number | null;
+  disagreements: number;
+  suspected_false_positives: number;
+  suspected_false_negatives: number;
+  items: {
+    trace_id: string; step_id: string; agent_name: string;
+    trace_input: string; tags: string[];
+    direction: "suspected_false_positive" | "suspected_false_negative";
+    judge: string; judge_passed: boolean;
+    groundedness_score: number | null;
+    answer: string; evidence_chunks: string[];
+    flagged_claims: { claim: string; kind: string; reason: string }[];
+    human_note: string; labelled_at: string;
+  }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -537,6 +556,8 @@ export const api = {
   evidenceUtilisation: () =>
     request<EvidenceUtilisation>("/metrics/evidence?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
+  judgeDisagreements: () =>
+    request<JudgeDisagreements>("/judge/disagreements?limit=5"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

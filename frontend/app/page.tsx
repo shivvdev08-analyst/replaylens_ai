@@ -14,6 +14,7 @@ import {
   type QualityGate,
   type EvidenceUtilisation,
   type Flakiness,
+  type JudgeDisagreements,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -47,6 +48,8 @@ export default function Home() {
   const [stepBreakdown, setStepBreakdown] = useState<StepBreakdown | null>(null);
   const [evidence, setEvidence] = useState<EvidenceUtilisation | null>(null);
   const [flakiness, setFlakiness] = useState<Flakiness | null>(null);
+  const [disagreements, setDisagreements] =
+    useState<JudgeDisagreements | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -74,7 +77,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -88,6 +91,7 @@ export default function Home() {
       api.stepBreakdown(),
       api.evidenceUtilisation(),
       api.flakiness(),
+      api.judgeDisagreements(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -102,6 +106,7 @@ export default function Home() {
     setStepBreakdown(sb);
     setEvidence(ev);
     setFlakiness(fl);
+    setDisagreements(jd);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -641,6 +646,59 @@ export default function Home() {
         )}
       </section>
 
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Judge disagreement queue">
+        <h2>Judge disagreement queue</h2>
+        <p className="hint">
+          Verdicts a human overruled — the cases to read before changing
+          the judge. Overruling a pass (suspected false negative) is
+          usually the expensive one.
+        </p>
+        {disagreements && disagreements.disagreements > 0 ? (
+          <>
+            <p>
+              <strong>{disagreements.disagreements}</strong>{" "}
+              <span className="trend-meta">
+                disagreement(s) · {disagreements.suspected_false_negatives}{" "}
+                suspected false negative(s) ·{" "}
+                {disagreements.suspected_false_positives} suspected false
+                positive(s)
+                {disagreements.agreement_rate !== null
+                  ? ` · agreement ${Math.round(disagreements.agreement_rate * 100)}% over ${disagreements.labelled_steps} labelled step(s)`
+                  : ""}
+              </span>
+            </p>
+            <ul>
+              {disagreements.items.map((d) => (
+                <li key={d.step_id}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setSelectedId(d.trace_id)}
+                  >
+                    {d.agent_name}
+                  </button>{" "}
+                  <span className="trend-meta">
+                    · {d.direction === "suspected_false_negative"
+                      ? "judge passed, human disagreed"
+                      : "judge flagged, human disagreed"}
+                    {d.flagged_claims.length > 0
+                      ? ` (${d.flagged_claims.map((c) => c.kind).join(", ")})`
+                      : ""}
+                    {d.human_note ? ` · “${d.human_note}”` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">
+            No human has overruled the judge yet — label judged steps
+            Agree/Disagree and disagreements queue up here.
+          </p>
+        )}
+      </section>
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Metrics trend">
         <h2>Metrics trend (daily, UTC)</h2>
