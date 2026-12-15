@@ -397,6 +397,8 @@ export const api = {
   exportDataset: () => requestText("/dataset/export?verdict=judged"),
   exportTrace: (id: string) =>
     request<Record<string, unknown>>(`/traces/${id}/export`),
+  exportTraceOtel: (id: string) =>
+    request<Record<string, unknown>>(`/traces/${id}/otel`),
   importTrace: (envelope: unknown) =>
     request<Trace>("/traces/import", {
       method: "POST",

@@ -6,6 +6,7 @@ Then open http://127.0.0.1:8000/ for the dashboard and /docs for the API.
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from .feedback import feedback_summary
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
+from .otel_export import build_otlp_export
 from .models import (
     BatchJudgeCreate,
     FeedbackCreate,
@@ -108,7 +110,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.26.0",
+        version="1.27.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -180,7 +182,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.26.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.27.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -420,6 +422,25 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         into another ReplayLens with POST /traces/import.
         """
         return build_export(_trace_or_404(trace_id))
+
+    @app.get("/traces/{trace_id}/otel")
+    def export_trace_otel(trace_id: str) -> Response:
+        """Export one trace as OpenTelemetry OTLP/JSON spans.
+
+        Root span for the run plus one child span per step, judge
+        verdict as span status, flagged claims as span events -- the
+        payload an OTel Collector's OTLP/HTTP receiver accepts, so the
+        run can land in Tempo/Jaeger/Honeycomb. Export only; see
+        app/otel_export.py for the mapping and its limits.
+        """
+        trace = _trace_or_404(trace_id)
+        payload = build_otlp_export(trace, app.version)
+        return Response(
+            content=json.dumps(payload),
+            media_type="application/json",
+            headers={"Content-Disposition":
+                     f'attachment; filename="replaylens-trace-'
+                     f'{trace.id}-otlp.json"'})
 
     @app.post("/traces/{trace_id}/steps", response_model=Step, status_code=201)
     def add_step(trace_id: str, payload: StepCreate) -> Step:

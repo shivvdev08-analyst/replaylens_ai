@@ -872,6 +872,28 @@ export default function Home() {
                   <button
                     className="btn"
                     disabled={busy !== null}
+                    onClick={() =>
+                      act("otel", async () => {
+                        const payload = await api.exportTraceOtel(selected.id);
+                        const blob = new Blob(
+                          [JSON.stringify(payload, null, 2)],
+                          { type: "application/json" }
+                        );
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `replaylens-trace-${selected.id}-otlp.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        return "Trace exported as OpenTelemetry OTLP/JSON spans — send it to an OTel Collector, Tempo, or Jaeger.";
+                      })
+                    }
+                  >
+                    {busy === "otel" ? "Exporting…" : "Export OTLP"}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
                     onClick={() => {
                       if (
                         !window.confirm(
