@@ -330,6 +330,24 @@ export interface EvidenceUtilisation {
   note: string;
 }
 
+export interface Flakiness {
+  total_traces: number;
+  repeated_groups: number;
+  traces_in_repeated_groups: number;
+  comparable_groups: number;
+  inconsistent_groups: number;
+  inconsistent_group_rate: number | null;
+  groups: {
+    agent_name: string; input_preview: string; runs: number;
+    judged_runs: number; passed_runs: number; flagged_runs: number;
+    unjudged_runs: number; pass_rate: number | null;
+    inconsistency: number | null; inconsistent: boolean;
+    distinct_answers: number;
+    groundedness: { min: number | null; max: number | null; spread: number | null };
+  }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -516,6 +534,7 @@ export const api = {
   stepBreakdown: () => request<StepBreakdown>("/metrics/steps?limit=5"),
   evidenceUtilisation: () =>
     request<EvidenceUtilisation>("/metrics/evidence?limit=5"),
+  flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

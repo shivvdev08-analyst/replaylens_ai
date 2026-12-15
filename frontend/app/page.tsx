@@ -13,6 +13,7 @@ import {
   type MetricsTrend,
   type QualityGate,
   type EvidenceUtilisation,
+  type Flakiness,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -45,6 +46,7 @@ export default function Home() {
   const [tagSummary, setTagSummary] = useState<TagSummary | null>(null);
   const [stepBreakdown, setStepBreakdown] = useState<StepBreakdown | null>(null);
   const [evidence, setEvidence] = useState<EvidenceUtilisation | null>(null);
+  const [flakiness, setFlakiness] = useState<Flakiness | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -71,7 +73,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag }),
@@ -84,6 +86,7 @@ export default function Home() {
       api.tagSummary(),
       api.stepBreakdown(),
       api.evidenceUtilisation(),
+      api.flakiness(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -97,6 +100,7 @@ export default function Home() {
     setTagSummary(ts);
     setStepBreakdown(sb);
     setEvidence(ev);
+    setFlakiness(fl);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -590,6 +594,52 @@ export default function Home() {
           <p className="empty">No output steps recorded yet.</p>
         )}
       </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
+        <h2>Repeat-run flakiness</h2>
+        <p className="hint">
+          Same agent, same question, run more than once — groups where
+          judging sometimes passes and sometimes flags are unstable; one
+          green run proves nothing there.
+        </p>
+        {flakiness && flakiness.repeated_groups > 0 ? (
+          <>
+            <p>
+              <strong>
+                {flakiness.inconsistent_group_rate === null
+                  ? "—"
+                  : `${Math.round(flakiness.inconsistent_group_rate * 100)}%`}
+              </strong>{" "}
+              <span className="trend-meta">
+                of comparable repeated inputs are inconsistent (
+                {flakiness.inconsistent_groups}/{flakiness.comparable_groups}
+                ) · {flakiness.repeated_groups} repeated group(s)
+              </span>
+            </p>
+            <ul>
+              {flakiness.groups.map((g) => (
+                <li key={`${g.agent_name}-${g.input_preview}`}>
+                  <strong>{g.agent_name}</strong>{" "}
+                  <span className="trend-meta">
+                    · “{g.input_preview}” · {g.runs} runs, {g.passed_runs}{" "}
+                    passed / {g.flagged_runs} flagged
+                    {g.inconsistent ? " · FLAKY" : ""}
+                    {g.groundedness.spread !== null
+                      ? ` · groundedness spread ${g.groundedness.spread}`
+                      : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">
+            No input has been run more than once yet — repeat a question
+            (or replay a regression input) to measure stability.
+          </p>
+        )}
+      </section>
+
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Metrics trend">
         <h2>Metrics trend (daily, UTC)</h2>

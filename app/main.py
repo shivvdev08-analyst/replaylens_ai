@@ -23,6 +23,7 @@ from .dataset_export import dataset_rows, to_jsonl
 from .evidence import evidence_utilisation
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import feedback_summary
+from .flakiness import flakiness
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
@@ -114,7 +115,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.31.0",
+        version="1.32.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -186,7 +187,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.31.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.32.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -828,6 +829,27 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return evidence_utilisation(store.list_traces(),
                                     agent_name=agent_name, tag=tag,
                                     limit=limit)
+
+    @app.get("/metrics/flakiness")
+    def metrics_flakiness(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        min_runs: int = Query(default=2, ge=2, le=100,
+                              description="Minimum repeats per group."),
+        limit: int = Query(default=20, ge=1, le=100,
+                           description="Groups to return, worst first."),
+    ) -> dict:
+        """Repeat-run flakiness: same agent + same input, verdict split.
+
+        Groups exact (normalised) input repeats; inconsistency is the
+        minority-verdict share and needs two judged runs. Unjudged runs
+        never count as pass/fail; the inconsistent-group rate is null
+        when no repeated input is comparable, not evidence of stability.
+        """
+        return flakiness(store.list_traces(), agent_name=agent_name,
+                         tag=tag, min_runs=min_runs, limit=limit)
 
     @app.get("/dataset/export")
     def export_dataset(
