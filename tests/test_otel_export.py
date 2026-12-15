@@ -1,4 +1,4 @@
-"""OpenTelemetry OTLP/JSON export (v1.28.0): one trace as standard
+"""OpenTelemetry OTLP/JSON export (v1.29.0): one trace as standard
 spans -- root + step children, deterministic IDs, judge verdict as span
 status, flagged claims as span events, honest zero-duration spans."""
 import re
@@ -111,7 +111,7 @@ def test_zero_latency_step_is_zero_duration_not_invented():
     trace = Trace(agent_name="a", input="q")
     trace.steps.append(Step(trace_id=trace.id, type="prompt",
                             content="p", latency_ms=0))
-    spans = _spans(build_otlp_export(trace, "1.28.0"))
+    spans = _spans(build_otlp_export(trace, "1.29.0"))
     assert spans[1]["startTimeUnixNano"] == spans[1]["endTimeUnixNano"]
     assert spans[1]["status"] == {"code": 0}  # never judged
 
@@ -128,4 +128,4 @@ def test_long_content_truncated_and_missing_trace_404():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.28.0"
+    assert _client().get("/health").json()["version"] == "1.29.0"

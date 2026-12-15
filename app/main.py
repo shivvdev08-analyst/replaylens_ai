@@ -57,6 +57,7 @@ from .percentiles import distribution, trace_totals
 from .postgres_store import PostgresStore
 from .quality_gate import evaluate_quality_gate
 from .seed import seed_demo
+from .step_metrics import step_breakdown
 from .tag_summary import SORTS as TAG_SORTS, summarize_tags
 from .trace_diff import diff_traces
 from .trace_io import build_export, materialize_import
@@ -111,7 +112,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.28.0",
+        version="1.29.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -183,7 +184,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.28.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.29.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -766,6 +767,26 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             },
         }
 
+
+
+    @app.get("/metrics/steps")
+    def metrics_steps(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Slowest/most-expensive steps."),
+    ) -> dict:
+        """Where latency and cost go, by step type.
+
+        Per-type counts, totals, shares, p50/p95/p99 and judged/flagged
+        counts, plus the slowest and most expensive individual steps
+        with their share of their own trace. Values are as reported by
+        the agent; shares are null when the total is zero.
+        """
+        return step_breakdown(store.list_traces(), agent_name=agent_name,
+                              tag=tag, limit=limit)
 
     @app.get("/dataset/export")
     def export_dataset(

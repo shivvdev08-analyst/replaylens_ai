@@ -12,6 +12,7 @@ import {
   type Metrics,
   type MetricsTrend,
   type QualityGate,
+  type StepBreakdown,
   type TagSummary,
   type RegressionRun,
   type RegressionSuiteResult,
@@ -41,6 +42,7 @@ export default function Home() {
   const [gate, setGate] = useState<QualityGate | null>(null);
   const [failures, setFailures] = useState<FailureClusters | null>(null);
   const [tagSummary, setTagSummary] = useState<TagSummary | null>(null);
+  const [stepBreakdown, setStepBreakdown] = useState<StepBreakdown | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -67,7 +69,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag }),
@@ -78,6 +80,7 @@ export default function Home() {
       api.qualityGate(),
       api.failures(),
       api.tagSummary(),
+      api.stepBreakdown(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -89,6 +92,7 @@ export default function Home() {
     setGate(qg);
     setFailures(fc);
     setTagSummary(ts);
+    setStepBreakdown(sb);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -496,6 +500,47 @@ export default function Home() {
         )}
         {tagSummary && tagSummary.untagged_traces > 0 && (
           <p className="hint">{tagSummary.untagged_traces} untagged traces not in any group.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Step breakdown">
+        <h2>Step breakdown</h2>
+        <p className="hint">
+          Where reported latency and cost go, by step type — retrieval,
+          tool, or model output. A 0 ms step may mean not reported.
+        </p>
+        {stepBreakdown && stepBreakdown.total_steps > 0 ? (
+          <>
+            <ul>
+              {stepBreakdown.by_type.filter((r) => r.steps > 0).map((r) => (
+                <li key={r.type}>
+                  <strong>{r.type}</strong>{" "}
+                  <span className="trend-meta">
+                    · {r.steps} steps · latency share{" "}
+                    {r.latency_share === null ? "—" : `${Math.round(r.latency_share * 100)}%`}{" "}
+                    · p50 {r.latency_ms.p50 === null ? "—" : `${Math.round(r.latency_ms.p50)} ms`}{" "}
+                    · p95 {r.latency_ms.p95 === null ? "—" : `${Math.round(r.latency_ms.p95)} ms`}{" "}
+                    · cost share{" "}
+                    {r.cost_share === null ? "—" : `${Math.round(r.cost_share * 100)}%`}
+                    {r.flagged_claims > 0 ? ` · ${r.flagged_claims} flagged claims` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {stepBreakdown.slowest_steps.length > 0 && (
+              <p className="hint">
+                Slowest step: {stepBreakdown.slowest_steps[0].type} in{" "}
+                {stepBreakdown.slowest_steps[0].agent_name},{" "}
+                {Math.round(stepBreakdown.slowest_steps[0].latency_ms)} ms
+                {stepBreakdown.slowest_steps[0].share_of_trace_latency === null
+                  ? ""
+                  : ` (${Math.round(stepBreakdown.slowest_steps[0].share_of_trace_latency * 100)}% of its trace)`}
+                .
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="empty">No steps recorded yet.</p>
         )}
       </section>
 

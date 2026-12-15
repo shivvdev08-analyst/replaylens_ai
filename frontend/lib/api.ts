@@ -276,6 +276,35 @@ export interface TagSummary {
   note: string;
 }
 
+export interface StepTypeRow {
+  type: string;
+  steps: number;
+  traces: number;
+  total_latency_ms: number;
+  latency_share: number | null;
+  avg_latency_ms: number | null;
+  latency_ms: { count: number; p50: number | null; p95: number | null };
+  total_cost_usd: number;
+  cost_share: number | null;
+  judged_steps: number;
+  flagged_steps: number;
+  flagged_claims: number;
+}
+
+export interface StepBreakdown {
+  total_traces: number;
+  total_steps: number;
+  total_latency_ms: number;
+  total_cost_usd: number;
+  by_type: StepTypeRow[];
+  slowest_steps: {
+    trace_id: string; agent_name: string; type: string;
+    content_preview: string; latency_ms: number; cost_usd: number;
+    share_of_trace_latency: number | null; flagged: boolean;
+  }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -458,6 +487,7 @@ export const api = {
   qualityGate: () => request<QualityGate>("/quality-gate"),
   failures: () => request<FailureClusters>("/failures?limit=10"),
   tagSummary: () => request<TagSummary>("/tags?sort=traces&limit=20"),
+  stepBreakdown: () => request<StepBreakdown>("/metrics/steps?limit=5"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",
