@@ -960,6 +960,27 @@ export default function Home() {
                   <button
                     className="btn"
                     disabled={busy !== null}
+                    onClick={() =>
+                      act("report", async () => {
+                        const markdown = await api.traceReport(selected.id);
+                        const blob = new Blob([markdown], {
+                          type: "text/markdown",
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `replaylens-trace-${selected.id}-report.md`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        return "Incident report downloaded as Markdown — paste it into a bug report or issue.";
+                      })
+                    }
+                  >
+                    {busy === "report" ? "Exporting…" : "Report (.md)"}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={busy !== null}
                     onClick={() => {
                       if (
                         !window.confirm(

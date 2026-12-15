@@ -1,4 +1,4 @@
-"""OpenTelemetry OTLP/JSON import (v1.29.0): external GenAI spans
+"""OpenTelemetry OTLP/JSON import (v1.30.0): external GenAI spans
 become replayable traces, our own export round-trips with evidence and
 verdict, re-imports dedupe, malformed payloads store nothing."""
 import json
@@ -235,4 +235,4 @@ def test_span_cap_and_health_version():
         _span(f"{i:016x}", "chat", i, 1) for i in range(1, 1002)])
     res = client.post("/otel/import", json=many)
     assert res.status_code == 422 and "1000" in res.json()["detail"]
-    assert client.get("/health").json()["version"] == "1.29.0"
+    assert client.get("/health").json()["version"] == "1.30.0"

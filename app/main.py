@@ -46,6 +46,7 @@ from .models import (
     TraceTagsUpdate,
 )
 from .retention import purge_candidates
+from .report import build_trace_report
 from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
 from .regression_suite import (
@@ -112,7 +113,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.29.0",
+        version="1.30.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -184,7 +185,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.29.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.30.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -498,6 +499,24 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             headers={"Content-Disposition":
                      f'attachment; filename="replaylens-trace-'
                      f'{trace.id}-otlp.json"'})
+
+    @app.get("/traces/{trace_id}/report")
+    def trace_report(trace_id: str) -> Response:
+        """Markdown incident report for one trace.
+
+        Verdict + flagged claims first, then the step replay with
+        evidence and regression coverage -- the version you paste into
+        a bug report, unlike the JSON/OTLP machine exports. Stored
+        (redacted) text; unjudged traces say so. See app/report.py.
+        """
+        trace = _trace_or_404(trace_id)
+        markdown = build_trace_report(trace, store.list_regression_tests())
+        return Response(
+            content=markdown,
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition":
+                     f'attachment; filename="replaylens-trace-'
+                     f'{trace.id}-report.md"'})
 
     @app.post("/traces/{trace_id}/steps", response_model=Step, status_code=201)
     def add_step(trace_id: str, payload: StepCreate) -> Step:

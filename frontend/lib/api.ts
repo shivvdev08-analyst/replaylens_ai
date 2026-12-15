@@ -428,6 +428,7 @@ export const api = {
     request<Record<string, unknown>>(`/traces/${id}/export`),
   exportTraceOtel: (id: string) =>
     request<Record<string, unknown>>(`/traces/${id}/otel`),
+  traceReport: (id: string) => requestText(`/traces/${id}/report`),
   importTrace: (envelope: unknown) =>
     request<Trace>("/traces/import", {
       method: "POST",

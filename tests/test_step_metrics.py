@@ -1,4 +1,4 @@
-"""Step-type breakdown (v1.29.0): where latency/cost go by step type,
+"""Step-type breakdown (v1.30.0): where latency/cost go by step type,
 shares null on zero totals, slowest/most-expensive steps, filters."""
 from fastapi.testclient import TestClient
 
@@ -127,4 +127,4 @@ def test_limit_validation_and_health_version():
     client = _client()
     assert client.get("/metrics/steps?limit=0").status_code == 422
     assert client.get("/metrics/steps?limit=101").status_code == 422
-    assert client.get("/health").json()["version"] == "1.29.0"
+    assert client.get("/health").json()["version"] == "1.30.0"
