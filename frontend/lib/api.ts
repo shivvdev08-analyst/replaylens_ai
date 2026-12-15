@@ -450,6 +450,7 @@ export interface TraceFilters {
   status?: string;
   flaggedOnly?: boolean;
   tag?: string;
+  flagKind?: string;
 }
 
 export const api = {
@@ -462,6 +463,7 @@ export const api = {
     if (filters.status) params.set("status", filters.status);
     if (filters.flaggedOnly) params.set("flagged_only", "true");
     if (filters.tag?.trim()) params.set("tag", filters.tag.trim());
+    if (filters.flagKind) params.set("flag_kind", filters.flagKind);
     const qs = params.toString();
     return request<Trace[]>(`/traces${qs ? `?${qs}` : ""}`);
   },

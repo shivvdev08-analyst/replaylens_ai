@@ -15,6 +15,18 @@ from .models import (
 )
 
 
+def normalize_flag_kind(kind: str | None) -> str | None:
+    """Normalise a flag-kind filter: ``"Invented Entity"`` and
+    ``"invented-entity"`` both mean the stored kind ``invented_entity``.
+    Empty/blank means no filter. Unknown kinds are kept as given (an
+    imported trace may carry a custom kind) and simply match nothing
+    if no trace has them — never an error."""
+    if not kind:
+        return None
+    normalized = "_".join(kind.strip().lower().replace("-", " ").split())
+    return normalized or None
+
+
 def filter_traces(
     traces: list[Trace],
     q: str | None = None,
@@ -22,6 +34,7 @@ def filter_traces(
     status: str | None = None,
     flagged_only: bool = False,
     tag: str | None = None,
+    flag_kind: str | None = None,
 ) -> list[Trace]:
     """Apply search/filter criteria to traces, preserving input order.
 
@@ -31,8 +44,11 @@ def filter_traces(
     judge flagged that claim. ``agent_name`` is a case-insensitive
     substring, ``status`` an exact (case-insensitive) match,
     ``flagged_only`` keeps traces with at least one judged-failed step,
-    and ``tag`` is an exact match against the trace's normalised tags
-    (so tag=prod does not match a trace tagged "production").
+    ``tag`` is an exact match against the trace's normalised tags
+    (so tag=prod does not match a trace tagged "production"), and
+    ``flag_kind`` keeps traces with at least one flagged claim of
+    exactly that kind (e.g. ``invented_entity`` — triage one failure
+    signature at a time instead of every flagged trace at once).
     All supplied criteria must match (AND). This function is the exact
     semantic definition: the in-memory store applies it directly, and
     the SQLite/PostgreSQL stores first narrow candidates in SQL (see
@@ -43,6 +59,7 @@ def filter_traces(
     agent_needle = agent_name.strip().lower() if agent_name else None
     status_needle = status.strip().lower() if status else None
     tag_needle = "-".join(tag.strip().lower().split()) if tag else None
+    kind_needle = normalize_flag_kind(flag_kind)
 
     def matches(trace: Trace) -> bool:
         if agent_needle and agent_needle not in trace.agent_name.lower():
@@ -53,6 +70,15 @@ def filter_traces(
             return False
         if flagged_only and not any(
             s.judge_result and s.judge_result.passed is False
+            for s in trace.steps
+        ):
+            return False
+        if kind_needle and not any(
+            s.judge_result
+            and any(
+                normalize_flag_kind(flag.kind) == kind_needle
+                for flag in s.judge_result.flagged_claims
+            )
             for s in trace.steps
         ):
             return False
@@ -100,6 +126,7 @@ def build_trace_search_sql(
     status: str | None = None,
     flagged_only: bool = False,
     tag: str | None = None,
+    flag_kind: str | None = None,
 ) -> tuple[str, list]:
     """WHERE clause (possibly empty) + params narrowing trace candidates.
 
@@ -155,6 +182,19 @@ def build_trace_search_sql(
             "EXISTS (SELECT 1 FROM steps s WHERE s.trace_id = traces.id "
             f"AND s.judge_result IS NOT NULL AND {failed})"
         )
+    kind = normalize_flag_kind(flag_kind)
+    if kind and _q_is_sql_safe(kind):
+        # Flag kinds live inside the judge-result JSON. Matching the
+        # quoted kind text narrows candidates; a claim/reason merely
+        # mentioning the kind is a false positive the exact
+        # filter_traces() verification removes.
+        judge_col = ("s.judge_result" if dialect == "sqlite"
+                     else "s.judge_result::text")
+        conditions.append(
+            "EXISTS (SELECT 1 FROM steps s WHERE s.trace_id = traces.id "
+            f"AND s.judge_result IS NOT NULL AND {like(judge_col)})"
+        )
+        params.append(_like_pattern(f'"{kind}"'))
     if q and q.strip() and _q_is_sql_safe(q.strip()):
         pattern = _like_pattern(q.strip())
         if dialect == "sqlite":

@@ -56,6 +56,7 @@ export default function Home() {
   const [status, setStatus] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [tag, setTag] = useState("");
+  const [flagKind, setFlagKind] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export default function Home() {
     const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl] = await Promise.all([
       api.health(),
       api.metrics(),
-      api.traces({ q: query, status, flaggedOnly, tag }),
+      api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
       api.regressionTests(),
       api.agentComparison(agentSort),
       api.judgeEvaluation(),
@@ -105,7 +106,7 @@ export default function Home() {
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
     setRuns(Object.fromEntries(histories));
-  }, [query, status, flaggedOnly, tag, agentSort]);
+  }, [query, status, flaggedOnly, tag, flagKind, agentSort]);
 
   useEffect(() => {
     let cancelled = false;
@@ -781,6 +782,21 @@ export default function Home() {
                 onChange={(e) => setTag(e.target.value)}
                 aria-label="Filter by tag"
               />
+              <select
+                value={flagKind}
+                onChange={(e) => setFlagKind(e.target.value)}
+                aria-label="Filter by flagged-claim kind"
+              >
+                <option value="">All flag kinds</option>
+                <option value="invented_entity">Invented entity</option>
+                <option value="unsupported_number">Unsupported number</option>
+                <option value="missing_evidence">Missing evidence</option>
+                <option value="low_overlap">Low overlap</option>
+                <option value="negation_mismatch">Negation mismatch</option>
+                <option value="low_relevance">Low relevance</option>
+                <option value="instruction_violation">Instruction violation</option>
+                <option value="llm_flagged">LLM flagged</option>
+              </select>
               <label className="check">
                 <input
                   type="checkbox"
@@ -911,7 +927,8 @@ export default function Home() {
             <p className="hint">
               Flagged claims by kind, across all judged traces. Invented
               entities and unsupported numbers are the classic hallucination
-              signatures.
+              signatures. Click a kind to filter the trace list to just
+              that failure.
             </p>
             {failureKinds.every(([, n]) => n === 0) ? (
               <p className="empty">
@@ -921,7 +938,13 @@ export default function Home() {
             ) : (
               <div className="bars">
                 {failureKinds.map(([kind, n]) => (
-                  <div className="bar-row" key={kind}>
+                  <button
+                    type="button"
+                    className="bar-row bar-button"
+                    key={kind}
+                    onClick={() => setFlagKind(flagKind === kind ? "" : kind)}
+                    title={`Filter traces to ${kind.replace(/_/g, " ")} flags`}
+                  >
                     <span className="name">{kind.replace(/_/g, " ")}</span>
                     <span className="bar-track">
                       <span
@@ -930,7 +953,7 @@ export default function Home() {
                       />
                     </span>
                     <span className="count">{n}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

@@ -115,7 +115,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.32.0",
+        version="1.33.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -187,7 +187,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.32.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.33.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -231,6 +231,12 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             description="Exact tag match (tags are normalised lowercase, "
             "e.g. prod, prompt-v2).",
         ),
+        flag_kind: str | None = Query(
+            default=None,
+            description="Only traces with a flagged claim of exactly this "
+            "kind, e.g. invented_entity, unsupported_number, "
+            "negation_mismatch (case/spacing-insensitive).",
+        ),
         limit: int | None = Query(default=None, ge=1, le=200),
         offset: int = Query(default=0, ge=0),
     ) -> list[Trace]:
@@ -240,7 +246,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         traces = store.search_traces(
             q=q, agent_name=agent_name, status=status,
-            flagged_only=flagged_only, tag=tag,
+            flagged_only=flagged_only, tag=tag, flag_kind=flag_kind,
         )
         if limit is None:
             return traces[offset:]

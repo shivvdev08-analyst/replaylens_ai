@@ -192,6 +192,8 @@ textarea { width: 100%; min-height: 84px; resize: vertical; line-height: 1.5; }
 .bar-track { height: 9px; background: #1b2740; border-radius: 99px; overflow: hidden; }
 .bar-fill { height: 100%; background: linear-gradient(90deg, var(--warn), var(--danger)); border-radius: 99px; }
 .bar-row .count { text-align: right; font-weight: 700; }
+.bar-button { width: 100%; background: none; border: 0; padding: 2px 0; cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.bar-button:hover .name { color: var(--text); }
 
 .trend-row { grid-template-columns: 92px 1fr 44px; }
 .trend-fill { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
