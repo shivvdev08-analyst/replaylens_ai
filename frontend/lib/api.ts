@@ -404,6 +404,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify(envelope),
     }),
+  importOtel: (payload: unknown) =>
+    request<{
+      imported: number;
+      skipped_duplicates: number;
+      traces: { trace_id: string; agent_name: string; steps: number }[];
+    }>("/otel/import", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   labelFeedback: (traceId: string, stepId: string, verdict: "agree" | "disagree") =>
     request<Step>(`/traces/${traceId}/steps/${stepId}/feedback`, {
       method: "POST",

@@ -707,6 +707,27 @@ export default function Home() {
                   }}
                 />
               </label>
+              <label className="btn" style={{ cursor: "pointer" }}>
+                Import OTLP JSON
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    void act("otel-import", async () => {
+                      const payload = JSON.parse(await file.text());
+                      const out = await api.importOtel(payload);
+                      if (out.traces[0]) setSelectedId(out.traces[0].trace_id);
+                      return out.imported === 0
+                        ? `Nothing imported: ${out.skipped_duplicates} trace(s) already imported (same OTel traceId).`
+                        : `Imported ${out.imported} trace(s) from OpenTelemetry spans${out.skipped_duplicates ? `, skipped ${out.skipped_duplicates} duplicate(s)` : ""}. Judge them like any recorded run.`;
+                    });
+                  }}
+                />
+              </label>
             </div>
             {loading ? (
               <p className="empty">Loading traces…</p>

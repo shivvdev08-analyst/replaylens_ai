@@ -10,7 +10,7 @@ import json
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +26,7 @@ from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .otel_export import build_otlp_export
+from .otel_import import parse_otlp_import, source_trace_tag
 from .models import (
     BatchJudgeCreate,
     FeedbackCreate,
@@ -110,7 +111,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.27.0",
+        version="1.28.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -182,7 +183,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.27.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.28.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -339,6 +340,61 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
                     flag.claim = _redact(flag.claim)
                     flag.reason = _redact(flag.reason)
         return store.add_trace(trace)
+
+    @app.post("/otel/import", status_code=201)
+    def import_otel(payload: dict = Body(...)) -> dict:
+        """Import OTLP/JSON spans as ReplayLens traces.
+
+        Accepts the ExportTraceServiceRequest JSON shape an OTel
+        Collector receives: spans group by traceId, GenAI operation
+        names map to step types, span durations become latency, and
+        preceding retrieval content becomes the output step's
+        evidence. Re-importing the same traceId is skipped via the
+        otel-trace-<id> tag (Collector retries do not duplicate).
+        JSON import only -- not a protobuf/gRPC OTLP receiver.
+        The whole payload is validated before anything is stored.
+        """
+        try:
+            traces = parse_otlp_import(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        existing_tags = {tag for t in store.list_traces()
+                         for tag in t.tags}
+        imported, skipped = [], []
+        for trace in traces:
+            tag = source_trace_tag(trace)
+            if tag and tag in existing_tags:
+                skipped.append({
+                    "source_trace_id": tag.removeprefix("otel-trace-"),
+                    "reason": "already imported (otel-trace tag present)",
+                })
+                continue
+            trace.agent_name = _redact(trace.agent_name)
+            trace.input = _redact(trace.input)
+            trace.tags = _redact_all(trace.tags)
+            for step in trace.steps:
+                step.content = _redact(step.content)
+                step.evidence_chunks = _redact_all(step.evidence_chunks)
+                if step.judge_result:
+                    for flag in step.judge_result.flagged_claims:
+                        flag.claim = _redact(flag.claim)
+                        flag.reason = _redact(flag.reason)
+            saved = store.add_trace(trace)
+            if tag:
+                existing_tags.add(tag)
+            imported.append({
+                "trace_id": saved.id,
+                "source_trace_id": (tag or "").removeprefix("otel-trace-"),
+                "agent_name": saved.agent_name,
+                "status": saved.status,
+                "steps": len(saved.steps),
+            })
+        return {
+            "imported": len(imported),
+            "skipped_duplicates": len(skipped),
+            "traces": imported,
+            "skipped": skipped,
+        }
 
     @app.get("/traces/{trace_id}", response_model=Trace)
     def get_trace(trace_id: str) -> Trace:

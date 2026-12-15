@@ -31,9 +31,12 @@ Mapping, and its honest limits:
   stored text, so ingestion redaction applies to the export too;
   long content is truncated to keep span payloads bounded.
 
-This is export only: ReplayLens does not ingest OTLP, and nothing here
-claims the payload was verified against a live Collector -- it is
-pinned by structural tests against the OTLP/JSON shape.
+The reverse direction lives in app/otel_import.py (POST /otel/import),
+which reads this payload back -- evidence chunks ride along as a
+``replaylens.step.evidence`` array attribute so a round-trip keeps
+what the judge needs. Nothing here claims the payload was verified
+against a live Collector -- it is pinned by structural tests against
+the OTLP/JSON shape.
 """
 from __future__ import annotations
 
@@ -100,6 +103,8 @@ def _step_span(trace: Trace, step: Step, sequence: int,
         _attr("replaylens.step.content", _truncate(step.content)),
         _attr("replaylens.step.evidence_chunks",
               len(step.evidence_chunks)),
+        _attr("replaylens.step.evidence",
+              [_truncate(c) for c in step.evidence_chunks]),
         _attr("replaylens.step.latency_ms", float(step.latency_ms or 0)),
         _attr("replaylens.step.cost_usd", float(step.cost or 0)),
     ]
