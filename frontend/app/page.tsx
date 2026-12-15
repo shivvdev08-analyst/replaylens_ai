@@ -12,6 +12,7 @@ import {
   type Metrics,
   type MetricsTrend,
   type QualityGate,
+  type EvidenceUtilisation,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -43,6 +44,7 @@ export default function Home() {
   const [failures, setFailures] = useState<FailureClusters | null>(null);
   const [tagSummary, setTagSummary] = useState<TagSummary | null>(null);
   const [stepBreakdown, setStepBreakdown] = useState<StepBreakdown | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceUtilisation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -69,7 +71,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag }),
@@ -81,6 +83,7 @@ export default function Home() {
       api.failures(),
       api.tagSummary(),
       api.stepBreakdown(),
+      api.evidenceUtilisation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -93,6 +96,7 @@ export default function Home() {
     setFailures(fc);
     setTagSummary(ts);
     setStepBreakdown(sb);
+    setEvidence(ev);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -541,6 +545,49 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No steps recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Evidence utilisation">
+        <h2>Evidence utilisation</h2>
+        <p className="hint">
+          Retrieved chunks that visibly contributed to answers (at least
+          two content words shared) — low use suggests top-k is too
+          large or retrieval is off-topic. Lexical signal, not proof.
+        </p>
+        {evidence && evidence.output_steps > 0 ? (
+          <>
+            <p>
+              <strong>
+                {evidence.utilisation_rate === null
+                  ? "—"
+                  : `${Math.round(evidence.utilisation_rate * 100)}%`}
+              </strong>{" "}
+              <span className="trend-meta">
+                of {evidence.total_chunks} chunks used ·{" "}
+                {evidence.unused_chunks} unused ·{" "}
+                {evidence.avg_chunks_per_output_step ?? "—"} chunks/answer
+                {evidence.steps_without_evidence > 0
+                  ? ` · ${evidence.steps_without_evidence} answers with no evidence`
+                  : ""}
+              </span>
+            </p>
+            <ul>
+              {evidence.by_agent.map((a) => (
+                <li key={a.agent_name}>
+                  <strong>{a.agent_name}</strong>{" "}
+                  <span className="trend-meta">
+                    · utilisation{" "}
+                    {a.utilisation_rate === null
+                      ? "— (no evidence retrieved)"
+                      : `${Math.round(a.utilisation_rate * 100)}% (${a.used_chunks}/${a.total_chunks} chunks)`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">No output steps recorded yet.</p>
         )}
       </section>
 

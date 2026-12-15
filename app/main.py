@@ -20,6 +20,7 @@ from .auth import ApiKeyMiddleware, resolve_api_key
 from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
 from .dataset_export import dataset_rows, to_jsonl
+from .evidence import evidence_utilisation
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import feedback_summary
 from .judge import RuleBasedJudge
@@ -113,7 +114,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.30.0",
+        version="1.31.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -185,7 +186,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.30.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.31.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -806,6 +807,27 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return step_breakdown(store.list_traces(), agent_name=agent_name,
                               tag=tag, limit=limit)
+
+    @app.get("/metrics/evidence")
+    def metrics_evidence(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Most-unused-evidence steps."),
+    ) -> dict:
+        """Retrieved evidence vs evidence visibly used in answers.
+
+        A chunk counts as used when at least two of its content tokens
+        appear in the answer (one for very short chunks) -- a lexical
+        tuning signal for top-k/reranking, not semantic proof.
+        Utilisation is null when no evidence was retrieved; steps with
+        no evidence are counted separately.
+        """
+        return evidence_utilisation(store.list_traces(),
+                                    agent_name=agent_name, tag=tag,
+                                    limit=limit)
 
     @app.get("/dataset/export")
     def export_dataset(

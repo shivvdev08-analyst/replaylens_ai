@@ -305,6 +305,31 @@ export interface StepBreakdown {
   note: string;
 }
 
+export interface EvidenceUtilisation {
+  total_traces: number;
+  output_steps: number;
+  steps_with_evidence: number;
+  steps_without_evidence: number;
+  total_chunks: number;
+  used_chunks: number;
+  unused_chunks: number;
+  utilisation_rate: number | null;
+  avg_chunks_per_output_step: number | null;
+  avg_chunk_coverage: number | null;
+  by_agent: {
+    agent_name: string; output_steps: number; total_chunks: number;
+    used_chunks: number; unused_chunks: number;
+    utilisation_rate: number | null;
+    steps_without_evidence: number;
+  }[];
+  most_unused_steps: {
+    trace_id: string; agent_name: string; content_preview: string;
+    chunks: number; used_chunks: number; unused_chunks: number;
+    utilisation_rate: number | null; flagged: boolean;
+  }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -489,6 +514,8 @@ export const api = {
   failures: () => request<FailureClusters>("/failures?limit=10"),
   tagSummary: () => request<TagSummary>("/tags?sort=traces&limit=20"),
   stepBreakdown: () => request<StepBreakdown>("/metrics/steps?limit=5"),
+  evidenceUtilisation: () =>
+    request<EvidenceUtilisation>("/metrics/evidence?limit=5"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",
