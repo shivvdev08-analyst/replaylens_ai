@@ -367,6 +367,31 @@ export interface JudgeDisagreements {
   note: string;
 }
 
+export interface QualityDrift {
+  window_days: number;
+  verdict: "regressed" | "improved" | "watch" | "stable" | "insufficient_data";
+  current_window: {
+    traces: number; judged_output_steps: number;
+    pass_rate: number | null; avg_groundedness: number | null;
+  };
+  previous_window: {
+    traces: number; judged_output_steps: number;
+    pass_rate: number | null; avg_groundedness: number | null;
+  };
+  deltas: {
+    pass_rate: number | null;
+    avg_groundedness: number | null;
+    avg_latency_pct_change: number | null;
+    avg_cost_pct_change: number | null;
+  };
+  pass_rate_p_value: number | null;
+  pass_rate_significant: boolean;
+  failure_kind_shifts: {
+    kind: string; previous: number; current: number; delta: number;
+  }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -558,6 +583,8 @@ export const api = {
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
+  qualityDrift: () =>
+    request<QualityDrift>("/metrics/drift?window_days=7"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

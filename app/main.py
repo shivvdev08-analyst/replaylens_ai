@@ -23,6 +23,7 @@ from .dataset_export import dataset_rows, to_jsonl
 from .evidence import evidence_utilisation
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import disagreement_queue, feedback_summary
+from .drift import quality_drift
 from .flakiness import flakiness
 from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
@@ -115,7 +116,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.34.0",
+        version="1.35.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -187,7 +188,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.34.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.35.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -856,6 +857,31 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return flakiness(store.list_traces(), agent_name=agent_name,
                          tag=tag, min_runs=min_runs, limit=limit)
+
+    @app.get("/metrics/drift")
+    def metrics_drift(
+        window_days: int = Query(default=7, ge=1, le=90,
+                                 description="Days per window; current "
+                                 "window vs the one before it."),
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        min_judged: int = Query(default=5, ge=1, le=100000,
+                                description="Judged steps each window "
+                                "needs before a verdict is called."),
+    ) -> dict:
+        """Quality drift: recent window vs the previous equal window.
+
+        Pass-rate/groundedness/latency/cost deltas plus a
+        two-proportion z-test: verdict is regressed/improved only for
+        a >=5-point move at p<0.05, watch for a material but noisy
+        move, and insufficient_data (never stable) when either
+        window has too few judged steps.
+        """
+        return quality_drift(store.list_traces(), window_days=window_days,
+                             agent_name=agent_name, tag=tag,
+                             min_judged=min_judged)
 
     @app.get("/dataset/export")
     def export_dataset(

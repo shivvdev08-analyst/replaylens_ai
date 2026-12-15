@@ -15,6 +15,7 @@ import {
   type EvidenceUtilisation,
   type Flakiness,
   type JudgeDisagreements,
+  type QualityDrift,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -50,6 +51,7 @@ export default function Home() {
   const [flakiness, setFlakiness] = useState<Flakiness | null>(null);
   const [disagreements, setDisagreements] =
     useState<JudgeDisagreements | null>(null);
+  const [drift, setDrift] = useState<QualityDrift | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -77,7 +79,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd, qd] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -92,6 +94,7 @@ export default function Home() {
       api.evidenceUtilisation(),
       api.flakiness(),
       api.judgeDisagreements(),
+      api.qualityDrift(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -107,6 +110,7 @@ export default function Home() {
     setEvidence(ev);
     setFlakiness(fl);
     setDisagreements(jd);
+    setDrift(qd);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -647,6 +651,64 @@ export default function Home() {
       </section>
 
 
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Quality drift">
+        <h2>Quality drift (last 7 days vs previous 7)</h2>
+        <p className="hint">
+          Did a prompt or model change actually make answers worse, or
+          is the pass-rate move just noise? A verdict needs a 5-point
+          move that is statistically significant; too little judged
+          data says so instead of claiming stability.
+        </p>
+        {drift ? (
+          <>
+            <p>
+              <strong>{drift.verdict.replace(/_/g, " ").toUpperCase()}</strong>{" "}
+              <span className="trend-meta">
+                · pass rate{" "}
+                {drift.previous_window.pass_rate === null
+                  ? "—"
+                  : `${Math.round(drift.previous_window.pass_rate * 100)}%`}{" "}
+                →{" "}
+                {drift.current_window.pass_rate === null
+                  ? "—"
+                  : `${Math.round(drift.current_window.pass_rate * 100)}%`}
+                {drift.pass_rate_p_value !== null
+                  ? ` · p=${drift.pass_rate_p_value}`
+                  : ""}
+                {" "}· judged steps {drift.previous_window.judged_output_steps}
+                {" "}→ {drift.current_window.judged_output_steps}
+                {drift.deltas.avg_latency_pct_change !== null
+                  ? ` · latency ${drift.deltas.avg_latency_pct_change > 0 ? "+" : ""}${drift.deltas.avg_latency_pct_change}%`
+                  : ""}
+                {drift.deltas.avg_cost_pct_change !== null
+                  ? ` · cost ${drift.deltas.avg_cost_pct_change > 0 ? "+" : ""}${drift.deltas.avg_cost_pct_change}%`
+                  : ""}
+              </span>
+            </p>
+            {drift.failure_kind_shifts.length > 0 && (
+              <ul>
+                {drift.failure_kind_shifts.map((k) => (
+                  <li key={k.kind}>
+                    <strong>{k.kind.replace(/_/g, " ")}</strong>{" "}
+                    <span className="trend-meta">
+                      · {k.previous} → {k.current} flagged claim(s)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {drift.verdict === "insufficient_data" && (
+              <p className="empty">
+                Not enough judged traces in both windows yet — judge
+                more runs before calling quality stable or regressed.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="empty">Loading drift…</p>
+        )}
+      </section>
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Judge disagreement queue">
         <h2>Judge disagreement queue</h2>
