@@ -19,6 +19,7 @@ import {
   type QualityDrift,
   type InstrumentationCoverage,
   type RegressionHealth,
+  type StepRepeats,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -60,6 +61,7 @@ export default function Home() {
   const [coverage, setCoverage] =
     useState<InstrumentationCoverage | null>(null);
   const [regHealth, setRegHealth] = useState<RegressionHealth | null>(null);
+  const [stepRepeats, setStepRepeats] = useState<StepRepeats | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -87,7 +89,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -106,6 +108,7 @@ export default function Home() {
       api.qualityDrift(),
       api.instrumentation(),
       api.regressionHealth(),
+      api.stepRepeats(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -125,6 +128,7 @@ export default function Home() {
     setDrift(qd);
     setCoverage(cov);
     setRegHealth(rh);
+    setStepRepeats(sr);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -706,6 +710,52 @@ export default function Home() {
             No regression tests yet — convert a flagged trace to start
             the suite. An empty suite is not a healthy one.
           </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeated steps">
+        <h2>Repeated steps (possible loops)</h2>
+        <p className="hint">
+          The same step recorded again and again inside one run is the
+          classic agent-loop signature. Consecutive repeats suggest a
+          stuck loop; scattered repeats may be a legitimate re-check.
+        </p>
+        {stepRepeats && stepRepeats.total_traces > 0 ? (
+          <>
+            <p>
+              <strong>
+                {stepRepeats.repeat_rate === null
+                  ? "—"
+                  : `${Math.round(stepRepeats.repeat_rate * 100)}% of traces repeat a step`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({stepRepeats.traces_with_repeats}/{stepRepeats.total_traces}{" "}
+                traces) · {stepRepeats.redundant_steps} redundant step(s) ·{" "}
+                longest run ×{stepRepeats.longest_consecutive_run} ·{" "}
+                {Math.round(stepRepeats.wasted_latency_ms)} ms reported on
+                redundant steps
+              </span>
+            </p>
+            {stepRepeats.worst_traces.length > 0 && (
+              <ul>
+                {stepRepeats.worst_traces.map((t) => (
+                  <li key={t.trace_id}>
+                    <strong>{t.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{t.input_preview}” · {t.redundant_steps}{" "}
+                      redundant of {t.steps} steps
+                      {t.groups[0]
+                        ? ` · ${t.groups[0].type} ×${t.groups[0].occurrences} at steps ${t.groups[0].positions.join(", ")}${t.groups[0].consecutive ? " (consecutive)" : ""}`
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No traces recorded yet.</p>
         )}
       </section>
 

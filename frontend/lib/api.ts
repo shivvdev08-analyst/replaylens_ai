@@ -345,6 +345,26 @@ export interface EvidenceDuplicates {
   note: string;
 }
 
+export interface StepRepeats {
+  verdict: string; min_repeats: number;
+  total_traces: number; traces_with_repeats: number;
+  repeat_rate: number | null;
+  total_steps: number; repeat_groups: number; redundant_steps: number;
+  redundant_step_rate: number | null;
+  max_occurrences: number; longest_consecutive_run: number;
+  wasted_latency_ms: number; wasted_cost_usd: number;
+  by_agent: { agent_name: string; traces: number;
+    traces_with_repeats: number; repeat_rate: number;
+    redundant_steps: number }[];
+  worst_traces: { trace_id: string; agent_name: string;
+    input_preview: string; steps: number; redundant_steps: number;
+    max_occurrences: number; longest_consecutive_run: number;
+    wasted_latency_ms: number; wasted_cost_usd: number;
+    groups: { type: string; preview: string; occurrences: number;
+      positions: number[]; consecutive: boolean }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -623,6 +643,8 @@ export const api = {
     request<EvidenceDuplicates>("/metrics/evidence-duplicates?limit=5"),
   regressionHealth: () =>
     request<RegressionHealth>("/regression-tests/health?limit=5"),
+  stepRepeats: () =>
+    request<StepRepeats>("/metrics/step-repeats?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

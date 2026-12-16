@@ -55,6 +55,7 @@ from .report import build_trace_report
 from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
 from .regression_health import regression_health
+from .step_repeats import step_repeats
 from .regression_suite import (
     run_regression_suite,
     select_tests,
@@ -119,7 +120,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.38.0",
+        version="1.39.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -191,7 +192,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.38.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.39.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -887,6 +888,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return evidence_duplicates(store.list_traces(),
                                    agent_name=agent_name, tag=tag,
                                    limit=limit, threshold=threshold)
+
+    @app.get("/metrics/step-repeats")
+    def metrics_step_repeats(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        min_repeats: int = Query(
+            default=2, ge=2, le=100,
+            description="Occurrences of one step before it counts."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst traces to return."),
+    ) -> dict:
+        """Repeated steps within one run: possible agent loops.
+
+        Same type + same normalised content repeated in one trace;
+        later copies are redundant and their reported latency/cost is
+        wasted. Consecutive repeats suggest a stuck loop, scattered
+        repeats may be a legitimate re-check -- positions are shown.
+        Rates are null with no traces, never a clean 0%.
+        """
+        return step_repeats(store.list_traces(), agent_name=agent_name,
+                            tag=tag, min_repeats=min_repeats, limit=limit)
 
     @app.get("/metrics/flakiness")
     def metrics_flakiness(
