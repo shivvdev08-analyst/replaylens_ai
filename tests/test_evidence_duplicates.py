@@ -1,4 +1,4 @@
-"""Duplicate evidence (v1.37.0): same chunk twice in one answer."""
+"""Duplicate evidence (v1.38.0): same chunk twice in one answer."""
 from fastapi.testclient import TestClient
 
 from app.evidence_duplicates import evidence_duplicates
@@ -120,4 +120,4 @@ def test_endpoint_and_version():
                       params={"threshold": 0.2}).status_code == 422
     assert client.get("/metrics/evidence-duplicates",
                       params={"limit": 0}).status_code == 422
-    assert client.get("/health").json()["version"] == "1.37.0"
+    assert client.get("/health").json()["version"] == "1.38.0"

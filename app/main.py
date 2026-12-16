@@ -54,6 +54,7 @@ from .retention import purge_candidates
 from .report import build_trace_report
 from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
+from .regression_health import regression_health
 from .regression_suite import (
     run_regression_suite,
     select_tests,
@@ -118,7 +119,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.37.0",
+        version="1.38.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -190,7 +191,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.37.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.38.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -629,6 +630,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             flagged_claims=flagged_claims,
         )
         return store.add_regression_test(test)
+
+    @app.get("/regression-tests/health")
+    def regression_tests_health(
+        stale_days: int = Query(
+            default=30, ge=1, le=3650,
+            description="Days since last passing run before stale."),
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        limit: int = Query(default=20, ge=1, le=100,
+                           description="Attention list size, worst first."),
+    ) -> dict:
+        """Regression-suite health: never-run, failing, stale, healthy.
+
+        A saved failure test only guards anything if it is re-run:
+        never-run proves nothing, a latest-run failure is an open bug,
+        and a pass older than stale_days says nothing about today's
+        prompt/model. Counts use never_run > failing > stale > healthy
+        priority so they sum to the test total; no tests is its own
+        verdict, never healthy.
+        """
+        return regression_health(
+            store.list_regression_tests(), store.list_regression_runs(),
+            stale_days=stale_days, agent_name=agent_name, limit=limit)
 
     @app.get("/regression-tests", response_model=list[RegressionTest])
     def list_regression_tests() -> list[RegressionTest]:

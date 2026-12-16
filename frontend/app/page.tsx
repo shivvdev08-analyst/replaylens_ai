@@ -18,6 +18,7 @@ import {
   type JudgeDisagreements,
   type QualityDrift,
   type InstrumentationCoverage,
+  type RegressionHealth,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -58,6 +59,7 @@ export default function Home() {
   const [drift, setDrift] = useState<QualityDrift | null>(null);
   const [coverage, setCoverage] =
     useState<InstrumentationCoverage | null>(null);
+  const [regHealth, setRegHealth] = useState<RegressionHealth | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -85,7 +87,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -103,6 +105,7 @@ export default function Home() {
       api.judgeDisagreements(),
       api.qualityDrift(),
       api.instrumentation(),
+      api.regressionHealth(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -121,6 +124,7 @@ export default function Home() {
     setDisagreements(jd);
     setDrift(qd);
     setCoverage(cov);
+    setRegHealth(rh);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -653,6 +657,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No evidence chunks recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Regression test health">
+        <h2>Regression test health</h2>
+        <p className="hint">
+          A saved failure test only guards anything if it is re-run:
+          never-run proves nothing, a latest-run failure is an open bug,
+          and a pass older than {regHealth?.stale_days ?? 30} days says
+          nothing about today&apos;s prompt or model.
+        </p>
+        {regHealth && regHealth.tests > 0 ? (
+          <>
+            <p>
+              <strong>
+                {regHealth.healthy_rate === null
+                  ? "—"
+                  : `${Math.round(regHealth.healthy_rate * 100)}% healthy`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({regHealth.healthy}/{regHealth.tests} tests) ·{" "}
+                {regHealth.failing} failing · {regHealth.never_run}{" "}
+                never run · {regHealth.stale} stale ·{" "}
+                {regHealth.total_runs} run(s) recorded
+              </span>
+            </p>
+            {regHealth.attention.length > 0 && (
+              <ul>
+                {regHealth.attention.map((a) => (
+                  <li key={a.test_id}>
+                    <strong>{a.status.replace("_", " ")}</strong>{" "}
+                    <span className="trend-meta">
+                      · {a.agent_name} · “{a.input_preview}”
+                      {a.status === "failing"
+                        ? ` · ${a.consecutive_failures} failure(s) in a row`
+                        : a.days_since_last_run !== null
+                          ? ` · last run ${Math.round(a.days_since_last_run)}d ago`
+                          : ` · created ${Math.round(a.age_days)}d ago`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No regression tests yet — convert a flagged trace to start
+            the suite. An empty suite is not a healthy one.
+          </p>
         )}
       </section>
 

@@ -345,6 +345,19 @@ export interface EvidenceDuplicates {
   note: string;
 }
 
+export interface RegressionHealth {
+  verdict: string; stale_days: number; tests: number;
+  never_run: number; failing: number; stale: number; healthy: number;
+  needs_attention: number; healthy_rate: number | null; total_runs: number;
+  by_agent: { agent_name: string; tests: number; never_run: number;
+    failing: number; stale: number; healthy: number }[];
+  attention: { test_id: string; agent_name: string; input_preview: string;
+    status: string; runs: number; pass_rate: number | null;
+    consecutive_failures: number; days_since_last_run: number | null;
+    age_days: number }[];
+  note: string;
+}
+
 export interface Flakiness {
   total_traces: number;
   repeated_groups: number;
@@ -608,6 +621,8 @@ export const api = {
     request<EvidenceUtilisation>("/metrics/evidence?limit=5"),
   evidenceDuplicates: () =>
     request<EvidenceDuplicates>("/metrics/evidence-duplicates?limit=5"),
+  regressionHealth: () =>
+    request<RegressionHealth>("/regression-tests/health?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
