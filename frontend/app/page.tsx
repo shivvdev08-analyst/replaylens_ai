@@ -16,6 +16,7 @@ import {
   type EvidenceDuplicates,
   type EvidenceContradictions,
   type OutputIssues,
+  type StepFailures,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -70,6 +71,8 @@ export default function Home() {
     useState<EvidenceContradictions | null>(null);
   const [outputIssues, setOutputIssues] =
     useState<OutputIssues | null>(null);
+  const [stepFailures, setStepFailures] =
+    useState<StepFailures | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -97,7 +100,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -120,6 +123,7 @@ export default function Home() {
       api.stepSequence(),
       api.evidenceContradictions(),
       api.outputIssues(),
+      api.stepFailures(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -143,6 +147,7 @@ export default function Home() {
     setStepSequence(ss);
     setEvidenceConflicts(ec);
     setOutputIssues(oi);
+    setStepFailures(sf);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -904,7 +909,56 @@ export default function Home() {
         )}
       </section>
 
-      <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
+      
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Tool and retrieval failures">
+        <h2>Tool &amp; retrieval failures</h2>
+        <p className="hint">
+          Tool/retrieval steps that timed out, errored, or returned
+          nothing — and what happened next. Answering anyway with no
+          successful retry is the suspicious case, especially when the
+          answer still passed judging on a broken data path.
+        </p>
+        {stepFailures && stepFailures.steps_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {stepFailures.failure_rate === null
+                  ? "—"
+                  : `${Math.round(stepFailures.failure_rate * 100)}% of tool/retrieval steps failed`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({stepFailures.steps_failed}/
+                {stepFailures.steps_checked} work steps) ·{" "}
+                {stepFailures.outcomes.answered_after_failure ?? 0}{" "}
+                answered after failure ·{" "}
+                {stepFailures.outcomes.recovered_retry ?? 0} recovered
+                by retry
+              </span>
+            </p>
+            {stepFailures.worst_steps.length > 0 && (
+              <ul>
+                {stepFailures.worst_steps.map((w) => (
+                  <li key={w.step_id}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.step_type} step {w.position}: “
+                      {w.content_preview}” ·{" "}
+                      {w.outcome.replaceAll("_", " ")}
+                      {w.answer_judge_passed
+                        ? " · answer still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No tool/retrieval steps recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
         <h2>Repeat-run flakiness</h2>
         <p className="hint">
           Same agent, same question, run more than once — groups where

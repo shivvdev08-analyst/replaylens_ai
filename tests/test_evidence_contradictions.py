@@ -1,4 +1,4 @@
-"""Evidence contradictions (v1.42.0): chunks that disagree with each other."""
+"""Evidence contradictions (v1.43.0): chunks that disagree with each other."""
 from fastapi.testclient import TestClient
 
 from app.evidence_contradictions import evidence_contradictions
