@@ -21,6 +21,7 @@ from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
 from .dataset_export import dataset_rows, to_jsonl
 from .evidence import evidence_utilisation
+from .evidence_contradictions import evidence_contradictions
 from .evidence_duplicates import evidence_duplicates
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import disagreement_queue, feedback_summary
@@ -121,7 +122,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.40.0",
+        version="1.41.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -193,7 +194,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.40.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.41.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -889,6 +890,32 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return evidence_duplicates(store.list_traces(),
                                    agent_name=agent_name, tag=tag,
                                    limit=limit, threshold=threshold)
+
+    @app.get("/metrics/evidence-contradictions")
+    def metrics_evidence_contradictions(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        min_overlap: float = Query(
+            default=0.5, ge=0.3, le=1.0,
+            description="Token containment before two evidence "
+                        "sentences count as the same statement."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Evidence contradictions: retrieved chunks disagreeing.
+
+        The judge checks an answer against the union of its chunks,
+        so an answer quoting either side of a conflict (30 days vs
+        14 days, can vs cannot) can pass. This compares sentences
+        across chunks of one output step for negation and quantity
+        conflicts -- a knowledge-base review queue, not an agent
+        verdict. Rate is null when no step carried 2+ chunks.
+        """
+        return evidence_contradictions(
+            store.list_traces(), agent_name=agent_name, tag=tag,
+            min_overlap=min_overlap, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

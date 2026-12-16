@@ -1,4 +1,4 @@
-"""Repeated steps (v1.40.0): possible agent loops inside one run."""
+"""Repeated steps (v1.41.0): possible agent loops inside one run."""
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -105,7 +105,7 @@ def test_by_agent_worst_first():
 
 def test_endpoint_end_to_end():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.40.0"
+    assert client.get("/health").json()["version"] == "1.41.0"
     empty = client.get("/metrics/step-repeats").json()
     assert empty["verdict"] == "no_traces" and empty["repeat_rate"] is None
 

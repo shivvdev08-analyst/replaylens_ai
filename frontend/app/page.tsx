@@ -14,6 +14,7 @@ import {
   type QualityGate,
   type EvidenceUtilisation,
   type EvidenceDuplicates,
+  type EvidenceContradictions,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -64,6 +65,8 @@ export default function Home() {
   const [regHealth, setRegHealth] = useState<RegressionHealth | null>(null);
   const [stepRepeats, setStepRepeats] = useState<StepRepeats | null>(null);
   const [stepSequence, setStepSequence] = useState<StepSequence | null>(null);
+  const [evidenceConflicts, setEvidenceConflicts] =
+    useState<EvidenceContradictions | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -91,7 +94,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -112,6 +115,7 @@ export default function Home() {
       api.regressionHealth(),
       api.stepRepeats(),
       api.stepSequence(),
+      api.evidenceContradictions(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -133,6 +137,7 @@ export default function Home() {
     setRegHealth(rh);
     setStepRepeats(sr);
     setStepSequence(ss);
+    setEvidenceConflicts(ec);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -801,6 +806,53 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No traces recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Evidence contradictions">
+        <h2>Evidence contradictions</h2>
+        <p className="hint">
+          Retrieved chunks that disagree with each other — the judge
+          checks the answer against all chunks together, so quoting
+          either side of a conflict (30 days vs 14 days) can still
+          pass. Fix the knowledge base, not the agent.
+        </p>
+        {evidenceConflicts && evidenceConflicts.steps_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {evidenceConflicts.contradiction_rate === null
+                  ? "—"
+                  : `${Math.round(evidenceConflicts.contradiction_rate * 100)}% of multi-chunk answers had conflicting evidence`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({evidenceConflicts.steps_with_contradictions}/
+                {evidenceConflicts.steps_checked} steps) ·{" "}
+                {evidenceConflicts.total_contradictions} contradiction(s)
+              </span>
+            </p>
+            {evidenceConflicts.worst_steps.length > 0 && (
+              <ul>
+                {evidenceConflicts.worst_steps.map((w) => (
+                  <li key={w.step_id}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{w.input_preview}” ·{" "}
+                      {w.examples[0]
+                        ? `chunk ${w.examples[0].chunk_a} vs chunk ${w.examples[0].chunk_b}: ${w.examples[0].detail}`
+                        : ""}
+                      {w.judge_passed ? " · answer still passed judging" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No answer with two or more evidence chunks recorded yet —
+            contradictions need at least two sources to compare.
+          </p>
         )}
       </section>
 

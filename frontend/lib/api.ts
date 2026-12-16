@@ -379,6 +379,26 @@ export interface StepSequence {
   note: string;
 }
 
+export interface EvidenceContradictions {
+  verdict: string; min_overlap: number;
+  total_traces: number; traces_with_contradictions: number;
+  steps_checked: number; steps_with_contradictions: number;
+  contradiction_rate: number | null;
+  total_contradictions: number;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_contradictions: number; contradictions: number;
+    contradiction_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; evidence_chunks: number;
+    contradiction_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; detail: string; chunk_a: number;
+      chunk_b: number; sentence_a: string; sentence_b: string;
+      overlap: number }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -661,6 +681,9 @@ export const api = {
     request<StepRepeats>("/metrics/step-repeats?limit=5"),
   stepSequence: () =>
     request<StepSequence>("/metrics/step-sequence?limit=5"),
+  evidenceContradictions: () =>
+    request<EvidenceContradictions>(
+      "/metrics/evidence-contradictions?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
