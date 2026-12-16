@@ -15,6 +15,7 @@ import {
   type EvidenceUtilisation,
   type EvidenceDuplicates,
   type EvidenceContradictions,
+  type OutputIssues,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -67,6 +68,8 @@ export default function Home() {
   const [stepSequence, setStepSequence] = useState<StepSequence | null>(null);
   const [evidenceConflicts, setEvidenceConflicts] =
     useState<EvidenceContradictions | null>(null);
+  const [outputIssues, setOutputIssues] =
+    useState<OutputIssues | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -94,7 +97,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -116,6 +119,7 @@ export default function Home() {
       api.stepRepeats(),
       api.stepSequence(),
       api.evidenceContradictions(),
+      api.outputIssues(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -138,6 +142,7 @@ export default function Home() {
     setStepRepeats(sr);
     setStepSequence(ss);
     setEvidenceConflicts(ec);
+    setOutputIssues(oi);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -853,6 +858,49 @@ export default function Home() {
             No answer with two or more evidence chunks recorded yet —
             contradictions need at least two sources to compare.
           </p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Degenerate outputs">
+        <h2>Degenerate outputs</h2>
+        <p className="hint">
+          Answers that give the user nothing without making a false
+          claim — empty, a refusal, an unfilled {"{{placeholder}}"}, a
+          leaked error, or one sentence on loop. Grounded wording can
+          carry these past the judge; a refusal with evidence retrieved
+          is the suspicious case.
+        </p>
+        {outputIssues && outputIssues.steps_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {outputIssues.issue_rate === null
+                  ? "—"
+                  : `${Math.round(outputIssues.issue_rate * 100)}% of answers were degenerate`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({outputIssues.steps_with_issues}/
+                {outputIssues.steps_checked} output steps) ·{" "}
+                {outputIssues.total_issues} issue(s)
+              </span>
+            </p>
+            {outputIssues.worst_steps.length > 0 && (
+              <ul>
+                {outputIssues.worst_steps.map((w) => (
+                  <li key={w.step_id}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{w.input_preview}” ·{" "}
+                      {w.examples.map((e) => e.detail).join("; ")}
+                      {w.judge_passed ? " · answer still passed judging" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No output steps recorded yet.</p>
         )}
       </section>
 

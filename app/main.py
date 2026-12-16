@@ -32,6 +32,7 @@ from .judge import RuleBasedJudge
 from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .otel_export import build_otlp_export
+from .output_issues import output_issues
 from .otel_import import parse_otlp_import, source_trace_tag
 from .models import (
     BatchJudgeCreate,
@@ -122,7 +123,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.41.0",
+        version="1.42.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -194,7 +195,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.41.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.42.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -916,6 +917,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return evidence_contradictions(
             store.list_traces(), agent_name=agent_name, tag=tag,
             min_overlap=min_overlap, limit=limit)
+
+    @app.get("/metrics/output-issues")
+    def metrics_output_issues(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        min_sentence_repeats: int = Query(
+            default=3, ge=2, le=100,
+            description="Repeats of one sentence before it counts "
+                        "as a generation loop."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Degenerate outputs: useless answers with no false claim.
+
+        Empty outputs, placeholders inside grounded text, and repeated
+        grounded sentences pass the judge cleanly; a bare refusal flags
+        only as low_overlap/low_relevance, misnaming the problem. This
+        scans output steps for empty/refusal/placeholder_leak/
+        error_leak/repeated_sentence and reports the actual kind, with
+        evidence count and judge verdict per worst step (refusing
+        despite retrieved evidence is the suspicious case). Rate is
+        null when no output steps were recorded.
+        """
+        return output_issues(store.list_traces(), agent_name=agent_name,
+                             tag=tag,
+                             min_sentence_repeats=min_sentence_repeats,
+                             limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

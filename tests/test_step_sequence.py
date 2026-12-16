@@ -1,4 +1,4 @@
-"""Step-sequence integrity (v1.41.0): believable replay order."""
+"""Step-sequence integrity (v1.42.0): believable replay order."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -113,7 +113,7 @@ def test_no_traces_rate_null_and_filters_and_api(tmp_path):
 
     client = TestClient(create_app(db_path=str(tmp_path / "t.db")))
     health = client.get("/health").json()
-    assert health["version"] == "1.41.0"
+    assert health["version"] == "1.42.0"
     body = client.get("/metrics/step-sequence").json()
     assert body["verdict"] in ("clean", "issues_found")
     assert set(body["by_kind"]) == {

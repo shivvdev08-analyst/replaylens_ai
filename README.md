@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.41.0 full-stack application, built and runnable locally
+> **Honest status:** v1.42.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -101,6 +101,8 @@ FastAPI backend (app/main.py)
   ├── Evidence contradictions     chunks of one answer disagreeing
   │   (app/evidence_              (can vs cannot, 30 vs 14 days):
   │    contradictions.py)         either side can pass the judge
+  ├── Output issues               degenerate answers (empty/refusal/
+  │   (app/output_issues.py)      placeholder/error leak, sentence loop)
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -392,6 +394,31 @@ knowledge-base review queue, not an agent verdict — a scoped exception
 in another chunk can look like a conflict lexically, and paraphrased
 conflicts with little shared vocabulary are missed. The Next.js
 frontend shows an Evidence contradictions panel.
+
+**Degenerate outputs:** the judge checks claims against evidence, so
+answers that give the user nothing can pass or be misdiagnosed — an
+empty output has no claims and scores groundedness 1.0, "Hello
+{{customer_name}}, customers can request a refund within 30 days"
+passes with the placeholder intact, one grounded sentence repeated
+three times passes every repetition, and a bare refusal flags only as
+low_overlap/low_relevance, naming the wrong problem.
+`GET /metrics/output-issues` scans output steps for `empty_output`
+(whitespace/punctuation or a bare null/undefined literal), `refusal`
+("I don't know", "as an AI", …), `placeholder_leak` (`{{name}}`,
+`${name}`, `[insert date]`, TODO/TBD/XXX, lorem ipsum — ReplayLens's
+own `[redacted:…]` markers deliberately do not match), `error_leak`
+(traceback headers, `XxxError:` lines, "something went wrong"), and
+`repeated_sentence` (same ≥4-word sentence `min_sentence_repeats`+
+times, default 3). It reports issue rate over output steps (`null`
+when none were recorded), per-kind counts, per-agent rows worst first
+(no-output agents last), and worst steps with the matched text,
+evidence-chunk count and judge verdict — refusing *despite* retrieved
+evidence is the suspicious case. Filters: `agent_name`, exact `tag`,
+`min_sentence_repeats`, `limit`. Honest scope: a review queue — a
+refusal can be the correct safe answer, quoting a placeholder or
+error while explaining one matches lexically, and paraphrased
+refusals are missed. The Next.js frontend shows a Degenerate outputs
+panel.
 
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
@@ -931,6 +958,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 | `GET /metrics/step-repeats` | Repeated steps within one run (possible loops): redundant steps, consecutive runs, wasted reported latency/cost, worst traces; `agent_name`/`tag`/`min_repeats`/`limit` |
 | `GET /metrics/step-sequence` | Replay-order integrity: output before prompt, work after final output, multiple outputs, timestamp regressions, steps predating their trace; `agent_name`/`tag`/`skew_tolerance_ms`/`limit` |
 | `GET /metrics/evidence-contradictions` | Retrieved chunks disagreeing across one answer (negation/quantity conflicts either side of which can pass the judge), worst steps with both sentences; `agent_name`/`tag`/`min_overlap`/`limit` |
+| `GET /metrics/output-issues` | Degenerate answers with no false claim (empty/refusal/placeholder leak/error leak/repeated sentence), worst steps with matched text, evidence count and judge verdict; `agent_name`/`tag`/`min_sentence_repeats`/`limit` |
 | `GET /metrics/flakiness` | Same agent+input repeats: verdict split, inconsistency (minority share), distinct answers, groundedness/latency/cost spread; `agent_name`/`tag`/`min_runs`/`limit` |
 | `GET /metrics/evidence` | Retrieved chunks vs chunks used in answers: utilisation rate, per-agent rows, most-unused steps; `agent_name`/`tag`/`limit` |
 | `GET /metrics/steps` | Latency/cost by step type (share, p50/p95/p99, flagged counts) + slowest/most-expensive steps; `agent_name`/`tag`/`limit` |
@@ -959,12 +987,12 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.41.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.42.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), secret/PII redaction on ingestion (typed placeholders before storage, on by default), human agree/disagree feedback on judge verdicts with agreement-rate and false-positive/false-negative direction tracking, cascading trace deletion and a dry-run-first retention purge, opt-in webhook alerts when judging flags a trace (best-effort delivery that never breaks judging), normalised trace tags with exact-tag filtering (label runs by environment/prompt version/experiment, retag after the fact), failure clustering that groups repeated flagged claims into triage items with regression-test coverage, a regression suite runner that re-checks every saved failure in one CI-style call (missing candidates make it incomplete, never passed), JSONL eval-dataset export of judged traces (labelled rows with evidence, verdicts and human feedback for offline evaluation), per-tag group comparison (prod vs prompt-v2 pass rate/groundedness/flagged claims), OpenTelemetry OTLP/JSON trace export and import (judge verdict as span status, flagged claims as span events; external GenAI spans imported as judgeable traces with duplicate-traceId dedupe), step-type latency/cost breakdown (where time and money go — retrieval vs tool vs model — with slowest-step drill-down), Markdown incident reports per trace (verdict, flagged claims and replay for bug reports), evidence-utilisation diagnostics (retrieved vs visibly-used chunks for top-k tuning), repeat-run flakiness detection (same input sometimes passing, sometimes flagged), flag-kind triage filtering (one failure signature at a time, click-to-filter failure breakdown), a judge disagreement review queue (human-overruled verdicts split into suspected false positives/negatives), an instrumentation-coverage audit (output/evidence/judged recording completeness with gap examples, so quality numbers are not trusted blindly), a regression-test health audit (never-run/failing/stale/healthy saved failure tests, so a converted failure is not assumed guarded forever), repeated-step loop detection (same step repeated within one run, consecutive vs scattered, wasted reported latency/cost), step-sequence integrity audit (output before prompt, work after final output, multiple outputs, timestamp regressions beyond a skew tolerance), evidence-contradiction audit (retrieved chunks disagreeing on negation/quantities, where quoting either side can pass the judge), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), secret/PII redaction on ingestion (typed placeholders before storage, on by default), human agree/disagree feedback on judge verdicts with agreement-rate and false-positive/false-negative direction tracking, cascading trace deletion and a dry-run-first retention purge, opt-in webhook alerts when judging flags a trace (best-effort delivery that never breaks judging), normalised trace tags with exact-tag filtering (label runs by environment/prompt version/experiment, retag after the fact), failure clustering that groups repeated flagged claims into triage items with regression-test coverage, a regression suite runner that re-checks every saved failure in one CI-style call (missing candidates make it incomplete, never passed), JSONL eval-dataset export of judged traces (labelled rows with evidence, verdicts and human feedback for offline evaluation), per-tag group comparison (prod vs prompt-v2 pass rate/groundedness/flagged claims), OpenTelemetry OTLP/JSON trace export and import (judge verdict as span status, flagged claims as span events; external GenAI spans imported as judgeable traces with duplicate-traceId dedupe), step-type latency/cost breakdown (where time and money go — retrieval vs tool vs model — with slowest-step drill-down), Markdown incident reports per trace (verdict, flagged claims and replay for bug reports), evidence-utilisation diagnostics (retrieved vs visibly-used chunks for top-k tuning), repeat-run flakiness detection (same input sometimes passing, sometimes flagged), flag-kind triage filtering (one failure signature at a time, click-to-filter failure breakdown), a judge disagreement review queue (human-overruled verdicts split into suspected false positives/negatives), an instrumentation-coverage audit (output/evidence/judged recording completeness with gap examples, so quality numbers are not trusted blindly), a regression-test health audit (never-run/failing/stale/healthy saved failure tests, so a converted failure is not assumed guarded forever), repeated-step loop detection (same step repeated within one run, consecutive vs scattered, wasted reported latency/cost), step-sequence integrity audit (output before prompt, work after final output, multiple outputs, timestamp regressions beyond a skew tolerance), evidence-contradiction audit (retrieved chunks disagreeing on negation/quantities, where quoting either side can pass the judge), degenerate-output audit (empty/refusal/placeholder-leak/error-leak/repeated-sentence answers that make no false claim), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).
