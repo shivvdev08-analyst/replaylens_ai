@@ -365,6 +365,20 @@ export interface StepRepeats {
   note: string;
 }
 
+export interface StepSequence {
+  verdict: string; skew_tolerance_ms: number;
+  total_traces: number; traces_with_issues: number;
+  issue_rate: number | null; total_issues: number;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; traces: number;
+    traces_with_issues: number; issue_rate: number; issues: number }[];
+  worst_traces: { trace_id: string; agent_name: string;
+    input_preview: string; steps: number; issue_count: number;
+    issue_kinds: string[];
+    issues: { kind: string; positions: number[]; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -645,6 +659,8 @@ export const api = {
     request<RegressionHealth>("/regression-tests/health?limit=5"),
   stepRepeats: () =>
     request<StepRepeats>("/metrics/step-repeats?limit=5"),
+  stepSequence: () =>
+    request<StepSequence>("/metrics/step-sequence?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

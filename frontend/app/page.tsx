@@ -20,6 +20,7 @@ import {
   type InstrumentationCoverage,
   type RegressionHealth,
   type StepRepeats,
+  type StepSequence,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -62,6 +63,7 @@ export default function Home() {
     useState<InstrumentationCoverage | null>(null);
   const [regHealth, setRegHealth] = useState<RegressionHealth | null>(null);
   const [stepRepeats, setStepRepeats] = useState<StepRepeats | null>(null);
+  const [stepSequence, setStepSequence] = useState<StepSequence | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -89,7 +91,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -109,6 +111,7 @@ export default function Home() {
       api.instrumentation(),
       api.regressionHealth(),
       api.stepRepeats(),
+      api.stepSequence(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -129,6 +132,7 @@ export default function Home() {
     setCoverage(cov);
     setRegHealth(rh);
     setStepRepeats(sr);
+    setStepSequence(ss);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -748,6 +752,47 @@ export default function Home() {
                       {t.groups[0]
                         ? ` · ${t.groups[0].type} ×${t.groups[0].occurrences} at steps ${t.groups[0].positions.join(", ")}${t.groups[0].consecutive ? " (consecutive)" : ""}`
                         : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No traces recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Step sequence">
+        <h2>Step sequence (replay order)</h2>
+        <p className="hint">
+          Replay only helps if the recorded order is believable — an
+          answer before its prompt, work after the final answer, or
+          timestamps going backwards mean the story a trace tells may
+          be wrong.
+        </p>
+        {stepSequence && stepSequence.total_traces > 0 ? (
+          <>
+            <p>
+              <strong>
+                {stepSequence.issue_rate === null
+                  ? "—"
+                  : `${Math.round(stepSequence.issue_rate * 100)}% of traces have sequence issues`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({stepSequence.traces_with_issues}/
+                {stepSequence.total_traces} traces) ·{" "}
+                {stepSequence.total_issues} issue(s)
+              </span>
+            </p>
+            {stepSequence.worst_traces.length > 0 && (
+              <ul>
+                {stepSequence.worst_traces.map((t) => (
+                  <li key={t.trace_id}>
+                    <strong>{t.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{t.input_preview}” ·{" "}
+                      {t.issues.map((i) => i.detail).join("; ")}
                     </span>
                   </li>
                 ))}

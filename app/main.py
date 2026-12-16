@@ -56,6 +56,7 @@ from .redaction import redact_many, redact_text, resolve_redaction
 from .regression import original_evidence, run_regression_test
 from .regression_health import regression_health
 from .step_repeats import step_repeats
+from .step_sequence import step_sequence
 from .regression_suite import (
     run_regression_suite,
     select_tests,
@@ -120,7 +121,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.39.0",
+        version="1.40.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -192,7 +193,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.39.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.40.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -911,6 +912,32 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return step_repeats(store.list_traces(), agent_name=agent_name,
                             tag=tag, min_repeats=min_repeats, limit=limit)
+
+    @app.get("/metrics/step-sequence")
+    def metrics_step_sequence(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        skew_tolerance_ms: float = Query(
+            default=1000, ge=0, le=86400000,
+            description="Timestamp skew ignored before flagging."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst traces to return."),
+    ) -> dict:
+        """Step-sequence integrity: does each trace replay believably?
+
+        Flags output recorded before its prompt, work after the final
+        output, multiple outputs in one trace, step timestamps going
+        backwards, and steps predating their trace (beyond the skew
+        tolerance). A review queue, not a verdict; missing prompts or
+        outputs are instrumentation coverage, not counted here. The
+        issue rate is null with no traces, never a clean 0%.
+        """
+        return step_sequence(store.list_traces(), agent_name=agent_name,
+                             tag=tag,
+                             skew_tolerance_ms=skew_tolerance_ms,
+                             limit=limit)
 
     @app.get("/metrics/flakiness")
     def metrics_flakiness(

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.39.0 full-stack application, built and runnable locally
+> **Honest status:** v1.40.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -350,6 +350,23 @@ scope: exact normalised matching, so a loop that rewords each attempt
 is invisible, and repetition is sometimes correct (polling, retrying
 a flaky tool) — a review queue, not a verdict. The Next.js frontend
 shows a Repeated steps panel.
+
+**Step-sequence integrity:** replay only helps if the recorded order
+is believable. `GET /metrics/step-sequence` flags traces whose steps
+cannot have happened as stored: an output recorded before its prompt,
+prompt/tool/retrieval work after the final output, multiple output
+steps in one single-input trace, step timestamps going backwards, and
+steps timestamped before their own trace existed — the last two only
+beyond a `skew_tolerance_ms` (default 1000) so ordinary clock jitter
+stays quiet. It reports verdict (clean/issues_found/no_traces), issue
+rate (`null` with no traces, never a clean 0% from no data), counts
+per issue kind, per-agent rows worst first and the worst traces with
+positions and plain-English details. Filters: `agent_name`, exact
+`tag`, `skew_tolerance_ms`, `limit`. Honest scope: a review queue, not
+a verdict — multiple outputs can be streaming partials and post-output
+steps can be deliberate logging; missing prompts/outputs are
+instrumentation coverage, not counted here. The Next.js frontend shows
+a Step sequence panel.
 
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
@@ -887,6 +904,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 | `GET /regression-tests/{id}/runs` | List persisted runs for a regression test |
 | `GET /metrics/drift` | Current vs previous window: pass-rate/groundedness/latency/cost deltas, two-proportion p-value, regressed/improved/watch/stable/insufficient-data verdict, failure-kind shifts; `window_days`/`agent_name`/`tag`/`min_judged` |
 | `GET /metrics/step-repeats` | Repeated steps within one run (possible loops): redundant steps, consecutive runs, wasted reported latency/cost, worst traces; `agent_name`/`tag`/`min_repeats`/`limit` |
+| `GET /metrics/step-sequence` | Replay-order integrity: output before prompt, work after final output, multiple outputs, timestamp regressions, steps predating their trace; `agent_name`/`tag`/`skew_tolerance_ms`/`limit` |
 | `GET /metrics/flakiness` | Same agent+input repeats: verdict split, inconsistency (minority share), distinct answers, groundedness/latency/cost spread; `agent_name`/`tag`/`min_runs`/`limit` |
 | `GET /metrics/evidence` | Retrieved chunks vs chunks used in answers: utilisation rate, per-agent rows, most-unused steps; `agent_name`/`tag`/`limit` |
 | `GET /metrics/steps` | Latency/cost by step type (share, p50/p95/p99, flagged counts) + slowest/most-expensive steps; `agent_name`/`tag`/`limit` |
@@ -915,12 +933,12 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.39.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.40.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
 step for groundedness against retrieved chunks, flags unsupported claims, and
 converts failures into regression tests and verifies candidate fixes
-against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), secret/PII redaction on ingestion (typed placeholders before storage, on by default), human agree/disagree feedback on judge verdicts with agreement-rate and false-positive/false-negative direction tracking, cascading trace deletion and a dry-run-first retention purge, opt-in webhook alerts when judging flags a trace (best-effort delivery that never breaks judging), normalised trace tags with exact-tag filtering (label runs by environment/prompt version/experiment, retag after the fact), failure clustering that groups repeated flagged claims into triage items with regression-test coverage, a regression suite runner that re-checks every saved failure in one CI-style call (missing candidates make it incomplete, never passed), JSONL eval-dataset export of judged traces (labelled rows with evidence, verdicts and human feedback for offline evaluation), per-tag group comparison (prod vs prompt-v2 pass rate/groundedness/flagged claims), OpenTelemetry OTLP/JSON trace export and import (judge verdict as span status, flagged claims as span events; external GenAI spans imported as judgeable traces with duplicate-traceId dedupe), step-type latency/cost breakdown (where time and money go — retrieval vs tool vs model — with slowest-step drill-down), Markdown incident reports per trace (verdict, flagged claims and replay for bug reports), evidence-utilisation diagnostics (retrieved vs visibly-used chunks for top-k tuning), repeat-run flakiness detection (same input sometimes passing, sometimes flagged), flag-kind triage filtering (one failure signature at a time, click-to-filter failure breakdown), a judge disagreement review queue (human-overruled verdicts split into suspected false positives/negatives), an instrumentation-coverage audit (output/evidence/judged recording completeness with gap examples, so quality numbers are not trusted blindly), a regression-test health audit (never-run/failing/stale/healthy saved failure tests, so a converted failure is not assumed guarded forever), repeated-step loop detection (same step repeated within one run, consecutive vs scattered, wasted reported latency/cost), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
+against them, with a multi-agent comparison view (pass rate, groundedness, latency/cost per agent) a pairwise trace diff (changed steps and latency/cost/flagged-claim deltas between two runs), versioned JSON trace export/import for sharing failing runs, a daily metrics trend (pass rate/groundedness/latency/cost over time), limit-capped batch judging of the unjudged trace backlog, a CI quality gate (pass/fail/insufficient-data over recent judged traces, CLI exit codes for pipelines), p50/p95/p99 latency and cost percentiles per trace (tail latency, not just averages), secret/PII redaction on ingestion (typed placeholders before storage, on by default), human agree/disagree feedback on judge verdicts with agreement-rate and false-positive/false-negative direction tracking, cascading trace deletion and a dry-run-first retention purge, opt-in webhook alerts when judging flags a trace (best-effort delivery that never breaks judging), normalised trace tags with exact-tag filtering (label runs by environment/prompt version/experiment, retag after the fact), failure clustering that groups repeated flagged claims into triage items with regression-test coverage, a regression suite runner that re-checks every saved failure in one CI-style call (missing candidates make it incomplete, never passed), JSONL eval-dataset export of judged traces (labelled rows with evidence, verdicts and human feedback for offline evaluation), per-tag group comparison (prod vs prompt-v2 pass rate/groundedness/flagged claims), OpenTelemetry OTLP/JSON trace export and import (judge verdict as span status, flagged claims as span events; external GenAI spans imported as judgeable traces with duplicate-traceId dedupe), step-type latency/cost breakdown (where time and money go — retrieval vs tool vs model — with slowest-step drill-down), Markdown incident reports per trace (verdict, flagged claims and replay for bug reports), evidence-utilisation diagnostics (retrieved vs visibly-used chunks for top-k tuning), repeat-run flakiness detection (same input sometimes passing, sometimes flagged), flag-kind triage filtering (one failure signature at a time, click-to-filter failure breakdown), a judge disagreement review queue (human-overruled verdicts split into suspected false positives/negatives), an instrumentation-coverage audit (output/evidence/judged recording completeness with gap examples, so quality numbers are not trusted blindly), a regression-test health audit (never-run/failing/stale/healthy saved failure tests, so a converted failure is not assumed guarded forever), repeated-step loop detection (same step repeated within one run, consecutive vs scattered, wasted reported latency/cost), step-sequence integrity audit (output before prompt, work after final output, multiple outputs, timestamp regressions beyond a skew tolerance), and a single-file Python instrumentation client (timed steps, failure recording) for recording traces from agent code; FastAPI backend, Next.js/TypeScript frontend (trace search/filter, replay timeline, judge and regression-runner UI),
 automated tests, a Docker Compose stack (backend + frontend, health checks, persistent volume), and an optional provider-agnostic LLM judge (`.env`-configured,
 rule-based fallback).
