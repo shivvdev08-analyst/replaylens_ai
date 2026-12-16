@@ -21,6 +21,7 @@ from .batch_judge import flagged_claim_count, needs_judging, output_steps
 from .comparison import SORTS, compare_agents
 from .dataset_export import dataset_rows, to_jsonl
 from .evidence import evidence_utilisation
+from .evidence_duplicates import evidence_duplicates
 from .failures import FAILURE_KINDS, cluster_failures
 from .feedback import disagreement_queue, feedback_summary
 from .drift import quality_drift
@@ -117,7 +118,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.36.0",
+        version="1.37.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -189,7 +190,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.36.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.37.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -837,6 +838,31 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return evidence_utilisation(store.list_traces(),
                                     agent_name=agent_name, tag=tag,
                                     limit=limit)
+
+    @app.get("/metrics/evidence-duplicates")
+    def metrics_evidence_duplicates(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps / duplicated chunks."),
+        threshold: float = Query(
+            default=0.9, ge=0.5, le=1.0,
+            description="Near-duplicate token Jaccard cutoff."),
+    ) -> dict:
+        """Duplicate evidence within one answer's retrieved chunks.
+
+        A later chunk repeating an earlier chunk in the same output
+        step (exact after case/whitespace/punctuation folding, or
+        near-duplicate at the Jaccard threshold) is redundant: both
+        copies sat in the same context. The same chunk across
+        different traces is normal reuse and never counts. Rates are
+        null when no evidence was retrieved.
+        """
+        return evidence_duplicates(store.list_traces(),
+                                   agent_name=agent_name, tag=tag,
+                                   limit=limit, threshold=threshold)
 
     @app.get("/metrics/flakiness")
     def metrics_flakiness(

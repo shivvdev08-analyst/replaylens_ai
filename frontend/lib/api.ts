@@ -330,6 +330,21 @@ export interface EvidenceUtilisation {
   note: string;
 }
 
+export interface EvidenceDuplicates {
+  total_traces: number; threshold: number;
+  output_steps: number; steps_with_duplicates: number;
+  total_chunks: number; redundant_chunks: number;
+  exact_duplicates: number; near_duplicates: number;
+  redundant_rate: number | null;
+  redundant_chars: number; redundant_char_rate: number | null;
+  by_agent: { agent_name: string; total_chunks: number;
+    redundant_chunks: number; redundant_rate: number | null }[];
+  most_duplicated_chunks: { preview: string;
+    redundant_occurrences: number; redundant_chars: number;
+    traces: number; agents: string[] }[];
+  note: string;
+}
+
 export interface Flakiness {
   total_traces: number;
   repeated_groups: number;
@@ -591,6 +606,8 @@ export const api = {
   stepBreakdown: () => request<StepBreakdown>("/metrics/steps?limit=5"),
   evidenceUtilisation: () =>
     request<EvidenceUtilisation>("/metrics/evidence?limit=5"),
+  evidenceDuplicates: () =>
+    request<EvidenceDuplicates>("/metrics/evidence-duplicates?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

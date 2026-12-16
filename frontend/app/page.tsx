@@ -13,6 +13,7 @@ import {
   type MetricsTrend,
   type QualityGate,
   type EvidenceUtilisation,
+  type EvidenceDuplicates,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -49,6 +50,8 @@ export default function Home() {
   const [tagSummary, setTagSummary] = useState<TagSummary | null>(null);
   const [stepBreakdown, setStepBreakdown] = useState<StepBreakdown | null>(null);
   const [evidence, setEvidence] = useState<EvidenceUtilisation | null>(null);
+  const [evidenceDupes, setEvidenceDupes] =
+    useState<EvidenceDuplicates | null>(null);
   const [flakiness, setFlakiness] = useState<Flakiness | null>(null);
   const [disagreements, setDisagreements] =
     useState<JudgeDisagreements | null>(null);
@@ -82,7 +85,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd, qd, cov] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -95,6 +98,7 @@ export default function Home() {
       api.tagSummary(),
       api.stepBreakdown(),
       api.evidenceUtilisation(),
+      api.evidenceDuplicates(),
       api.flakiness(),
       api.judgeDisagreements(),
       api.qualityDrift(),
@@ -112,6 +116,7 @@ export default function Home() {
     setTagSummary(ts);
     setStepBreakdown(sb);
     setEvidence(ev);
+    setEvidenceDupes(ed);
     setFlakiness(fl);
     setDisagreements(jd);
     setDrift(qd);
@@ -607,6 +612,47 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No output steps recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Duplicate evidence">
+        <h2>Duplicate evidence</h2>
+        <p className="hint">
+          The same chunk retrieved twice for one answer wastes context
+          and can crowd out a distinct chunk — usually chunking overlap
+          or a missing dedupe step. The same chunk across different
+          questions is normal reuse and does not count.
+        </p>
+        {evidenceDupes && evidenceDupes.total_chunks > 0 ? (
+          <>
+            <p>
+              <strong>
+                {evidenceDupes.redundant_rate === null
+                  ? "—"
+                  : `${Math.round(evidenceDupes.redundant_rate * 100)}%`}
+              </strong>{" "}
+              <span className="trend-meta">
+                of {evidenceDupes.total_chunks} chunks redundant (
+                {evidenceDupes.exact_duplicates} exact ·{" "}
+                {evidenceDupes.near_duplicates} near-duplicate) ·{" "}
+                {evidenceDupes.redundant_chars} redundant chars ·{" "}
+                {evidenceDupes.steps_with_duplicates} answer(s) affected
+              </span>
+            </p>
+            {evidenceDupes.most_duplicated_chunks.length > 0 && (
+              <ul>
+                {evidenceDupes.most_duplicated_chunks.map((c) => (
+                  <li key={c.preview}>
+                    <span className="trend-meta">
+                      ×{c.redundant_occurrences} redundant · “{c.preview}”
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No evidence chunks recorded yet.</p>
         )}
       </section>
 
