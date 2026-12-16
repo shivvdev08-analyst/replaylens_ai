@@ -16,6 +16,7 @@ import {
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
+  type InstrumentationCoverage,
   type StepBreakdown,
   type TagSummary,
   type RegressionRun,
@@ -52,6 +53,8 @@ export default function Home() {
   const [disagreements, setDisagreements] =
     useState<JudgeDisagreements | null>(null);
   const [drift, setDrift] = useState<QualityDrift | null>(null);
+  const [coverage, setCoverage] =
+    useState<InstrumentationCoverage | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -79,7 +82,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd, qd] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, fl, jd, qd, cov] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -95,6 +98,7 @@ export default function Home() {
       api.flakiness(),
       api.judgeDisagreements(),
       api.qualityDrift(),
+      api.instrumentation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -111,6 +115,7 @@ export default function Home() {
     setFlakiness(fl);
     setDisagreements(jd);
     setDrift(qd);
+    setCoverage(cov);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -707,6 +712,40 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">Loading drift…</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Instrumentation coverage">
+        <h2>Instrumentation coverage</h2>
+        <p className="hint">
+          Can the recorded traces be trusted? Outputs without evidence
+          or judging make every quality number describe a subset.
+          Zero cost can be legitimate locally, so it never drives the
+          verdict.
+        </p>
+        {coverage ? (
+          <>
+            <p>
+              <strong>{coverage.verdict.replace(/_/g, " ").toUpperCase()}</strong>{" "}
+              <span className="trend-meta">
+                · {coverage.traces} trace(s), {coverage.output_steps} output step(s)
+              </span>
+            </p>
+            <ul>
+              {coverage.checks.map((c) => (
+                <li key={c.key}>
+                  <strong>{c.label}</strong>{" "}
+                  <span className="trend-meta">
+                    · {c.rate === null ? "—" : `${Math.round(c.rate * 100)}%`}
+                    {" "}({c.covered}/{c.total}){c.core ? "" : " · informational"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">Loading coverage…</p>
         )}
       </section>
 

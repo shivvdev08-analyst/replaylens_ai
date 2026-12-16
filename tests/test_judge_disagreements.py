@@ -1,4 +1,4 @@
-"""Judge disagreement queue (v1.35.0): the review list behind the
+"""Judge disagreement queue (v1.36.0): the review list behind the
 agreement rate — steps where a human overruled the judge, split into
 suspected false positives / false negatives."""
 from fastapi.testclient import TestClient
@@ -125,4 +125,4 @@ def test_newest_label_first_and_cleared_label_leaves_queue():
 
 def test_health_version():
     client = _client()
-    assert client.get("/health").json()["version"] == "1.35.0"
+    assert client.get("/health").json()["version"] == "1.36.0"

@@ -392,6 +392,17 @@ export interface QualityDrift {
   note: string;
 }
 
+export interface InstrumentationCoverage {
+  traces: number; steps: number; output_steps: number;
+  verdict: "complete" | "gaps_found" | "no_traces";
+  checks: { key: string; label: string; covered: number; total: number;
+    rate: number | null; core: boolean }[];
+  agents: { agent_name: string; traces: number;
+    output_evidence_rate: number | null; judged_rate: number | null;
+    output_rate: number | null }[];
+  note: string;
+}
+
 export interface JudgeEvaluation {
   judge: string;
   dataset: string;
@@ -585,6 +596,8 @@ export const api = {
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
   qualityDrift: () =>
     request<QualityDrift>("/metrics/drift?window_days=7"),
+  instrumentation: () =>
+    request<InstrumentationCoverage>("/metrics/instrumentation"),
   compareTraces: (traceAId: string, traceBId: string) =>
     request<TraceDiff>("/traces/compare", {
       method: "POST",

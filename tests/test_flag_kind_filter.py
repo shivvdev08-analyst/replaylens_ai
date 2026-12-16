@@ -1,4 +1,4 @@
-"""Flag-kind triage filter (v1.35.0): GET /traces?flag_kind=...
+"""Flag-kind triage filter (v1.36.0): GET /traces?flag_kind=...
 
 Flagged-only shows every failure at once; triage usually works one
 failure signature at a time (all invented entities, then all
@@ -139,4 +139,4 @@ def test_mentioning_a_kind_string_is_not_having_that_kind(tmp_path):
 
 def test_health_reports_new_version():
     c, _ = _client()
-    assert c.get("/health").json()["version"] == "1.35.0"
+    assert c.get("/health").json()["version"] == "1.36.0"

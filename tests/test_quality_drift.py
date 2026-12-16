@@ -1,4 +1,4 @@
-"""Quality drift (v1.35.0): current vs previous window, with noise guard."""
+"""Quality drift (v1.36.0): current vs previous window, with noise guard."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -112,7 +112,7 @@ def test_latency_cost_pct_change_and_unjudged_ignored():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.35.0"
+    assert client.get("/health").json()["version"] == "1.36.0"
     empty = client.get("/metrics/drift").json()
     assert empty["verdict"] == "insufficient_data"
     assert empty["window_days"] == 7
