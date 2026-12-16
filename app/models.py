@@ -107,7 +107,7 @@ class JudgeResult(BaseModel):
     instruction_following_score: Optional[float] = None
     flagged_claims: list[FlaggedClaim] = Field(default_factory=list)
     passed: Optional[bool] = None
-    judge: str = "rule-based-v5"
+    judge: str = "rule-based-v6"
     # None = no human has labelled this verdict (default keeps older
     # persisted results readable).
     human_feedback: Optional[HumanFeedback] = None

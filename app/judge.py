@@ -21,6 +21,12 @@ This is NOT an LLM judge and makes no accuracy claim. The `Judge` protocol
 below is the plug-in point: `app/llm_judge.py` implements the same
 `judge_step(step, request, instructions) -> JudgeResult` interface against any OpenAI-compatible
 endpoint, with this judge as its fallback.
+
+Citation markers ([1], [Source 2]) are stripped before claim checks
+(rule-based-v6): a marker's digit is not a claim number, and a valid
+citation must not false-flag as an unsupported number. Whether the
+marker resolves to a real chunk is the citation audit's job
+(app/citations.py), not this judge's.
 """
 from __future__ import annotations
 
@@ -28,6 +34,7 @@ import math
 import re
 from typing import Protocol
 
+from .citations import strip_citations
 from .models import FlaggedClaim, JudgeResult, Step, StepType
 
 STOPWORDS = {
@@ -442,7 +449,7 @@ class Judge(Protocol):
 class RuleBasedJudge:
     """Deterministic evidence-overlap judge (MVP default)."""
 
-    name = "rule-based-v5"
+    name = "rule-based-v6"
 
     def __init__(self, threshold: float = OVERLAP_THRESHOLD):
         self.threshold = threshold
@@ -475,17 +482,18 @@ class RuleBasedJudge:
         flagged: list[FlaggedClaim] = []
         overlaps: list[float] = []
         for claim in claims:
-            claim_tokens = _tokens(claim)
+            checked = strip_citations(claim)
+            claim_tokens = _tokens(checked)
             if not claim_tokens:
                 overlaps.append(1.0)
                 continue
             overlap = len(claim_tokens & evidence_tokens) / len(claim_tokens)
             overlaps.append(overlap)
 
-            claim_unsupported = unsupported_numbers(claim, evidence_text)
+            claim_unsupported = unsupported_numbers(checked, evidence_text)
             unsupported_entities = (
                 [
-                    e for e in extract_entities(claim)
+                    e for e in extract_entities(checked)
                     if not _entity_supported(e, evidence_text)
                 ]
                 if step.evidence_chunks else []
@@ -493,7 +501,7 @@ class RuleBasedJudge:
             reasons: list[str] = []
             kinds: list[str] = []
             reversed_sentence = negation_mismatch(
-                claim, step.evidence_chunks
+                checked, step.evidence_chunks
             )
             if reversed_sentence is not None:
                 kinds.append("negation_mismatch")

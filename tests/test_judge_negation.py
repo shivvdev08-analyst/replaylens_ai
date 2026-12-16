@@ -108,4 +108,4 @@ def test_negation_kind_reaches_metrics_breakdown():
     assert judged["status"] == "flagged"
     metrics = client.get("/metrics").json()
     assert metrics["failure_types"]["negation_mismatch"] == 1
-    assert client.get("/health").json()["judge"] == "rule-based-v5"
+    assert client.get("/health").json()["judge"] == "rule-based-v6"

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.43.0 full-stack application, built and runnable locally
+> **Honest status:** v1.44.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -105,6 +105,8 @@ FastAPI backend (app/main.py)
   │   (app/output_issues.py)      placeholder/error leak, sentence loop)
   ├── Step failures               tool/retrieval steps that timed out/
   │   (app/step_failures.py)      errored/returned nothing + recovery
+  ├── Citations (app/citations.py) dangling [n] markers, citations with
+  │                               no evidence, unsupported URLs
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -443,6 +445,26 @@ invisible, and recovery means a clean later step, not proof the retry
 returned correct data. The Next.js frontend shows a Tool & retrieval
 failures panel.
 
+**Citation integrity:** a cited answer looks trustworthy even when
+the reference points at nothing — `[3]` with one chunk attached, a
+citation with no evidence at all, or an invented URL after a grounded
+sentence. The judge checks claim content, not references (and before
+v1.44.0 it false-flagged even a valid `[1]` as an unsupported number);
+it now strips citation markers before claim checks (rule-based-v6),
+and `GET /metrics/citations` owns whether references resolve:
+`dangling_citation`, `citation_without_evidence`, and
+`unsupported_url` (a URL found nowhere in evidence, input, or prompt
+steps; a bare host root needs only its host in evidence, a deep path
+needs the path). Markers recognised: `[n]`, `[n, m]`, `[Source n]`,
+`(Source n)` — code indexing (`items[1]`) and years (`[2024]`) are
+not citations. It reports citations resolved/total, URLs
+supported/total, issue rate over output steps (`null` when none),
+per-agent rows worst first, and worst steps with the judge verdict
+(a dangling citation passing judging is exactly the case). Honest
+scope: this verifies references resolve, not that the cited chunk
+supports its sentence; other citation styles are invisible. The
+Next.js frontend shows a Citation integrity panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -729,7 +751,7 @@ is a local server). Any OpenAI-compatible chat-completions endpoint works
 library only, no provider SDK. `GET /health` names the active judge. If
 the provider times out, errors, or returns malformed JSON, judging falls
 back to the rule-based judge and the result's `judge` field says so
-(e.g. `rule-based-v5 (llm fallback: TimeoutError)`) — a trace never
+(e.g. `rule-based-v6 (llm fallback: TimeoutError)`) — a trace never
 claims LLM judging that did not happen. Incomplete LLM configuration
 also leaves the rule-based judge in place.
 
@@ -983,6 +1005,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 | `GET /metrics/evidence-contradictions` | Retrieved chunks disagreeing across one answer (negation/quantity conflicts either side of which can pass the judge), worst steps with both sentences; `agent_name`/`tag`/`min_overlap`/`limit` |
 | `GET /metrics/output-issues` | Degenerate answers with no false claim (empty/refusal/placeholder leak/error leak/repeated sentence), worst steps with matched text, evidence count and judge verdict; `agent_name`/`tag`/`min_sentence_repeats`/`limit` |
 | `GET /metrics/step-failures` | Tool/retrieval steps that timed out/errored/returned nothing, classified recovered-by-retry vs answered-anyway vs no output, with answer judge verdict; `agent_name`/`tag`/`limit` |
+| `GET /metrics/citations` | Citation integrity: dangling `[n]` markers, citations with no evidence, URLs unsupported by evidence/input/prompt, worst steps with judge verdict; `agent_name`/`tag`/`limit` |
 | `GET /metrics/flakiness` | Same agent+input repeats: verdict split, inconsistency (minority share), distinct answers, groundedness/latency/cost spread; `agent_name`/`tag`/`min_runs`/`limit` |
 | `GET /metrics/evidence` | Retrieved chunks vs chunks used in answers: utilisation rate, per-agent rows, most-unused steps; `agent_name`/`tag`/`limit` |
 | `GET /metrics/steps` | Latency/cost by step type (share, p50/p95/p99, flagged counts) + slowest/most-expensive steps; `agent_name`/`tag`/`limit` |
@@ -1011,7 +1034,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.43.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.44.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

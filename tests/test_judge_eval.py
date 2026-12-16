@@ -19,7 +19,7 @@ def test_dataset_is_balanced_and_labelled():
 
 def test_rule_judge_score_on_labelled_cases():
     report = evaluate_judge(RuleBasedJudge())
-    assert report["judge"] == "rule-based-v5"
+    assert report["judge"] == "rule-based-v6"
     assert report["confusion"] == {"tp": 10, "fp": 1, "fn": 0, "tn": 9}
     assert report["accuracy"] == 0.95
     assert report["precision"] == 0.909
@@ -69,8 +69,8 @@ def test_evaluation_endpoint():
     res = client.get("/judge/evaluation")
     assert res.status_code == 200
     body = res.json()
-    assert body["judge"] == "rule-based-v5"
+    assert body["judge"] == "rule-based-v6"
     assert body["cases"] == 20
     assert body["confusion"]["tp"] == 10
     assert "synthetic" in body["dataset"]
-    assert client.get("/health").json()["version"] == "1.43.0"
+    assert client.get("/health").json()["version"] == "1.44.0"

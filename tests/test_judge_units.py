@@ -17,7 +17,7 @@ def test_equal_duration_in_different_units_passes():
     result = judge("Customers can request a full refund within 720 hours "
                    "of purchase.")
     assert result.passed, result.flagged_claims
-    assert result.judge == "rule-based-v5"
+    assert result.judge == "rule-based-v6"
 
 
 def test_same_number_different_unit_is_flagged():

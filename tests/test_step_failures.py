@@ -1,4 +1,4 @@
-"""Tool/retrieval failure audit (v1.43.0): broken data path, answer anyway."""
+"""Tool/retrieval failure audit (v1.44.0): broken data path, answer anyway."""
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -114,7 +114,7 @@ def test_agent_filter_tag_and_rate_null_sort():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.43.0"
+    assert client.get("/health").json()["version"] == "1.44.0"
     body = client.get("/metrics/step-failures").json()
     assert body["verdict"] in ("clean", "failures_found", "no_work_steps")
     assert "answered_after_failure" in body["outcomes"]

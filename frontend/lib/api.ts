@@ -437,6 +437,27 @@ export interface StepFailures {
   note: string;
 }
 
+export interface Citations {
+  verdict: string;
+  total_traces: number; traces_with_issues: number;
+  steps_checked: number; steps_with_citations: number;
+  citations_total: number; citations_valid: number;
+  urls_total: number; urls_supported: number;
+  steps_with_issues: number; issue_rate: number | null;
+  total_issues: number;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_issues: number; issues: number;
+    issue_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; citations: number[];
+    issue_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -726,6 +747,7 @@ export const api = {
     request<OutputIssues>("/metrics/output-issues?limit=5"),
   stepFailures: () =>
     request<StepFailures>("/metrics/step-failures?limit=5"),
+  citations: () => request<Citations>("/metrics/citations?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

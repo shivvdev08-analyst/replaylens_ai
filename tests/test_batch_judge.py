@@ -32,7 +32,7 @@ def test_judge_all_judges_unjudged_and_reports_summary():
     bad = _add(client, "agent-a", INVENTED)
     _add(client, "agent-a")  # no output steps: nothing to judge
     out = client.post("/traces/judge-all", json={}).json()
-    assert out["judge"] == "rule-based-v5"
+    assert out["judge"] == "rule-based-v6"
     assert out["considered"] == 3
     assert out["judged"] == 2
     assert out["passed"] == 1 and out["flagged"] == 1
@@ -80,7 +80,7 @@ def test_no_body_uses_defaults_and_health_version():
     out = client.post("/traces/judge-all").json()
     assert out["only_unjudged"] is True and out["limit"] == 50
     assert out["judged"] == 1
-    assert client.get("/health").json()["version"] == "1.43.0"
+    assert client.get("/health").json()["version"] == "1.44.0"
 
 
 def test_needs_judging_ignores_non_output_steps():

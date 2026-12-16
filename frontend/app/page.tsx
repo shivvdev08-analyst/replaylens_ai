@@ -17,6 +17,7 @@ import {
   type EvidenceContradictions,
   type OutputIssues,
   type StepFailures,
+  type Citations,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -73,6 +74,7 @@ export default function Home() {
     useState<OutputIssues | null>(null);
   const [stepFailures, setStepFailures] =
     useState<StepFailures | null>(null);
+  const [citations, setCitations] = useState<Citations | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -100,7 +102,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -124,6 +126,7 @@ export default function Home() {
       api.evidenceContradictions(),
       api.outputIssues(),
       api.stepFailures(),
+      api.citations(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -148,6 +151,7 @@ export default function Home() {
     setEvidenceConflicts(ec);
     setOutputIssues(oi);
     setStepFailures(sf);
+    setCitations(ci);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -955,6 +959,54 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No tool/retrieval steps recorded yet.</p>
+        )}
+      </section>
+
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Citation integrity">
+        <h2>Citation integrity</h2>
+        <p className="hint">
+          Citations that point at nothing — a [3] with one chunk
+          attached, a citation with no evidence, or a URL found
+          nowhere in evidence. The judge strips markers before
+          checking claims, so these can pass judging while looking
+          sourced.
+        </p>
+        {citations && citations.steps_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {citations.issue_rate === null
+                  ? "—"
+                  : `${Math.round(citations.issue_rate * 100)}% of answers have a broken reference`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({citations.steps_with_issues}/
+                {citations.steps_checked} answers) ·{" "}
+                {citations.citations_valid}/{citations.citations_total}{" "}
+                citations resolve · {citations.urls_supported}/
+                {citations.urls_total} URLs supported
+              </span>
+            </p>
+            {citations.worst_steps.length > 0 && (
+              <ul>
+                {citations.worst_steps.map((w) => (
+                  <li key={w.step_id}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{w.output_preview}” ·{" "}
+                      {w.examples.map((e) => e.detail).join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No output steps recorded yet.</p>
         )}
       </section>
 
