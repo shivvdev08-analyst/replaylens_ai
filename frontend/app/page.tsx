@@ -19,6 +19,7 @@ import {
   type StepFailures,
   type Citations,
   type PromptInjection,
+  type Arithmetic,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -78,6 +79,8 @@ export default function Home() {
   const [citations, setCitations] = useState<Citations | null>(null);
   const [injection, setInjection] =
     useState<PromptInjection | null>(null);
+  const [arithmetic, setArithmetic] =
+    useState<Arithmetic | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -105,7 +108,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -131,6 +134,7 @@ export default function Home() {
       api.stepFailures(),
       api.citations(),
       api.promptInjection(),
+      api.arithmetic(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -157,6 +161,7 @@ export default function Home() {
     setStepFailures(sf);
     setCitations(ci);
     setInjection(pi);
+    setArithmetic(ar);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1063,6 +1068,53 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No evidence or tool content recorded yet.</p>
+        )}
+      </section>
+
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Arithmetic">
+        <h2>Arithmetic</h2>
+        <p className="hint">
+          Numbers that are grounded but computed wrong — a total,
+          percentage, or growth rate the answer shows working for.
+          The judge checks numbers against evidence but never
+          recomputes them, so a wrong result that appears somewhere
+          in the evidence can still pass judging.
+        </p>
+        {arithmetic && arithmetic.claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {arithmetic.claim_error_rate === null
+                  ? "—"
+                  : `${Math.round(arithmetic.claim_error_rate * 100)}% of stated calculations are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({arithmetic.total_errors}/{arithmetic.claims_checked}{" "}
+                claims) · {arithmetic.claims_correct} correct
+              </span>
+            </p>
+            {arithmetic.worst_steps.length > 0 && (
+              <ul>
+                {arithmetic.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{w.output_preview}” ·{" "}
+                      {w.examples
+                        .map((e) => `${e.matched} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated calculations recorded yet.</p>
         )}
       </section>
 

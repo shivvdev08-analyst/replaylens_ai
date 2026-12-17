@@ -478,6 +478,27 @@ export interface PromptInjection {
   note: string;
 }
 
+export interface Arithmetic {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_claims: number;
+  claims_checked: number; claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  claim_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; claims_checked: number; errors: number;
+    claim_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; matched: string; claimed: string;
+      expected: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -770,6 +791,7 @@ export const api = {
   citations: () => request<Citations>("/metrics/citations?limit=5"),
   promptInjection: () =>
     request<PromptInjection>("/metrics/prompt-injection?limit=5"),
+  arithmetic: () => request<Arithmetic>("/metrics/arithmetic?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
