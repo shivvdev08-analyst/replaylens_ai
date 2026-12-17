@@ -35,6 +35,7 @@ from .llm_judge import build_judge
 from .otel_export import build_otlp_export
 from .output_issues import output_issues
 from .arithmetic import arithmetic
+from .date_claims import date_claims
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -127,7 +128,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.46.0",
+        version="1.47.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -199,7 +200,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.46.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.47.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1044,6 +1045,28 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return arithmetic(store.list_traces(), agent_name=agent_name,
                           tag=tag, limit=limit)
+
+    @app.get("/metrics/date-claims")
+    def metrics_date_claims(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Date claims: grounded dates, wrong calendar.
+
+        The judge checks numbers against evidence but never consults
+        a calendar, so "Thursday, 18 December 2026" passes judging
+        when the evidence grounds the date -- even though it is a
+        Friday. Weekday-next-to-date, nonexistent dates (31
+        February), day/week offsets and durations between dates are
+        recomputed; correct claims are counted, so the claim error
+        rate is null when no checkable date claim was stated.
+        """
+        return date_claims(store.list_traces(), agent_name=agent_name,
+                           tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

@@ -499,6 +499,8 @@ export interface Arithmetic {
   note: string;
 }
 
+export type DateClaims = Arithmetic;
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -792,6 +794,7 @@ export const api = {
   promptInjection: () =>
     request<PromptInjection>("/metrics/prompt-injection?limit=5"),
   arithmetic: () => request<Arithmetic>("/metrics/arithmetic?limit=5"),
+  dateClaims: () => request<DateClaims>("/metrics/date-claims?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

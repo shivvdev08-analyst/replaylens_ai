@@ -20,6 +20,7 @@ import {
   type Citations,
   type PromptInjection,
   type Arithmetic,
+  type DateClaims,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -81,6 +82,8 @@ export default function Home() {
     useState<PromptInjection | null>(null);
   const [arithmetic, setArithmetic] =
     useState<Arithmetic | null>(null);
+  const [dateClaims, setDateClaims] =
+    useState<DateClaims | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -108,7 +111,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -135,6 +138,7 @@ export default function Home() {
       api.citations(),
       api.promptInjection(),
       api.arithmetic(),
+      api.dateClaims(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -162,6 +166,7 @@ export default function Home() {
     setCitations(ci);
     setInjection(pi);
     setArithmetic(ar);
+    setDateClaims(dc);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1115,6 +1120,52 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated calculations recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Date claims">
+        <h2>Date claims</h2>
+        <p className="hint">
+          Dates that are grounded but calendrically wrong — a weekday
+          that does not match its date, a day that does not exist
+          (31 February), a wrong offset or duration. The judge checks
+          numbers against evidence but never consults a calendar, so
+          a wrong weekday can still pass judging.
+        </p>
+        {dateClaims && dateClaims.claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {dateClaims.claim_error_rate === null
+                  ? "—"
+                  : `${Math.round(dateClaims.claim_error_rate * 100)}% of stated date claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({dateClaims.total_errors}/{dateClaims.claims_checked}{" "}
+                claims) · {dateClaims.claims_correct} correct
+              </span>
+            </p>
+            {dateClaims.worst_steps.length > 0 && (
+              <ul>
+                {dateClaims.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · “{w.output_preview}” ·{" "}
+                      {w.examples
+                        .map((e) => `${e.matched} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No checkable date claims recorded yet.</p>
         )}
       </section>
 
