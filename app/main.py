@@ -40,6 +40,7 @@ from .quote_integrity import quote_integrity
 from .unit_conversions import unit_conversions
 from .comparisons import comparisons
 from .ranges import ranges
+from .aggregates import aggregates
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -132,7 +133,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.51.0",
+        version="1.52.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -204,7 +205,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.51.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.52.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1168,6 +1169,27 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return ranges(store.list_traces(),
                       agent_name=agent_name, tag=tag, limit=limit)
+
+    @app.get("/metrics/aggregates")
+    def metrics_aggregates(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Aggregates: grounded numbers, wrong summary statistic.
+
+        The judge checks that numbers appear in evidence, never how
+        they summarise, so "the average of 10, 20 and 90 is 30"
+        passes judging whenever 30 is grounded. Stated aggregates
+        (average/median/mode/total/maximum/minimum of a listed set)
+        are recomputed with unit conversion. Correct aggregates are
+        counted, so the rate is null when none was stated.
+        """
+        return aggregates(store.list_traces(),
+                          agent_name=agent_name, tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

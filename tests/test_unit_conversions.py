@@ -1,4 +1,4 @@
-"""Unit-conversion audit (v1.51.0): grounded numbers, wrong units."""
+"""Unit-conversion audit (v1.52.0): grounded numbers, wrong units."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -117,7 +117,7 @@ def test_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.51.0"
+    assert client.get("/health").json()["version"] == "1.52.0"
     res = client.get("/metrics/unit-conversions")
     assert res.status_code == 200
     body = res.json()

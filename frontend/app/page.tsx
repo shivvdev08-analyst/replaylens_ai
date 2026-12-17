@@ -25,6 +25,7 @@ import {
   type UnitConversions,
   type Comparisons,
   type Ranges,
+  type Aggregates,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -95,6 +96,8 @@ export default function Home() {
   const [comparisons, setComparisons] =
     useState<Comparisons | null>(null);
   const [ranges, setRanges] = useState<Ranges | null>(null);
+  const [aggregates, setAggregates] =
+    useState<Aggregates | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -122,7 +125,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -154,6 +157,7 @@ export default function Home() {
       api.unitConversions(),
       api.comparisons(),
       api.ranges(),
+      api.aggregates(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -186,6 +190,7 @@ export default function Home() {
     setConversions(uc);
     setComparisons(cmp);
     setRanges(rng);
+    setAggregates(agg);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1361,6 +1366,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated ranges recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Aggregates">
+        <h2>Aggregates</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never how
+          they summarise — “the average of 10, 20 and 90 is 30” passes
+          when 30 is grounded. Stated averages, medians, modes, totals
+          and extremes of a listed set are recomputed.
+        </p>
+        {aggregates && aggregates.aggregates_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {aggregates.aggregate_error_rate === null
+                  ? "—"
+                  : `${Math.round(aggregates.aggregate_error_rate * 100)}% of stated aggregates are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({aggregates.total_errors}/{aggregates.aggregates_checked}{" "}
+                aggregates) · {aggregates.aggregates_correct} correct
+              </span>
+            </p>
+            {aggregates.worst_steps.length > 0 && (
+              <ul>
+                {aggregates.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated aggregates recorded yet.</p>
         )}
       </section>
 
