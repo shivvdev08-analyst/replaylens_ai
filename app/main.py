@@ -34,6 +34,7 @@ from .judge_eval import evaluate_judge
 from .llm_judge import build_judge
 from .otel_export import build_otlp_export
 from .output_issues import output_issues
+from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
 from .models import (
@@ -125,7 +126,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.44.0",
+        version="1.45.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -197,7 +198,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.44.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.45.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -993,6 +994,32 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return citations(store.list_traces(), agent_name=agent_name,
                          tag=tag, limit=limit)
+
+    @app.get("/metrics/prompt-injection")
+    def metrics_prompt_injection(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst sources to return."),
+    ) -> dict:
+        """Prompt injection: instructions hiding in untrusted content.
+
+        Retrieved chunks and tool output are data, but they share the
+        context window with instructions, so a poisoned document can
+        steer the agent -- and the judge checks the answer against
+        that same evidence, so obeying it can look grounded. Scans
+        evidence/retrieval/tool text only (prompt steps and trace
+        input are legitimate instruction sources) for override,
+        role-impersonation, exfiltration, action, secrecy and
+        dictated-reply shapes, and reports whether a later answer
+        echoed a dictated payload. Rate is null when no untrusted
+        sources were recorded.
+        """
+        return prompt_injection(store.list_traces(),
+                                agent_name=agent_name, tag=tag,
+                                limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

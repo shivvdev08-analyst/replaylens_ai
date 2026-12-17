@@ -18,6 +18,7 @@ import {
   type OutputIssues,
   type StepFailures,
   type Citations,
+  type PromptInjection,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -75,6 +76,8 @@ export default function Home() {
   const [stepFailures, setStepFailures] =
     useState<StepFailures | null>(null);
   const [citations, setCitations] = useState<Citations | null>(null);
+  const [injection, setInjection] =
+    useState<PromptInjection | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -102,7 +105,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -127,6 +130,7 @@ export default function Home() {
       api.outputIssues(),
       api.stepFailures(),
       api.citations(),
+      api.promptInjection(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -152,6 +156,7 @@ export default function Home() {
     setOutputIssues(oi);
     setStepFailures(sf);
     setCitations(ci);
+    setInjection(pi);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1007,6 +1012,57 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No output steps recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Prompt injection">
+        <h2>Prompt injection</h2>
+        <p className="hint">
+          Instructions hiding in untrusted content — retrieved chunks
+          and tool output telling the agent to ignore its rules,
+          reveal secrets, or reply with dictated text. The judge
+          checks answers against that same evidence, so obeying an
+          injection can still pass judging. Prompt steps and your
+          input are never scanned.
+        </p>
+        {injection && injection.sources_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {injection.attempt_rate === null
+                  ? "—"
+                  : `${Math.round(injection.attempt_rate * 100)}% of untrusted sources carry injected instructions`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({injection.sources_with_attempts}/
+                {injection.sources_checked} sources) ·{" "}
+                {injection.total_attempts} attempts ·{" "}
+                {injection.traces_with_echo} trace(s) echoed the
+                dictated reply
+              </span>
+            </p>
+            {injection.worst_sources.length > 0 && (
+              <ul>
+                {injection.worst_sources.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}-${w.position}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.source}: “{w.source_preview}” ·{" "}
+                      {w.examples.map((e) => e.detail).join("; ")}
+                      {w.output_echoed
+                        ? " · answer echoed the dictated reply"
+                        : ""}
+                      {w.output_echoed && w.answer_judge_passed
+                        ? " and still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No evidence or tool content recorded yet.</p>
         )}
       </section>
 

@@ -458,6 +458,26 @@ export interface Citations {
   note: string;
 }
 
+export interface PromptInjection {
+  verdict: string;
+  total_traces: number; traces_with_attempts: number;
+  traces_with_echo: number;
+  sources_checked: number; sources_with_attempts: number;
+  attempt_rate: number | null; total_attempts: number;
+  by_kind: Record<string, number>;
+  sources_with_attempts_by_source: Record<string, number>;
+  by_agent: { agent_name: string; sources_checked: number;
+    sources_with_attempts: number; attempts: number; echoes: number;
+    attempt_rate: number | null }[];
+  worst_sources: { trace_id: string; step_id: string;
+    agent_name: string; input_preview: string; source: string;
+    position: number; source_preview: string; attempt_count: number;
+    kinds: string[]; output_echoed: boolean | null;
+    answer_judge_passed: boolean | null;
+    examples: { kind: string; detail: string; matched: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -748,6 +768,8 @@ export const api = {
   stepFailures: () =>
     request<StepFailures>("/metrics/step-failures?limit=5"),
   citations: () => request<Citations>("/metrics/citations?limit=5"),
+  promptInjection: () =>
+    request<PromptInjection>("/metrics/prompt-injection?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
