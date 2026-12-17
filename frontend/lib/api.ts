@@ -604,6 +604,26 @@ export interface Aggregates {
   note: string;
 }
 
+export interface Differences {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_differences: number;
+  differences_checked: number; differences_correct: number;
+  steps_with_errors: number; total_errors: number;
+  difference_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; differences_checked: number;
+    errors: number; difference_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; differences_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -907,6 +927,8 @@ export const api = {
   ranges: () => request<Ranges>("/metrics/ranges?limit=5"),
   aggregates: () =>
     request<Aggregates>("/metrics/aggregates?limit=5"),
+  differences: () =>
+    request<Differences>("/metrics/differences?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

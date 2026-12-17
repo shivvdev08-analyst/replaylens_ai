@@ -1,4 +1,4 @@
-"""Date-claims audit (v1.52.0): grounded dates, wrong calendar."""
+"""Date-claims audit (v1.53.0): grounded dates, wrong calendar."""
 from fastapi.testclient import TestClient
 
 from app.date_claims import date_claims, scan_output
@@ -148,7 +148,7 @@ def test_agent_tag_filters_and_worst_first():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.52.0"
+    assert client.get("/health").json()["version"] == "1.53.0"
     trace = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "when is the drive?"}).json()
     client.post(f"/traces/{trace['id']}/steps", json={

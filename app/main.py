@@ -41,6 +41,7 @@ from .unit_conversions import unit_conversions
 from .comparisons import comparisons
 from .ranges import ranges
 from .aggregates import aggregates
+from .differences import differences
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -133,7 +134,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.52.0",
+        version="1.53.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -205,7 +206,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.52.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.53.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1190,6 +1191,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return aggregates(store.list_traces(),
                           agent_name=agent_name, tag=tag, limit=limit)
+
+    @app.get("/metrics/differences")
+    def metrics_differences(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Differences: grounded numbers, wrong gap between them.
+
+        The judge checks that numbers appear in evidence, never
+        the gap, so "the difference between 100 seats and 60 seats
+        is 30 seats" passes judging whenever 30 is grounded.
+        Stated differences (between/gap-of, D more/less than,
+        exceeds/falls short by) are recomputed with unit
+        conversion; direction counts for excess/shortfall.
+        Correct differences are counted, so the rate is null when
+        none was stated.
+        """
+        return differences(store.list_traces(),
+                           agent_name=agent_name, tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

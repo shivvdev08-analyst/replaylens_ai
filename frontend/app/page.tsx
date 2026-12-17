@@ -26,6 +26,7 @@ import {
   type Comparisons,
   type Ranges,
   type Aggregates,
+  type Differences,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -98,6 +99,8 @@ export default function Home() {
   const [ranges, setRanges] = useState<Ranges | null>(null);
   const [aggregates, setAggregates] =
     useState<Aggregates | null>(null);
+  const [differences, setDifferences] =
+    useState<Differences | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -125,7 +128,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -158,6 +161,7 @@ export default function Home() {
       api.comparisons(),
       api.ranges(),
       api.aggregates(),
+      api.differences(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -191,6 +195,7 @@ export default function Home() {
     setComparisons(cmp);
     setRanges(rng);
     setAggregates(agg);
+    setDifferences(dif);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1410,6 +1415,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated aggregates recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Differences">
+        <h2>Differences</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never the
+          gap between them — “the difference between 100 seats and 60
+          seats is 30 seats” passes when 30 is grounded. Stated gaps
+          (between, more/less than, exceeds/falls short by) are
+          recomputed, direction included.
+        </p>
+        {differences && differences.differences_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {differences.difference_error_rate === null
+                  ? "—"
+                  : `${Math.round(differences.difference_error_rate * 100)}% of stated differences are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({differences.total_errors}/{differences.differences_checked}{" "}
+                differences) · {differences.differences_correct} correct
+              </span>
+            </p>
+            {differences.worst_steps.length > 0 && (
+              <ul>
+                {differences.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated differences recorded yet.</p>
         )}
       </section>
 
