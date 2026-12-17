@@ -1,4 +1,4 @@
-"""Comparison audit (v1.50.0): grounded numbers, wrong comparison."""
+"""Comparison audit (v1.51.0): grounded numbers, wrong comparison."""
 from fastapi.testclient import TestClient
 
 from app.comparisons import comparisons, extract_comparisons
@@ -122,7 +122,7 @@ def test_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.50.0"
+    assert client.get("/health").json()["version"] == "1.51.0"
     res = client.get("/metrics/comparisons")
     assert res.status_code == 200
     body = res.json()

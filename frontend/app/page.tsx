@@ -24,6 +24,7 @@ import {
   type QuoteIntegrity,
   type UnitConversions,
   type Comparisons,
+  type Ranges,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -93,6 +94,7 @@ export default function Home() {
     useState<UnitConversions | null>(null);
   const [comparisons, setComparisons] =
     useState<Comparisons | null>(null);
+  const [ranges, setRanges] = useState<Ranges | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -120,7 +122,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -151,6 +153,7 @@ export default function Home() {
       api.quoteIntegrity(),
       api.unitConversions(),
       api.comparisons(),
+      api.ranges(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -182,6 +185,7 @@ export default function Home() {
     setQuotes(qi);
     setConversions(uc);
     setComparisons(cmp);
+    setRanges(rng);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1313,6 +1317,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated comparisons recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Ranges">
+        <h2>Ranges</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never where
+          they sit in an interval — “15 seats is between 20 and 30
+          seats” passes when the numbers are grounded. Stated ranges
+          (membership, reversed bounds, span, midpoint) are recomputed.
+        </p>
+        {ranges && ranges.ranges_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {ranges.range_error_rate === null
+                  ? "—"
+                  : `${Math.round(ranges.range_error_rate * 100)}% of stated ranges are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({ranges.total_errors}/{ranges.ranges_checked}{" "}
+                ranges) · {ranges.ranges_correct} correct
+              </span>
+            </p>
+            {ranges.worst_steps.length > 0 && (
+              <ul>
+                {ranges.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated ranges recorded yet.</p>
         )}
       </section>
 

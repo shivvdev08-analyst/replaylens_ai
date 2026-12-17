@@ -39,6 +39,7 @@ from .date_claims import date_claims
 from .quote_integrity import quote_integrity
 from .unit_conversions import unit_conversions
 from .comparisons import comparisons
+from .ranges import ranges
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -131,7 +132,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.50.0",
+        version="1.51.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -203,7 +204,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.50.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.51.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1144,6 +1145,29 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return comparisons(store.list_traces(),
                            agent_name=agent_name, tag=tag,
                            limit=limit)
+
+    @app.get("/metrics/ranges")
+    def metrics_ranges(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Ranges: grounded numbers, wrong interval.
+
+        The judge checks that numbers appear in evidence, never
+        where they sit in an interval, so "15 seats is between 20
+        and 30 seats" passes judging whenever the numbers are
+        grounded. Stated ranges are recomputed: membership
+        (between/within inclusive, strictly between excludes the
+        ends), bounds stated high-to-low, span and midpoint, with
+        unit conversion. Correct ranges are counted, so the rate
+        is null when none was stated.
+        """
+        return ranges(store.list_traces(),
+                      agent_name=agent_name, tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
