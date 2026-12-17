@@ -23,6 +23,7 @@ import {
   type DateClaims,
   type QuoteIntegrity,
   type UnitConversions,
+  type Comparisons,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -90,6 +91,8 @@ export default function Home() {
     useState<QuoteIntegrity | null>(null);
   const [conversions, setConversions] =
     useState<UnitConversions | null>(null);
+  const [comparisons, setComparisons] =
+    useState<Comparisons | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -117,7 +120,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -147,6 +150,7 @@ export default function Home() {
       api.dateClaims(),
       api.quoteIntegrity(),
       api.unitConversions(),
+      api.comparisons(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -177,6 +181,7 @@ export default function Home() {
     setDateClaims(dc);
     setQuotes(qi);
     setConversions(uc);
+    setComparisons(cmp);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1264,6 +1269,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated unit conversions recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Comparisons">
+        <h2>Comparisons</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never how
+          they compare — “2 hours is shorter than 90 minutes” passes
+          when both numbers are grounded. Stated comparisons and
+          ratios (twice, N times, N% more) are recomputed.
+        </p>
+        {comparisons && comparisons.comparisons_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {comparisons.comparison_error_rate === null
+                  ? "—"
+                  : `${Math.round(comparisons.comparison_error_rate * 100)}% of stated comparisons are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({comparisons.total_errors}/{comparisons.comparisons_checked}{" "}
+                comparisons) · {comparisons.comparisons_correct} correct
+              </span>
+            </p>
+            {comparisons.worst_steps.length > 0 && (
+              <ul>
+                {comparisons.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated comparisons recorded yet.</p>
         )}
       </section>
 

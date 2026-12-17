@@ -102,7 +102,7 @@ def test_future_dated_run_age_clamps_to_zero():
 
 def test_endpoint_end_to_end():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.49.0"
+    assert client.get("/health").json()["version"] == "1.50.0"
     empty = client.get("/regression-tests/health").json()
     assert empty["verdict"] == "no_tests"
 
