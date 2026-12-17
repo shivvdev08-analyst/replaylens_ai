@@ -21,6 +21,7 @@ import {
   type PromptInjection,
   type Arithmetic,
   type DateClaims,
+  type QuoteIntegrity,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -84,6 +85,8 @@ export default function Home() {
     useState<Arithmetic | null>(null);
   const [dateClaims, setDateClaims] =
     useState<DateClaims | null>(null);
+  const [quotes, setQuotes] =
+    useState<QuoteIntegrity | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -111,7 +114,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -139,6 +142,7 @@ export default function Home() {
       api.promptInjection(),
       api.arithmetic(),
       api.dateClaims(),
+      api.quoteIntegrity(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -167,6 +171,7 @@ export default function Home() {
     setInjection(pi);
     setArithmetic(ar);
     setDateClaims(dc);
+    setQuotes(qi);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1166,6 +1171,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No checkable date claims recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Quote integrity">
+        <h2>Quote integrity</h2>
+        <p className="hint">
+          Quotation marks promise verbatim words. The judge checks word
+          overlap, not verbatim quotation, so a quote reworded from the
+          evidence — or invented in the evidence's vocabulary — can
+          still pass judging.
+        </p>
+        {quotes && quotes.quotes_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {quotes.quote_error_rate === null
+                  ? "—"
+                  : `${Math.round(quotes.quote_error_rate * 100)}% of quotes are not verbatim in any recorded source`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({quotes.total_errors}/{quotes.quotes_checked}{" "}
+                quotes) · {quotes.quotes_verbatim} verbatim
+              </span>
+            </p>
+            {quotes.worst_steps.length > 0 && (
+              <ul>
+                {quotes.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `“${e.quote}” — ${e.kind.replaceAll("_", " ")}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No quoted spans recorded yet.</p>
         )}
       </section>
 

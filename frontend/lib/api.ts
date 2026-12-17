@@ -501,6 +501,28 @@ export interface Arithmetic {
 
 export type DateClaims = Arithmetic;
 
+export interface QuoteIntegrity {
+  verdict: string; min_words: number;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_quotes: number;
+  quotes_checked: number; quotes_verbatim: number;
+  steps_with_errors: number; total_errors: number;
+  quote_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; quotes_checked: number; errors: number;
+    quote_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; quotes_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; quote: string;
+      best_source_word_overlap: number;
+      closest_source_preview: string | null; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -795,6 +817,8 @@ export const api = {
     request<PromptInjection>("/metrics/prompt-injection?limit=5"),
   arithmetic: () => request<Arithmetic>("/metrics/arithmetic?limit=5"),
   dateClaims: () => request<DateClaims>("/metrics/date-claims?limit=5"),
+  quoteIntegrity: () =>
+    request<QuoteIntegrity>("/metrics/quote-integrity?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
