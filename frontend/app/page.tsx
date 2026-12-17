@@ -22,6 +22,7 @@ import {
   type Arithmetic,
   type DateClaims,
   type QuoteIntegrity,
+  type UnitConversions,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -87,6 +88,8 @@ export default function Home() {
     useState<DateClaims | null>(null);
   const [quotes, setQuotes] =
     useState<QuoteIntegrity | null>(null);
+  const [conversions, setConversions] =
+    useState<UnitConversions | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -114,7 +117,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -143,6 +146,7 @@ export default function Home() {
       api.arithmetic(),
       api.dateClaims(),
       api.quoteIntegrity(),
+      api.unitConversions(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -172,6 +176,7 @@ export default function Home() {
     setArithmetic(ar);
     setDateClaims(dc);
     setQuotes(qi);
+    setConversions(uc);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1215,6 +1220,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No quoted spans recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Unit conversions">
+        <h2>Unit conversions</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never that
+          a conversion between them is right — “10 km, which is 5
+          miles” passes when both numbers are grounded. Stated
+          conversions are recomputed from exact factors.
+        </p>
+        {conversions && conversions.conversions_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {conversions.conversion_error_rate === null
+                  ? "—"
+                  : `${Math.round(conversions.conversion_error_rate * 100)}% of stated conversions are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({conversions.total_errors}/{conversions.conversions_checked}{" "}
+                conversions) · {conversions.conversions_correct} correct
+              </span>
+            </p>
+            {conversions.worst_steps.length > 0 && (
+              <ul>
+                {conversions.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated unit conversions recorded yet.</p>
         )}
       </section>
 

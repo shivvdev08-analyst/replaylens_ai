@@ -37,6 +37,7 @@ from .output_issues import output_issues
 from .arithmetic import arithmetic
 from .date_claims import date_claims
 from .quote_integrity import quote_integrity
+from .unit_conversions import unit_conversions
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -129,7 +130,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.48.0",
+        version="1.49.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -201,7 +202,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.48.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.49.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1094,6 +1095,30 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return quote_integrity(store.list_traces(),
                                agent_name=agent_name, tag=tag,
                                min_words=min_words, limit=limit)
+
+    @app.get("/metrics/unit-conversions")
+    def metrics_unit_conversions(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Unit conversions: grounded numbers, wrong conversion.
+
+        The judge checks that numbers appear in evidence, never that
+        a conversion between them is right, so "10 km, which is 5
+        miles" passes judging when both numbers are grounded.
+        Stated conversions (length, mass, volume, time, speed,
+        temperature) are recomputed from exact factors; tolerance
+        honours the decimals shown and widens for about/roughly/≈.
+        Correct conversions are counted, so the rate is null when
+        none was stated.
+        """
+        return unit_conversions(store.list_traces(),
+                                agent_name=agent_name, tag=tag,
+                                limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

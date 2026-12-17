@@ -523,6 +523,27 @@ export interface QuoteIntegrity {
   note: string;
 }
 
+export interface UnitConversions {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_conversions: number;
+  conversions_checked: number; conversions_correct: number;
+  steps_with_errors: number; total_errors: number;
+  conversion_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; conversions_checked: number;
+    errors: number; conversion_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; conversions_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; claimed: number;
+      expected: number | null; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -819,6 +840,8 @@ export const api = {
   dateClaims: () => request<DateClaims>("/metrics/date-claims?limit=5"),
   quoteIntegrity: () =>
     request<QuoteIntegrity>("/metrics/quote-integrity?limit=5"),
+  unitConversions: () =>
+    request<UnitConversions>("/metrics/unit-conversions?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

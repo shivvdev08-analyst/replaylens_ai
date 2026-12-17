@@ -1,4 +1,4 @@
-"""Quote-integrity audit (v1.48.0): quotes that are not verbatim."""
+"""Quote-integrity audit (v1.49.0): quotes that are not verbatim."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -114,7 +114,7 @@ def test_filters_and_min_words():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.48.0"
+    assert client.get("/health").json()["version"] == "1.49.0"
     res = client.get("/metrics/quote-integrity")
     assert res.status_code == 200
     body = res.json()
