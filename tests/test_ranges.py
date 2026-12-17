@@ -1,4 +1,4 @@
-"""Range audit (v1.53.0): grounded numbers, wrong interval."""
+"""Range audit (v1.54.0): grounded numbers, wrong interval."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -132,7 +132,7 @@ def test_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.53.0"
+    assert client.get("/health").json()["version"] == "1.54.0"
     res = client.get("/metrics/ranges")
     assert res.status_code == 200
     body = res.json()

@@ -1,4 +1,4 @@
-"""Aggregate audit (v1.53.0): grounded numbers, wrong summary."""
+"""Aggregate audit (v1.54.0): grounded numbers, wrong summary."""
 from fastapi.testclient import TestClient
 
 from app.aggregates import aggregates, extract_aggregates
@@ -129,7 +129,7 @@ def test_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.53.0"
+    assert client.get("/health").json()["version"] == "1.54.0"
     res = client.get("/metrics/aggregates")
     assert res.status_code == 200
     body = res.json()

@@ -27,6 +27,7 @@ import {
   type Ranges,
   type Aggregates,
   type Differences,
+  type Proportions,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -101,6 +102,8 @@ export default function Home() {
     useState<Aggregates | null>(null);
   const [differences, setDifferences] =
     useState<Differences | null>(null);
+  const [proportions, setProportions] =
+    useState<Proportions | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -128,7 +131,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -162,6 +165,7 @@ export default function Home() {
       api.ranges(),
       api.aggregates(),
       api.differences(),
+      api.proportions(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -196,6 +200,7 @@ export default function Home() {
     setRanges(rng);
     setAggregates(agg);
     setDifferences(dif);
+    setProportions(prop);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1460,6 +1465,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated differences recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Proportions">
+        <h2>Proportions</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never the
+          share they make — “3 out of 4 teams replied, which is
+          50%” passes when 50 is grounded. Stated proportions
+          (out-of/in counts, fractions) are recomputed as
+          part/whole.
+        </p>
+        {proportions && proportions.proportions_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {proportions.proportion_error_rate === null
+                  ? "—"
+                  : `${Math.round(proportions.proportion_error_rate * 100)}% of stated proportions are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({proportions.total_errors}/{proportions.proportions_checked}{" "}
+                proportions) · {proportions.proportions_correct} correct
+              </span>
+            </p>
+            {proportions.worst_steps.length > 0 && (
+              <ul>
+                {proportions.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated proportions recorded yet.</p>
         )}
       </section>
 
