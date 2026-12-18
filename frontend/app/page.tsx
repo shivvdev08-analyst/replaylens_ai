@@ -35,6 +35,7 @@ import {
   type Journeys,
   type Interest,
   type Pricing,
+  type Geometry,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -124,6 +125,8 @@ export default function Home() {
     useState<Interest | null>(null);
   const [pricing, setPricing] =
     useState<Pricing | null>(null);
+  const [geometry, setGeometry] =
+    useState<Geometry | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -151,7 +154,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -193,6 +196,7 @@ export default function Home() {
       api.journeys(),
       api.interest(),
       api.pricing(),
+      api.geometry(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -235,6 +239,7 @@ export default function Home() {
     setJourneys(jou);
     setInterest(intr);
     setPricing(pri);
+    setGeometry(geo);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1859,6 +1864,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated pricing claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Geometry">
+        <h2>Geometry</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          applies a geometry formula — “a rectangle 5 metres by 4
+          metres has an area of 25 square metres” passes when its
+          numbers are grounded. Stated area, perimeter and
+          circumference claims are recomputed.
+        </p>
+        {geometry && geometry.geometry_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {geometry.geometry_error_rate === null
+                  ? "—"
+                  : `${Math.round(geometry.geometry_error_rate * 100)}% of stated geometry claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({geometry.total_errors}/{geometry.geometry_claims_checked}{" "}
+                claims) · {geometry.geometry_claims_correct} correct
+              </span>
+            </p>
+            {geometry.worst_steps.length > 0 && (
+              <ul>
+                {geometry.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated geometry claims recorded yet.</p>
         )}
       </section>
 
