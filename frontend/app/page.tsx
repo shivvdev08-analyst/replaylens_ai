@@ -28,6 +28,7 @@ import {
   type Aggregates,
   type Differences,
   type Proportions,
+  type ListCounts,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -104,6 +105,8 @@ export default function Home() {
     useState<Differences | null>(null);
   const [proportions, setProportions] =
     useState<Proportions | null>(null);
+  const [listCounts, setListCounts] =
+    useState<ListCounts | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -131,7 +134,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -166,6 +169,7 @@ export default function Home() {
       api.aggregates(),
       api.differences(),
       api.proportions(),
+      api.listCounts(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -201,6 +205,7 @@ export default function Home() {
     setAggregates(agg);
     setDifferences(dif);
     setProportions(prop);
+    setListCounts(lc);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1510,6 +1515,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated proportions recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="List counts">
+        <h2>List counts</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          counts the list — “3 tiers: Basic, Standard, Premium and
+          Enterprise” passes when 3 is grounded. Stated counts are
+          recounted against their own enumeration, and numbered
+          lists are checked for skipped or repeated numbers.
+        </p>
+        {listCounts && listCounts.list_counts_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {listCounts.list_count_error_rate === null
+                  ? "—"
+                  : `${Math.round(listCounts.list_count_error_rate * 100)}% of stated list counts are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({listCounts.total_errors}/{listCounts.list_counts_checked}{" "}
+                lists) · {listCounts.list_counts_correct} correct
+              </span>
+            </p>
+            {listCounts.worst_steps.length > 0 && (
+              <ul>
+                {listCounts.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated list counts recorded yet.</p>
         )}
       </section>
 

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.54.0 full-stack application, built and runnable locally
+> **Honest status:** v1.55.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -128,6 +128,8 @@ FastAPI backend (app/main.py)
   │   (app/differences.py)        recomputed, direction included
   ├── Proportions (app/           stated part/whole share recomputed:
   │    proportions.py)            out-of/in counts, fractions, %
+  ├── List counts                 stated count recounted against its
+  │   (app/list_counts.py)        own list + numbering integrity
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -692,6 +694,23 @@ stars" are not counted); rounding to the claimed decimals is
 honoured, about/roughly widens tolerance, and dates, ratios, odds
 and spelled-out numbers are not parsed. The Next.js frontend shows
 a Proportions panel.
+
+**List-count audit:** the judge checks that an answer's numbers appear
+in the evidence, never counts the list the answer itself gives — so
+"There are 3 tiers: Basic, Standard, Premium and Enterprise" passes
+judging whenever 3 and the tier names are grounded, even though four
+tiers are listed. `GET /metrics/list-counts` extracts stated counts
+(digits or spelled out, "three steps") from output steps and recounts
+the inline enumeration or the bullet/numbered list that follows: a
+disagreement is `wrong_list_count`, and a numbered list starting at 1
+whose numbers skip or repeat is `numbering_error`. Correct lists are
+counted too, so `list_count_error_rate` is `null` — not zero — when
+no count was stated. Honest scope: approximate counts ("about 3
+options") and ranges are not counted, nested sub-items are not
+counted, a list starting above 1 may continue an earlier list and is
+not checked, and inline items are split on commas plus a final
+"and"/"or", so an item containing its own comma can be miscounted.
+The Next.js frontend shows a List counts panel.
 
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
@@ -1269,7 +1288,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.54.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.55.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

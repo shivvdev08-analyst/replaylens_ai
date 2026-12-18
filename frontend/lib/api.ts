@@ -644,6 +644,26 @@ export interface Proportions {
   note: string;
 }
 
+export interface ListCounts {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_list_counts: number;
+  list_counts_checked: number; list_counts_correct: number;
+  steps_with_errors: number; total_errors: number;
+  list_count_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; list_counts_checked: number;
+    errors: number; list_count_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; list_counts_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -951,6 +971,8 @@ export const api = {
     request<Differences>("/metrics/differences?limit=5"),
   proportions: () =>
     request<Proportions>("/metrics/proportions?limit=5"),
+  listCounts: () =>
+    request<ListCounts>("/metrics/list-counts?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
