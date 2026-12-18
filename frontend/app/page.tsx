@@ -32,6 +32,7 @@ import {
   type Superlatives,
   type Ratios,
   type ClockTimes,
+  type Journeys,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -115,6 +116,8 @@ export default function Home() {
   const [ratios, setRatios] = useState<Ratios | null>(null);
   const [clockTimes, setClockTimes] =
     useState<ClockTimes | null>(null);
+  const [journeys, setJourneys] =
+    useState<Journeys | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -142,7 +145,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -181,6 +184,7 @@ export default function Home() {
       api.superlatives(),
       api.ratios(),
       api.clockTimes(),
+      api.journeys(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -220,6 +224,7 @@ export default function Home() {
     setSuperlatives(sup);
     setRatios(rat);
     setClockTimes(clk);
+    setJourneys(jou);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1708,6 +1713,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated clock claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Journeys">
+        <h2>Journeys</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          divides distance by speed — “120 km at 40 km/h takes
+          2 hours” passes when its numbers are grounded. Stated
+          speed/distance/time claims are recomputed.
+        </p>
+        {journeys && journeys.journeys_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {journeys.journey_error_rate === null
+                  ? "—"
+                  : `${Math.round(journeys.journey_error_rate * 100)}% of stated journey claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({journeys.total_errors}/{journeys.journeys_checked}{" "}
+                claims) · {journeys.journeys_correct} correct
+              </span>
+            </p>
+            {journeys.worst_steps.length > 0 && (
+              <ul>
+                {journeys.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated journey claims recorded yet.</p>
         )}
       </section>
 
