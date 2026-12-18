@@ -36,6 +36,7 @@ import {
   type Interest,
   type Pricing,
   type Geometry,
+  type Probability,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -127,6 +128,8 @@ export default function Home() {
     useState<Pricing | null>(null);
   const [geometry, setGeometry] =
     useState<Geometry | null>(null);
+  const [probability, setProbability] =
+    useState<Probability | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -154,7 +157,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -197,6 +200,7 @@ export default function Home() {
       api.interest(),
       api.pricing(),
       api.geometry(),
+      api.probability(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -240,6 +244,7 @@ export default function Home() {
     setInterest(intr);
     setPricing(pri);
     setGeometry(geo);
+    setProbability(prob);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1911,6 +1916,54 @@ export default function Home() {
           <p className="empty">No stated geometry claims recorded yet.</p>
         )}
       </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Probability">
+        <h2>Probability</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          divides favourable by total outcomes — “3 favourable
+          outcomes out of 10, the probability is 40%” passes when
+          its numbers are grounded. Stated favourable/total,
+          complement, independent-both and mutually-exclusive-either
+          claims are recomputed.
+        </p>
+        {probability && probability.probability_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {probability.probability_error_rate === null
+                  ? "—"
+                  : `${Math.round(probability.probability_error_rate * 100)}% of stated probability claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({probability.total_errors}/{probability.probability_claims_checked}{" "}
+                claims) · {probability.probability_claims_correct} correct
+              </span>
+            </p>
+            {probability.worst_steps.length > 0 && (
+              <ul>
+                {probability.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated probability claims recorded yet.</p>
+        )}
+      </section>
+
+      
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
         <h2>Repeat-run flakiness</h2>
