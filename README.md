@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.63.0 full-stack application, built and runnable locally
+> **Honest status:** v1.64.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -147,6 +147,9 @@ FastAPI backend (app/main.py)
   ├── Probability                 stated favourable/total, complement,
   │   (app/probability.py)        independent-both, exclusive-either
   │                               recomputed
+  ├── Percentage change           stated from-to / increased-by /
+  │   (app/percentage_change.py)  more-less-than percent recomputed
+  │                               against the starting value
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -888,6 +891,29 @@ chance is 40%" is not counted, and conditional probability/Bayes,
 odds conversion and spelled-out numbers are not parsed.
 The Next.js frontend shows a Probability panel.
 
+**Percentage-change audit:** the judge checks that an answer's
+numbers appear in the evidence, never divides the change by the
+starting value — so "revenue grew from 80 to 100, a 20% increase"
+passes judging whenever 80, 100 and 20 are grounded, even though
+the increase is 25% (20 is the change over the *new* value, the
+classic wrong-base trap). `GET /metrics/percentage-change`
+extracts stated percentage-change claims from output steps —
+"from A to B, a X% increase", "increased by X% from A to B",
+"A is X% more/less than B" — and recomputes them as
+(new - old) / old (`wrong_percentage_change`). A claimed increase
+when the value fell (or the reverse) is `wrong_direction`; a
+percentage change from a zero base, or a decrease above 100%
+while the new value is still non-negative, is
+`impossible_percentage_change`. Rounding to the decimals shown is
+honoured and "about" gets a 5% tolerance. Correct claims are
+counted too, so `percentage_change_error_rate` is `null` — not
+zero — when none was stated. Honest scope: only explicit forms
+stating both values and the claimed percent are checked — a bare
+"sales rose 20%" is not counted, and percentage points,
+successive/compound changes, negative starting values and
+spelled-out numbers are not parsed.
+The Next.js frontend shows a Percentage change panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -1470,7 +1496,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.63.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.64.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

@@ -37,6 +37,7 @@ import {
   type Pricing,
   type Geometry,
   type Probability,
+  type PercentageChange,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -130,6 +131,8 @@ export default function Home() {
     useState<Geometry | null>(null);
   const [probability, setProbability] =
     useState<Probability | null>(null);
+  const [percentageChange, setPercentageChange] =
+    useState<PercentageChange | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -157,7 +160,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -201,6 +204,7 @@ export default function Home() {
       api.pricing(),
       api.geometry(),
       api.probability(),
+      api.percentageChange(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -245,6 +249,7 @@ export default function Home() {
     setPricing(pri);
     setGeometry(geo);
     setProbability(prob);
+    setPercentageChange(pctChg);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1960,6 +1965,52 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated probability claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Percentage change">
+        <h2>Percentage change</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          divides the change by the starting value — “grew from 80
+          to 100, a 20% increase” passes when its numbers are
+          grounded, even though the increase is 25%. Stated
+          from-to, increased-by and more/less-than claims are
+          recomputed against the starting value.
+        </p>
+        {percentageChange && percentageChange.percentage_change_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {percentageChange.percentage_change_error_rate === null
+                  ? "—"
+                  : `${Math.round(percentageChange.percentage_change_error_rate * 100)}% of stated percentage-change claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({percentageChange.total_errors}/{percentageChange.percentage_change_claims_checked}{" "}
+                claims) · {percentageChange.percentage_change_claims_correct} correct
+              </span>
+            </p>
+            {percentageChange.worst_steps.length > 0 && (
+              <ul>
+                {percentageChange.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated percentage-change claims recorded yet.</p>
         )}
       </section>
 
