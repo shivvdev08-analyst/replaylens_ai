@@ -33,6 +33,7 @@ import {
   type Ratios,
   type ClockTimes,
   type Journeys,
+  type Interest,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -118,6 +119,8 @@ export default function Home() {
     useState<ClockTimes | null>(null);
   const [journeys, setJourneys] =
     useState<Journeys | null>(null);
+  const [interest, setInterest] =
+    useState<Interest | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -145,7 +148,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -185,6 +188,7 @@ export default function Home() {
       api.ratios(),
       api.clockTimes(),
       api.journeys(),
+      api.interest(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -225,6 +229,7 @@ export default function Home() {
     setRatios(rat);
     setClockTimes(clk);
     setJourneys(jou);
+    setInterest(intr);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1758,6 +1763,52 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated journey claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Interest">
+        <h2>Interest</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          applies an interest formula — “simple interest on 10000
+          at 5% per year for 2 years is 800” passes when its
+          numbers are grounded. Stated simple/compound interest
+          and total amounts are recomputed.
+        </p>
+        {interest && interest.interest_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {interest.interest_error_rate === null
+                  ? "—"
+                  : `${Math.round(interest.interest_error_rate * 100)}% of stated interest claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({interest.total_errors}/{interest.interest_claims_checked}{" "}
+                claims) · {interest.interest_claims_correct} correct
+              </span>
+            </p>
+            {interest.worst_steps.length > 0 && (
+              <ul>
+                {interest.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated interest claims recorded yet.</p>
         )}
       </section>
 
