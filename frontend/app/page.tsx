@@ -29,6 +29,7 @@ import {
   type Differences,
   type Proportions,
   type ListCounts,
+  type Superlatives,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -107,6 +108,8 @@ export default function Home() {
     useState<Proportions | null>(null);
   const [listCounts, setListCounts] =
     useState<ListCounts | null>(null);
+  const [superlatives, setSuperlatives] =
+    useState<Superlatives | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -134,7 +137,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -170,6 +173,7 @@ export default function Home() {
       api.differences(),
       api.proportions(),
       api.listCounts(),
+      api.superlatives(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -206,6 +210,7 @@ export default function Home() {
     setDifferences(dif);
     setProportions(prop);
     setListCounts(lc);
+    setSuperlatives(sup);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1563,7 +1568,52 @@ export default function Home() {
         )}
       </section>
 
-<section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Superlatives">
+        <h2>Superlatives</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          orders them — “60 seats is the largest of 60, 100 and 40
+          seats” passes when the numbers are grounded. Stated
+          superlatives and ordinal rankings are recomputed against
+          the set the answer itself states.
+        </p>
+        {superlatives && superlatives.superlatives_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {superlatives.superlative_error_rate === null
+                  ? "—"
+                  : `${Math.round(superlatives.superlative_error_rate * 100)}% of stated superlatives are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({superlatives.total_errors}/{superlatives.superlatives_checked}{" "}
+                claims) · {superlatives.superlatives_correct} correct
+              </span>
+            </p>
+            {superlatives.worst_steps.length > 0 && (
+              <ul>
+                {superlatives.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated superlatives recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
         <h2>Repeat-run flakiness</h2>
         <p className="hint">
           Same agent, same question, run more than once — groups where
