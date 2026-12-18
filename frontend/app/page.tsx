@@ -31,6 +31,7 @@ import {
   type ListCounts,
   type Superlatives,
   type Ratios,
+  type ClockTimes,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -112,6 +113,8 @@ export default function Home() {
   const [superlatives, setSuperlatives] =
     useState<Superlatives | null>(null);
   const [ratios, setRatios] = useState<Ratios | null>(null);
+  const [clockTimes, setClockTimes] =
+    useState<ClockTimes | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -139,7 +142,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -177,6 +180,7 @@ export default function Home() {
       api.listCounts(),
       api.superlatives(),
       api.ratios(),
+      api.clockTimes(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -215,6 +219,7 @@ export default function Home() {
     setListCounts(lc);
     setSuperlatives(sup);
     setRatios(rat);
+    setClockTimes(clk);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1658,6 +1663,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated ratios recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Clock times">
+        <h2>Clock times</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          does clock arithmetic — “from 9:30 am to 11:15 am lasts
+          2 hours 15 minutes” passes when its numbers are grounded.
+          Stated durations, end times and 12h/24h conversions are
+          recomputed.
+        </p>
+        {clockTimes && clockTimes.clock_times_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {clockTimes.clock_time_error_rate === null
+                  ? "—"
+                  : `${Math.round(clockTimes.clock_time_error_rate * 100)}% of stated clock claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({clockTimes.total_errors}/{clockTimes.clock_times_checked}{" "}
+                claims) · {clockTimes.clock_times_correct} correct
+              </span>
+            </p>
+            {clockTimes.worst_steps.length > 0 && (
+              <ul>
+                {clockTimes.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated clock claims recorded yet.</p>
         )}
       </section>
 
