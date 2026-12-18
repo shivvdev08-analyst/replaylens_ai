@@ -90,4 +90,4 @@ def test_empty_and_version():
     client = _client()
     body = client.get("/tags").json()
     assert body["total_tags"] == 0 and body["tags"] == []
-    assert client.get("/health").json()["version"] == "1.60.0"
+    assert client.get("/health").json()["version"] == "1.61.0"

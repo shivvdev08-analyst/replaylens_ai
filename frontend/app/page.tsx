@@ -34,6 +34,7 @@ import {
   type ClockTimes,
   type Journeys,
   type Interest,
+  type Pricing,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -121,6 +122,8 @@ export default function Home() {
     useState<Journeys | null>(null);
   const [interest, setInterest] =
     useState<Interest | null>(null);
+  const [pricing, setPricing] =
+    useState<Pricing | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -148,7 +151,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -189,6 +192,7 @@ export default function Home() {
       api.clockTimes(),
       api.journeys(),
       api.interest(),
+      api.pricing(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -230,6 +234,7 @@ export default function Home() {
     setClockTimes(clk);
     setJourneys(jou);
     setInterest(intr);
+    setPricing(pri);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1809,6 +1814,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated interest claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Pricing">
+        <h2>Pricing</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          applies a percentage to a price — “a 20% discount on 1000
+          means you pay 850” passes when its numbers are grounded.
+          Stated discount/GST amounts and final prices are recomputed.
+        </p>
+        {pricing && pricing.pricing_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {pricing.pricing_error_rate === null
+                  ? "—"
+                  : `${Math.round(pricing.pricing_error_rate * 100)}% of stated pricing claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({pricing.total_errors}/{pricing.pricing_claims_checked}{" "}
+                claims) · {pricing.pricing_claims_correct} correct
+              </span>
+            </p>
+            {pricing.worst_steps.length > 0 && (
+              <ul>
+                {pricing.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated pricing claims recorded yet.</p>
         )}
       </section>
 

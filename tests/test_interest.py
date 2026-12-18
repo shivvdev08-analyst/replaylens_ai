@@ -1,4 +1,4 @@
-"""Interest audit (v1.60.0): grounded numbers, wrong interest maths."""
+"""Interest audit (v1.61.0): grounded numbers, wrong interest maths."""
 from fastapi.testclient import TestClient
 
 from app.interest import extract_interest, interest
@@ -128,7 +128,7 @@ def test_no_interest_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.60.0"
+    assert client.get("/health").json()["version"] == "1.61.0"
     created = client.post("/traces", json={
         "agent_name": "bank-agent", "input": "interest?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={
