@@ -30,6 +30,7 @@ import {
   type Proportions,
   type ListCounts,
   type Superlatives,
+  type Ratios,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -110,6 +111,7 @@ export default function Home() {
     useState<ListCounts | null>(null);
   const [superlatives, setSuperlatives] =
     useState<Superlatives | null>(null);
+  const [ratios, setRatios] = useState<Ratios | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -137,7 +139,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -174,6 +176,7 @@ export default function Home() {
       api.proportions(),
       api.listCounts(),
       api.superlatives(),
+      api.ratios(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -211,6 +214,7 @@ export default function Home() {
     setProportions(prop);
     setListCounts(lc);
     setSuperlatives(sup);
+    setRatios(rat);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -1610,6 +1614,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated superlatives recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Ratios">
+        <h2>Ratios</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          divides them — “the ratio of 30 boys to 10 girls is 2:1”
+          passes when the terms are grounded. Stated ratios and
+          ratio splits of a total are recomputed exactly.
+        </p>
+        {ratios && ratios.ratios_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {ratios.ratio_error_rate === null
+                  ? "—"
+                  : `${Math.round(ratios.ratio_error_rate * 100)}% of stated ratios are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({ratios.total_errors}/{ratios.ratios_checked}{" "}
+                claims) · {ratios.ratios_correct} correct
+              </span>
+            </p>
+            {ratios.worst_steps.length > 0 && (
+              <ul>
+                {ratios.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated ratios recorded yet.</p>
         )}
       </section>
 
