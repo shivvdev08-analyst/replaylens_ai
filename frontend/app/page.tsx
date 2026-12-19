@@ -43,6 +43,7 @@ import {
   type Mixtures,
   type Powers,
   type Logarithms,
+  type Combinatorics,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -148,6 +149,8 @@ export default function Home() {
     useState<Powers | null>(null);
   const [logarithms, setLogarithms] =
     useState<Logarithms | null>(null);
+  const [combinatorics, setCombinatorics] =
+    useState<Combinatorics | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -175,7 +178,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -225,6 +228,7 @@ export default function Home() {
       api.mixtures(),
       api.powers(),
       api.logarithms(),
+      api.combinatorics(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -275,6 +279,7 @@ export default function Home() {
     setMixtures(mix);
     setPowers(pow);
     setLogarithms(logs);
+    setCombinatorics(comb);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2264,6 +2269,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated logarithm claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Combinatorics">
+        <h2>Combinatorics</h2>
+        <p className="hint">
+          Grounded numbers, wrong counting maths — 5 factorial
+          is 120, not 100, 10 choose 3 is 120 (720 is 10P3,
+          where order matters), and 0! is 1. Stated factorial,
+          combination and permutation claims are recomputed
+          exactly.
+        </p>
+        {combinatorics && combinatorics.combinatorics_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {combinatorics.combinatorics_error_rate === null
+                  ? "—"
+                  : `${Math.round(combinatorics.combinatorics_error_rate * 100)}% of stated counting claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({combinatorics.total_errors}/{combinatorics.combinatorics_claims_checked}{" "}
+                claims) · {combinatorics.combinatorics_claims_correct} correct
+              </span>
+            </p>
+            {combinatorics.worst_steps.length > 0 && (
+              <ul>
+                {combinatorics.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated counting claims recorded yet.</p>
         )}
       </section>
 
