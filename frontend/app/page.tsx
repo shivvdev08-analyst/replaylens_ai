@@ -39,6 +39,7 @@ import {
   type Probability,
   type PercentageChange,
   type ProfitLoss,
+  type WorkTime,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -136,6 +137,8 @@ export default function Home() {
     useState<PercentageChange | null>(null);
   const [profitLoss, setProfitLoss] =
     useState<ProfitLoss | null>(null);
+  const [workTime, setWorkTime] =
+    useState<WorkTime | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -163,7 +166,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -209,6 +212,7 @@ export default function Home() {
       api.probability(),
       api.percentageChange(),
       api.profitLoss(),
+      api.workTime(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -255,6 +259,7 @@ export default function Home() {
     setProbability(prob);
     setPercentageChange(pctChg);
     setProfitLoss(profLoss);
+    setWorkTime(wrkTime);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2065,6 +2070,52 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated profit/loss claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Work and time">
+        <h2>Work &amp; time</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          adds work rates — “alone in 10 days and alone in 15 days,
+          together in 5 days” passes when its numbers are grounded,
+          even though rates add (1/10 + 1/15 = 1/6) and together
+          takes 6 days. Stated together, efficiency, percent-done
+          and worker-count claims are recomputed.
+        </p>
+        {workTime && workTime.work_time_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {workTime.work_time_error_rate === null
+                  ? "—"
+                  : `${Math.round(workTime.work_time_error_rate * 100)}% of stated work-and-time claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({workTime.total_errors}/{workTime.work_time_claims_checked}{" "}
+                claims) · {workTime.work_time_claims_correct} correct
+              </span>
+            </p>
+            {workTime.worst_steps.length > 0 && (
+              <ul>
+                {workTime.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated work-and-time claims recorded yet.</p>
         )}
       </section>
 

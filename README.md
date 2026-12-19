@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.65.0 full-stack application, built and runnable locally
+> **Honest status:** v1.66.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -150,6 +150,9 @@ FastAPI backend (app/main.py)
   ├── Percentage change           stated from-to / increased-by /
   │   (app/percentage_change.py)  more-less-than percent recomputed
   │                               against the starting value
+  ├── Work time (app/work_time.py) stated together/efficiency/
+  │                               percent-done/worker-count claims
+  │                               recomputed from work rates
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -937,6 +940,29 @@ profit is 20%" is not counted, and overheads, successive sales
 and spelled-out numbers are not parsed.
 The Next.js frontend shows a Profit & loss panel.
 
+**Work-and-time audit:** the judge checks that an answer's numbers
+appear in the evidence, never adds work rates — so "Asha can finish
+alone in 10 days and Ravi alone in 15 days, so together in 5 days"
+passes judging whenever its numbers are grounded, even though rates
+add (1/10 + 1/15 = 1/6 of the work per day) and together takes
+6 days. `GET /metrics/work-time` extracts stated work claims from
+output steps and recomputes the together time from two alone times
+(`wrong_together_time`), an efficiency percent (`wrong_efficiency_time`
+— 25% more efficient than a 10-day worker takes 8 days, not 7.5,
+because efficiency divides time), percent done/remaining after part
+of a job (`wrong_work_done`/`wrong_work_remaining`), and worker
+counts (`wrong_workers_time` — 10 workers in 6 days means 15 workers
+in 4 days, inverse proportion). Together slower than the fastest
+worker alone, or more than 100% done, is `impossible_work_time`.
+Times convert exactly between minutes/hours/days/weeks; rounding to
+the decimals shown is honoured and "about" gets a 5% tolerance.
+Correct claims are counted too, so `work_time_error_rate` is `null`
+— not zero — when none was stated. Honest scope: only explicit
+forms in one sentence are checked — a bare "together in 6 days" is
+not counted, and three or more named workers, joining/leaving
+midway and spelled-out numbers are not parsed.
+The Next.js frontend shows a Work & time panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -1519,7 +1545,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.65.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.66.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
