@@ -40,6 +40,7 @@ import {
   type PercentageChange,
   type ProfitLoss,
   type WorkTime,
+  type Mixtures,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -139,6 +140,8 @@ export default function Home() {
     useState<ProfitLoss | null>(null);
   const [workTime, setWorkTime] =
     useState<WorkTime | null>(null);
+  const [mixtures, setMixtures] =
+    useState<Mixtures | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -166,7 +169,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -213,6 +216,7 @@ export default function Home() {
       api.percentageChange(),
       api.profitLoss(),
       api.workTime(),
+      api.mixtures(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -260,6 +264,7 @@ export default function Home() {
     setPercentageChange(pctChg);
     setProfitLoss(profLoss);
     setWorkTime(wrkTime);
+    setMixtures(mix);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2116,6 +2121,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated work-and-time claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Mixtures">
+        <h2>Mixtures</h2>
+        <p className="hint">
+          Grounded volumes, wrong concentration maths — mixing two
+          solutions weights each percent by its volume, so 30 litres
+          at 10% plus 10 litres at 20% is 12.5%, not the plain
+          average 15%. Stated mixture, dilution, pure-addition and
+          solute-amount claims are recomputed.
+        </p>
+        {mixtures && mixtures.mixture_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {mixtures.mixture_error_rate === null
+                  ? "—"
+                  : `${Math.round(mixtures.mixture_error_rate * 100)}% of stated mixture claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({mixtures.total_errors}/{mixtures.mixture_claims_checked}{" "}
+                claims) · {mixtures.mixture_claims_correct} correct
+              </span>
+            </p>
+            {mixtures.worst_steps.length > 0 && (
+              <ul>
+                {mixtures.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated mixture claims recorded yet.</p>
         )}
       </section>
 

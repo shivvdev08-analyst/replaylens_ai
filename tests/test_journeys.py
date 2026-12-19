@@ -109,7 +109,7 @@ def test_no_journeys_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.66.0"
+    assert client.get("/health").json()["version"] == "1.67.0"
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "how long?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.66.0 full-stack application, built and runnable locally
+> **Honest status:** v1.67.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -153,6 +153,9 @@ FastAPI backend (app/main.py)
   ├── Work time (app/work_time.py) stated together/efficiency/
   │                               percent-done/worker-count claims
   │                               recomputed from work rates
+  ├── Mixtures (app/mixtures.py)  stated mixture/dilution/pure-
+  │                               addition/solute claims recomputed
+  │                               weighted by volume
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -963,6 +966,29 @@ not counted, and three or more named workers, joining/leaving
 midway and spelled-out numbers are not parsed.
 The Next.js frontend shows a Work & time panel.
 
+**Mixture audit:** the judge checks that an answer's numbers
+appear in the evidence, never weights a concentration by volume
+— so "mixing 30 litres of a 10% salt solution with 10 litres of
+a 20% salt solution gives a 15% salt solution" passes judging
+whenever its numbers are grounded, even though 15% is the plain
+average and the volume-weighted mixture is 12.5%.
+`GET /metrics/mixtures` extracts stated mixture claims from
+output steps and recomputes the mixed concentration
+(`wrong_mixture_concentration`), dilution by added water
+(`wrong_dilution` — 40 litres at 20% plus 10 litres of water is
+16%, not 10%), adding pure solute (`wrong_pure_addition`), and
+the solute amount in a solution (`wrong_solute_amount`). A
+mixture stronger than its strongest ingredient, or dilution that
+does not weaken, is `impossible_mixture`. Litres/millilitres and
+kilograms/grams convert exactly; rounding to the decimals shown
+is honoured and "about" gets a 5% tolerance. Correct claims are
+counted too, so `mixture_error_rate` is `null` — not zero — when
+none was stated. Honest scope: only explicit forms in one
+sentence are checked — a bare "the mixture is 15%" is not
+counted, and three or more ingredients, evaporation and
+spelled-out numbers are not parsed.
+The Next.js frontend shows a Mixtures panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -1545,7 +1571,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.66.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.67.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

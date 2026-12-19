@@ -73,7 +73,7 @@ def test_alerts_disabled_by_default_and_health_never_shows_url():
     client.post(f"/traces/{trace_id}/judge")
     assert calls == []
     health = client.get("/health").json()
-    assert health["alerts"] == "disabled" and health["version"] == "1.66.0"
+    assert health["alerts"] == "disabled" and health["version"] == "1.67.0"
 
     enabled = _client([])
     health = enabled.get("/health").json()
