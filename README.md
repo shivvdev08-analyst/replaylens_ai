@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.68.0 full-stack application, built and runnable locally
+> **Honest status:** v1.69.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -155,6 +155,8 @@ FastAPI backend (app/main.py)
   │                               recomputed from work rates
   ├── Powers (app/powers.py)      stated power/root claims
   │                               recomputed (2^10, sqrt, 5^0)
+  ├── Logarithms                  stated log/ln claims recomputed
+  │   (app/logarithms.py)         (log2(8)=3, ln(e)=1, log(1)=0)
   ├── Mixtures (app/mixtures.py)  stated mixture/dilution/pure-
   │                               addition/solute claims recomputed
   │                               weighted by volume
@@ -1007,8 +1009,30 @@ even root of a negative number claimed as real is
 Honest scope: only explicit forms stating base, exponent/root and
 claimed value are checked; a bare "the answer is 1024" is not
 counted, scientific notation is skipped rather than misread, and
-logarithms, complex roots and spelled-out numbers are not parsed.
+complex roots and spelled-out numbers are not parsed (logarithms have their own audit below).
 The Next.js frontend shows a Powers & roots panel.
+
+
+**Logarithms audit:** the judge checks that an answer's numbers
+appear in the evidence, never takes a logarithm — so "log base 2
+of 8 is 4" passes judging whenever 2, 8 and 4 are grounded, even
+though log2(8) is 3 (2^3 = 8; 4 would mean 2^4 = 16), and
+"log10(1000) is 2" passes the same way. `GET /metrics/logarithms`
+extracts stated logarithm claims ("log base B of X", "logarithm
+of X to base B", "log2(8)", "log_2(8)", "ln(e)") from output
+steps and recomputes them, including the classic traps: log of 1
+is 0 in every base, log of the base itself is 1, and a fraction
+below 1 gives a negative log ("log base 2 of 1/2 is -1"). Wrong
+values are `wrong_logarithm`; log of zero or a negative number,
+or base 1, 0 or negative claimed as real, is
+`impossible_logarithm`. Correct claims are counted too, so
+`logarithm_error_rate` is `null` — not zero — when none was
+stated. Honest scope: only explicit forms stating base, argument
+and claimed value are checked; a bare "the answer is 3" is not
+counted, bare `log(x)` with no base is skipped because school
+maths reads it as base 10 and programming as natural log, and
+spelled-out numbers and antilog claims are not parsed.
+The Next.js frontend shows a Logarithms panel.
 
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
@@ -1592,7 +1616,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.68.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.69.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

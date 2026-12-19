@@ -57,6 +57,7 @@ from .profit_loss import profit_loss
 from .work_time import work_time
 from .mixtures import mixtures
 from .powers import powers
+from .logarithms import logarithms
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -149,7 +150,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.68.0",
+        version="1.69.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -221,7 +222,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.68.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.69.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1579,6 +1580,28 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         """
         return powers(store.list_traces(),
                       agent_name=agent_name, tag=tag, limit=limit)
+
+    @app.get("/metrics/logarithms")
+    def metrics_logarithms(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Logarithms: grounded numbers, wrong log maths.
+
+        The judge checks that numbers appear in evidence, never
+        takes a logarithm, so "log base 2 of 8 is 4" passes
+        judging whenever its numbers are grounded -- log2(8) is
+        3. Stated log/ln claims are recomputed; log of zero or a
+        negative number and base 1 are impossible, and bare
+        log(x) is skipped as ambiguous. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return logarithms(store.list_traces(),
+                          agent_name=agent_name, tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
