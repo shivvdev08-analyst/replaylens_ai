@@ -44,6 +44,7 @@ import {
   type Powers,
   type Logarithms,
   type Combinatorics,
+  type Trigonometry,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -151,6 +152,8 @@ export default function Home() {
     useState<Logarithms | null>(null);
   const [combinatorics, setCombinatorics] =
     useState<Combinatorics | null>(null);
+  const [trigonometry, setTrigonometry] =
+    useState<Trigonometry | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -178,7 +181,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -229,6 +232,7 @@ export default function Home() {
       api.powers(),
       api.logarithms(),
       api.combinatorics(),
+      api.trigonometry(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -280,6 +284,7 @@ export default function Home() {
     setPowers(pow);
     setLogarithms(logs);
     setCombinatorics(comb);
+    setTrigonometry(trig);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2314,6 +2319,51 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated counting claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Trigonometry">
+        <h2>Trigonometry</h2>
+        <p className="hint">
+          Grounded numbers, wrong trig maths — sin 30 degrees
+          is 0.5, not 0.6, cos 90 degrees is 0, tan 45 degrees
+          is 1, and tan 90 degrees is undefined. Stated sin,
+          cos, tan, sec, csc and cot claims are recomputed;
+          angles must carry a unit.
+        </p>
+        {trigonometry && trigonometry.trigonometry_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {trigonometry.trigonometry_error_rate === null
+                  ? "—"
+                  : `${Math.round(trigonometry.trigonometry_error_rate * 100)}% of stated trig claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({trigonometry.total_errors}/{trigonometry.trigonometry_claims_checked}{" "}
+                claims) · {trigonometry.trigonometry_claims_correct} correct
+              </span>
+            </p>
+            {trigonometry.worst_steps.length > 0 && (
+              <ul>
+                {trigonometry.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated trig claims recorded yet.</p>
         )}
       </section>
 

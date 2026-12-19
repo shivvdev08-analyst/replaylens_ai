@@ -972,6 +972,27 @@ export interface Combinatorics {
   note: string;
 }
 
+export interface Trigonometry {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_trigonometry_claims: number;
+  trigonometry_claims_checked: number;
+  trigonometry_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  trigonometry_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; trigonometry_claims_checked: number;
+    errors: number; trigonometry_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; trigonometry_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -1311,6 +1332,8 @@ export const api = {
     request<Logarithms>("/metrics/logarithms?limit=5"),
   combinatorics: () =>
     request<Combinatorics>("/metrics/combinatorics?limit=5"),
+  trigonometry: () =>
+    request<Trigonometry>("/metrics/trigonometry?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
