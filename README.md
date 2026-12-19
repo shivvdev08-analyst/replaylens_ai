@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.67.0 full-stack application, built and runnable locally
+> **Honest status:** v1.68.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -153,6 +153,8 @@ FastAPI backend (app/main.py)
   ├── Work time (app/work_time.py) stated together/efficiency/
   │                               percent-done/worker-count claims
   │                               recomputed from work rates
+  ├── Powers (app/powers.py)      stated power/root claims
+  │                               recomputed (2^10, sqrt, 5^0)
   ├── Mixtures (app/mixtures.py)  stated mixture/dilution/pure-
   │                               addition/solute claims recomputed
   │                               weighted by volume
@@ -989,6 +991,25 @@ counted, and three or more ingredients, evaporation and
 spelled-out numbers are not parsed.
 The Next.js frontend shows a Mixtures panel.
 
+**Powers & roots audit:** the judge checks that an answer's numbers
+appear in the evidence, never raises a number to a power — so "2 to
+the power of 10 is 512" passes judging whenever 2, 10 and 512 are
+grounded, even though 2^10 is 1,024 (512 is 2^9), and "the square
+root of 144 is 13" passes the same way. `GET /metrics/powers`
+extracts stated power claims ("2^10 = …", "to the power of",
+squared/cubed, including zero and negative exponents) and root
+claims (square/cube/nth root, √/∛) from output steps and recomputes
+them: wrong values are `wrong_power`/`wrong_root`, and 0 to a
+negative power, 0^0, a fractional power of a negative base or an
+even root of a negative number claimed as real is
+`impossible_power`. Correct claims are counted too, so
+`power_error_rate` is `null` — not zero — when none was stated.
+Honest scope: only explicit forms stating base, exponent/root and
+claimed value are checked; a bare "the answer is 1024" is not
+counted, scientific notation is skipped rather than misread, and
+logarithms, complex roots and spelled-out numbers are not parsed.
+The Next.js frontend shows a Powers & roots panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -1571,7 +1592,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.67.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.68.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

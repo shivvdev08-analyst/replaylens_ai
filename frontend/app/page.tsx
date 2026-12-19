@@ -41,6 +41,7 @@ import {
   type ProfitLoss,
   type WorkTime,
   type Mixtures,
+  type Powers,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -142,6 +143,8 @@ export default function Home() {
     useState<WorkTime | null>(null);
   const [mixtures, setMixtures] =
     useState<Mixtures | null>(null);
+  const [powers, setPowers] =
+    useState<Powers | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -169,7 +172,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -217,6 +220,7 @@ export default function Home() {
       api.profitLoss(),
       api.workTime(),
       api.mixtures(),
+      api.powers(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -265,6 +269,7 @@ export default function Home() {
     setProfitLoss(profLoss);
     setWorkTime(wrkTime);
     setMixtures(mix);
+    setPowers(pow);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2166,6 +2171,50 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated mixture claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Powers and roots">
+        <h2>Powers &amp; roots</h2>
+        <p className="hint">
+          Grounded numbers, wrong exponent maths — 2 to the power
+          of 10 is 1,024, not 512 (that is 2^9), and the square
+          root of 144 is 12, not 13. Stated power, squared/cubed
+          and root claims are recomputed.
+        </p>
+        {powers && powers.power_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {powers.power_error_rate === null
+                  ? "—"
+                  : `${Math.round(powers.power_error_rate * 100)}% of stated power/root claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({powers.total_errors}/{powers.power_claims_checked}{" "}
+                claims) · {powers.power_claims_correct} correct
+              </span>
+            </p>
+            {powers.worst_steps.length > 0 && (
+              <ul>
+                {powers.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated power/root claims recorded yet.</p>
         )}
       </section>
 

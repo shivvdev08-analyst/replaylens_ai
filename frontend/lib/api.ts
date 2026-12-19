@@ -908,6 +908,27 @@ export interface Mixtures {
   note: string;
 }
 
+export interface Powers {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_power_claims: number;
+  power_claims_checked: number;
+  power_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  power_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; power_claims_checked: number;
+    errors: number; power_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; power_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -1241,6 +1262,8 @@ export const api = {
     request<WorkTime>("/metrics/work-time?limit=5"),
   mixtures: () =>
     request<Mixtures>("/metrics/mixtures?limit=5"),
+  powers: () =>
+    request<Powers>("/metrics/powers?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
