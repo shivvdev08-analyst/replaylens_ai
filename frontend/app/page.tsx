@@ -38,6 +38,7 @@ import {
   type Geometry,
   type Probability,
   type PercentageChange,
+  type ProfitLoss,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -133,6 +134,8 @@ export default function Home() {
     useState<Probability | null>(null);
   const [percentageChange, setPercentageChange] =
     useState<PercentageChange | null>(null);
+  const [profitLoss, setProfitLoss] =
+    useState<ProfitLoss | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -160,7 +163,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -205,6 +208,7 @@ export default function Home() {
       api.geometry(),
       api.probability(),
       api.percentageChange(),
+      api.profitLoss(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -250,6 +254,7 @@ export default function Home() {
     setGeometry(geo);
     setProbability(prob);
     setPercentageChange(pctChg);
+    setProfitLoss(profLoss);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2015,6 +2020,53 @@ export default function Home() {
       </section>
 
       
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Profit and loss">
+        <h2>Profit &amp; loss</h2>
+        <p className="hint">
+          The judge checks that numbers appear in evidence, never
+          subtracts cost from selling price — “bought for 800 and
+          sold for 1000, so the profit is 20%” passes when its
+          numbers are grounded, even though the profit percent is
+          25% and 20% is the margin. Stated profit/loss amount and
+          percent, margin and markup claims are recomputed.
+        </p>
+        {profitLoss && profitLoss.profit_loss_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {profitLoss.profit_loss_error_rate === null
+                  ? "—"
+                  : `${Math.round(profitLoss.profit_loss_error_rate * 100)}% of stated profit/loss claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({profitLoss.total_errors}/{profitLoss.profit_loss_claims_checked}{" "}
+                claims) · {profitLoss.profit_loss_claims_correct} correct
+              </span>
+            </p>
+            {profitLoss.worst_steps.length > 0 && (
+              <ul>
+                {profitLoss.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated profit/loss claims recorded yet.</p>
+        )}
+      </section>
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Repeat-run flakiness">
         <h2>Repeat-run flakiness</h2>
