@@ -48,6 +48,8 @@ import {
   type Variance,
   type Correlation,
   type Bayes,
+  type Sequences,
+  type Classification,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -163,6 +165,10 @@ export default function Home() {
     useState<Correlation | null>(null);
   const [bayes, setBayes] =
     useState<Bayes | null>(null);
+  const [sequences, setSequences] =
+    useState<Sequences | null>(null);
+  const [classification, setClassification] =
+    useState<Classification | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -190,7 +196,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -245,6 +251,8 @@ export default function Home() {
       api.variance(),
       api.correlation(),
       api.bayes(),
+      api.sequences(),
+      api.classification(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -300,6 +308,8 @@ export default function Home() {
     setVariance(varc);
     setCorrelation(corr);
     setBayes(bay);
+    setSequences(seq);
+    setClassification(cls);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -931,7 +941,7 @@ export default function Home() {
       </section>
 
       <section className="panel" style={{ marginBottom: 18 }} aria-label="Step sequence">
-        <h2>Step sequence (replay order)</h2>
+        <h2>Step sequences (replay order)</h2>
         <p className="hint">
           Replay only helps if the recorded order is believable — an
           answer before its prompt, work after the final answer, or
@@ -2518,6 +2528,96 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated Bayes claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Sequences">
+        <h2>Sequences</h2>
+        <p className="hint">
+          Grounded numbers, wrong AP/GP maths — for first
+          term 2 and common difference 3, the 10th term is
+          2 + 9×3 = 29, not 32 (term n is n−1 steps from
+          the first term). Stated nth-term and series-sum
+          claims are recomputed.
+        </p>
+        {sequences && sequences.sequence_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {sequences.sequence_error_rate === null
+                  ? "—"
+                  : `${Math.round(sequences.sequence_error_rate * 100)}% of stated Sequences claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({sequences.total_errors}/{sequences.sequence_claims_checked}{" "}
+                claims) · {sequences.sequence_claims_correct} correct
+              </span>
+            </p>
+            {sequences.worst_steps.length > 0 && (
+              <ul>
+                {sequences.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated Sequences claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Classification metrics">
+        <h2>Classification metrics</h2>
+        <p className="hint">
+          Grounded numbers, wrong metric maths — with TP = 80,
+          FP = 20 and FN = 40, precision is TP/(TP+FP) = 0.8;
+          0.67 is the recall. Stated precision/recall/
+          specificity/accuracy/F1 claims are recomputed from
+          the confusion counts stated with them.
+        </p>
+        {classification && classification.classification_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {classification.classification_error_rate === null
+                  ? "—"
+                  : `${Math.round(classification.classification_error_rate * 100)}% of stated classification-metric claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({classification.total_errors}/{classification.classification_claims_checked}{" "}
+                claims) · {classification.classification_claims_correct} correct
+              </span>
+            </p>
+            {classification.worst_steps.length > 0 && (
+              <ul>
+                {classification.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated classification-metric claims recorded yet.</p>
         )}
       </section>
 

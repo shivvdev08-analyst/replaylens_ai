@@ -1056,6 +1056,48 @@ export interface Bayes {
   note: string;
 }
 
+export interface Classification {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_classification_claims: number;
+  classification_claims_checked: number;
+  classification_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  classification_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; classification_claims_checked: number;
+    errors: number; classification_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; classification_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
+export interface Sequences {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_sequence_claims: number;
+  sequence_claims_checked: number;
+  sequence_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  sequence_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; sequence_claims_checked: number;
+    errors: number; sequence_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; sequence_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface RegressionHealth {
   verdict: string; stale_days: number; tests: number;
   never_run: number; failing: number; stale: number; healthy: number;
@@ -1403,6 +1445,10 @@ export const api = {
     request<Correlation>("/metrics/correlation?limit=5"),
   bayes: () =>
     request<Bayes>("/metrics/bayes?limit=5"),
+  sequences: () =>
+    request<Sequences>("/metrics/sequences?limit=5"),
+  classification: () =>
+    request<Classification>("/metrics/classification?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

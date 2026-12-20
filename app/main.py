@@ -63,6 +63,8 @@ from .trigonometry import trigonometry
 from .variance import variance
 from .correlation import correlation
 from .bayes import bayes
+from .sequences import sequences
+from .classification import classification
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -155,7 +157,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.74.0",
+        version="1.76.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -227,7 +229,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.74.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.76.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1740,6 +1742,61 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return bayes(store.list_traces(),
                      agent_name=agent_name, tag=tag,
                      limit=limit)
+
+    @app.get("/metrics/sequences")
+    def metrics_sequences(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Sequences: grounded numbers, wrong AP/GP maths.
+
+        The judge checks that numbers appear in evidence, never
+        applies a sequence formula, so for an arithmetic
+        progression with first term 2 and common difference 3,
+        "the 10th term is 32" passes judging whenever its
+        numbers are grounded -- it is 2 + 9*3 = 29, not
+        2 + 10*3. Stated nth terms and series sums of
+        arithmetic/geometric progressions (stated parameters
+        or a listed sequence) and GP sums to infinity are
+        recomputed; a GP sum to infinity with |ratio| >= 1
+        diverges. Correct claims are counted, so the rate is
+        null when none was stated.
+        """
+        return sequences(store.list_traces(),
+                         agent_name=agent_name, tag=tag,
+                         limit=limit)
+
+    @app.get("/metrics/classification")
+    def metrics_classification(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Classification: grounded numbers, wrong metric maths.
+
+        The judge checks that numbers appear in evidence, never
+        divides one count by another, so with TP = 80, FP = 20
+        and FN = 40, "the precision is 0.67" passes judging
+        whenever its numbers are grounded -- precision is
+        TP/(TP+FP) = 0.8; 0.67 is the recall. Stated
+        precision/recall/specificity/accuracy/F1 claims are
+        recomputed from the confusion counts stated with them
+        (F1 also from stated precision + recall, as the
+        harmonic mean); a zero denominator is undefined and a
+        metric outside 0% to 100% is impossible. Correct
+        claims are counted, so the rate is null when none was
+        stated.
+        """
+        return classification(store.list_traces(),
+                              agent_name=agent_name, tag=tag,
+                              limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
