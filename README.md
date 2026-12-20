@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.73.0 full-stack application, built and runnable locally
+> **Honest status:** v1.74.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -165,6 +165,8 @@ FastAPI backend (app/main.py)
   │                               claims recomputed (pop. var. = 4)
   ├── Correlation                 stated covariance/correlation/r²
   │   (app/correlation.py)        claims recomputed (y=2x, r = 1)
+  ├── Bayes (app/bayes.py)        stated posterior claims recomputed
+  │                               (99% sensitivity ≠ 99% posterior)
   ├── Mixtures (app/mixtures.py)  stated mixture/dilution/pure-
   │                               addition/solute claims recomputed
   │                               weighted by volume
@@ -1138,6 +1140,28 @@ value are checked; unequal-length series are not counted, and
 Spearman/Kendall rank correlation and spelled-out numbers are
 not parsed. The Next.js frontend shows a Correlation panel.
 
+**Bayes audit:** the judge checks that an answer's numbers appear in
+the evidence, never applies Bayes' theorem — so with prevalence 1%,
+sensitivity 99% and a 5% false positive rate, "the probability of
+disease given a positive test is 99%" passes judging whenever those
+numbers are grounded, even though the posterior is
+0.99×0.01 / (0.99×0.01 + 0.05×0.99) = 16.7%. Confusing
+P(positive | disease) with P(disease | positive) is the base-rate
+fallacy. `GET /metrics/bayes` extracts stated posterior claims from
+output steps and recomputes them: P(A|B) from stated P(B|A), P(A)
+and P(B), the medical prevalence/sensitivity/false-positive-rate
+(or specificity) form, and prior probability + likelihood ratio
+(`wrong_posterior`); conditioning on an impossible event
+(P(B) = 0) is `undefined_posterior`, and a probability outside
+0%–100% is `impossible_probability`. Percent and decimal forms are
+both read, rounding to the stated places is honoured and "about"
+gets 5% tolerance. Correct claims are counted too, so
+`bayes_error_rate` is `null` — not zero — when none was stated.
+Honest scope: only explicit forms stating every input before the
+claimed posterior in one sentence are checked; multi-hypothesis
+Bayes and spelled-out numbers are not parsed. The Next.js frontend
+shows a Bayes panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -1720,7 +1744,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.73.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.74.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

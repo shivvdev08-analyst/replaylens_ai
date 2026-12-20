@@ -47,6 +47,7 @@ import {
   type Trigonometry,
   type Variance,
   type Correlation,
+  type Bayes,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -160,6 +161,8 @@ export default function Home() {
     useState<Variance | null>(null);
   const [correlation, setCorrelation] =
     useState<Correlation | null>(null);
+  const [bayes, setBayes] =
+    useState<Bayes | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -187,7 +190,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -241,6 +244,7 @@ export default function Home() {
       api.trigonometry(),
       api.variance(),
       api.correlation(),
+      api.bayes(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -295,6 +299,7 @@ export default function Home() {
     setTrigonometry(trig);
     setVariance(varc);
     setCorrelation(corr);
+    setBayes(bay);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2467,6 +2472,52 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated correlation claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Bayes">
+        <h2>Bayes</h2>
+        <p className="hint">
+          Grounded numbers, wrong posterior maths — with
+          prevalence 1%, sensitivity 99% and a 5% false
+          positive rate, the probability of disease given a
+          positive test is 16.7%, not 99% (sensitivity is
+          P(positive | disease), not the other way round).
+          Stated posterior claims are recomputed.
+        </p>
+        {bayes && bayes.bayes_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {bayes.bayes_error_rate === null
+                  ? "—"
+                  : `${Math.round(bayes.bayes_error_rate * 100)}% of stated Bayes claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({bayes.total_errors}/{bayes.bayes_claims_checked}{" "}
+                claims) · {bayes.bayes_claims_correct} correct
+              </span>
+            </p>
+            {bayes.worst_steps.length > 0 && (
+              <ul>
+                {bayes.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated Bayes claims recorded yet.</p>
         )}
       </section>
 

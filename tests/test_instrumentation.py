@@ -102,4 +102,4 @@ def test_endpoint_and_version():
     assert body["gaps"]["traces_with_unevidenced_output"][0][
         "trace_id"] == created["id"]
     assert client.get("/metrics/instrumentation?limit=0").status_code == 422
-    assert client.get("/health").json()["version"] == "1.73.0"
+    assert client.get("/health").json()["version"] == "1.74.0"
