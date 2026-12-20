@@ -65,6 +65,9 @@ from .correlation import correlation
 from .bayes import bayes
 from .sequences import sequences
 from .classification import classification
+from .regression_metrics import regression_metrics
+from .vector_similarity import vector_similarity
+from .entropy import entropy
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -157,7 +160,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.76.0",
+        version="1.79.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -229,7 +232,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.76.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.79.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1797,6 +1800,85 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return classification(store.list_traces(),
                               agent_name=agent_name, tag=tag,
                               limit=limit)
+
+    @app.get("/metrics/regression-metrics")
+    def metrics_regression_metrics(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Regression metrics: grounded numbers, wrong error maths.
+
+        The judge checks that numbers appear in evidence, never
+        squares or averages errors, so with errors 2, -1 and 3,
+        "the RMSE is 2.0" passes judging whenever its numbers
+        are grounded -- 2 is the MAE; RMSE is sqrt((4+1+9)/3)
+        = 2.16. Stated MAE/MSE/RMSE/R-squared claims are
+        recomputed from the errors (or actual + predicted
+        values) stated with them, RMSE also from a stated MSE;
+        R-squared above 1 is impossible and undefined when
+        every actual value is identical. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return regression_metrics(store.list_traces(),
+                                  agent_name=agent_name, tag=tag,
+                                  limit=limit)
+
+    @app.get("/metrics/vector-similarity")
+    def metrics_vector_similarity(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Vector similarity: grounded numbers, wrong embedding maths.
+
+        The judge checks that numbers appear in evidence, never
+        multiplies components, so with a = [1, 0] and b = [1, 1],
+        "the cosine similarity is 1.0" passes judging whenever
+        its numbers are grounded -- cosine is dot/(|a||b|) =
+        0.707; 1 is the dot product. Stated cosine/dot/
+        magnitude/Euclidean-distance claims are recomputed from
+        the bracketed vectors stated with them; cosine outside
+        -1..1 is impossible and undefined for a zero vector.
+        Correct claims are counted, so the rate is null when
+        none was stated.
+        """
+        return vector_similarity(store.list_traces(),
+                                 agent_name=agent_name, tag=tag,
+                                 limit=limit)
+
+    @app.get("/metrics/entropy")
+    def metrics_entropy(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Entropy: grounded numbers, wrong uncertainty maths.
+
+        The judge checks that numbers appear in evidence, never
+        takes a logarithm, so with the distribution [0.5, 0.5],
+        "the entropy is 0.5 bits" passes judging whenever its
+        numbers are grounded -- a fair coin carries exactly
+        1 bit. Stated entropy/cross-entropy/perplexity claims
+        are recomputed from the bracketed distribution(s)
+        stated with them; probabilities must sum to 1,
+        cross-entropy is infinite when q assigns 0 to a
+        possible outcome, and perplexity is never below 1.
+        Correct claims are counted, so the rate is null when
+        none was stated.
+        """
+        return entropy(store.list_traces(),
+                       agent_name=agent_name, tag=tag,
+                       limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

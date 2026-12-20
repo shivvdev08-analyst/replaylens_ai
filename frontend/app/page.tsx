@@ -50,6 +50,9 @@ import {
   type Bayes,
   type Sequences,
   type Classification,
+  type RegressionMetrics,
+  type VectorSimilarity,
+  type Entropy,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -169,6 +172,12 @@ export default function Home() {
     useState<Sequences | null>(null);
   const [classification, setClassification] =
     useState<Classification | null>(null);
+  const [regressionMetrics, setRegressionMetrics] =
+    useState<RegressionMetrics | null>(null);
+  const [vectorSimilarity, setVectorSimilarity] =
+    useState<VectorSimilarity | null>(null);
+  const [entropy, setEntropy] =
+    useState<Entropy | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -196,7 +205,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -253,6 +262,9 @@ export default function Home() {
       api.bayes(),
       api.sequences(),
       api.classification(),
+      api.regressionMetrics(),
+      api.vectorSimilarity(),
+      api.entropy(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -310,6 +322,9 @@ export default function Home() {
     setBayes(bay);
     setSequences(seq);
     setClassification(cls);
+    setRegressionMetrics(regM);
+    setVectorSimilarity(vecSim);
+    setEntropy(ent);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2618,6 +2633,141 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated classification-metric claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Regression metrics">
+        <h2>Regression metrics</h2>
+        <p className="hint">
+          Grounded numbers, wrong error maths — with errors
+          2, -1 and 3, MAE is 2 but RMSE is sqrt((4+1+9)/3)
+          = 2.16. Stated MAE/MSE/RMSE/R-squared claims are
+          recomputed from the errors (or actual and predicted
+          values) stated with them.
+        </p>
+        {regressionMetrics && regressionMetrics.regression_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {regressionMetrics.regression_error_rate === null
+                  ? "—"
+                  : `${Math.round(regressionMetrics.regression_error_rate * 100)}% of stated regression-metric claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({regressionMetrics.total_errors}/{regressionMetrics.regression_claims_checked}{" "}
+                claims) · {regressionMetrics.regression_claims_correct} correct
+              </span>
+            </p>
+            {regressionMetrics.worst_steps.length > 0 && (
+              <ul>
+                {regressionMetrics.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated regression-metric claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Vector similarity">
+        <h2>Vector similarity</h2>
+        <p className="hint">
+          Grounded numbers, wrong embedding maths — for
+          a = [1, 0] and b = [1, 1] the dot product is 1 but
+          cosine similarity is 1/sqrt(2) = 0.71. Stated
+          cosine/dot/magnitude/Euclidean-distance claims are
+          recomputed from the vectors stated with them.
+        </p>
+        {vectorSimilarity && vectorSimilarity.vector_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {vectorSimilarity.vector_error_rate === null
+                  ? "—"
+                  : `${Math.round(vectorSimilarity.vector_error_rate * 100)}% of stated vector claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({vectorSimilarity.total_errors}/{vectorSimilarity.vector_claims_checked}{" "}
+                claims) · {vectorSimilarity.vector_claims_correct} correct
+              </span>
+            </p>
+            {vectorSimilarity.worst_steps.length > 0 && (
+              <ul>
+                {vectorSimilarity.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated vector claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Entropy">
+        <h2>Entropy</h2>
+        <p className="hint">
+          Grounded numbers, wrong uncertainty maths — a fair
+          coin [0.5, 0.5] has entropy exactly 1 bit, not 0.5,
+          and perplexity 2. Stated entropy/cross-entropy/
+          perplexity claims are recomputed from the
+          distribution stated with them.
+        </p>
+        {entropy && entropy.entropy_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {entropy.entropy_error_rate === null
+                  ? "—"
+                  : `${Math.round(entropy.entropy_error_rate * 100)}% of stated entropy claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({entropy.total_errors}/{entropy.entropy_claims_checked}{" "}
+                claims) · {entropy.entropy_claims_correct} correct
+              </span>
+            </p>
+            {entropy.worst_steps.length > 0 && (
+              <ul>
+                {entropy.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated entropy claims recorded yet.</p>
         )}
       </section>
 
