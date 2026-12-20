@@ -60,6 +60,8 @@ from .powers import powers
 from .logarithms import logarithms
 from .combinatorics import combinatorics
 from .trigonometry import trigonometry
+from .variance import variance
+from .correlation import correlation
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -152,7 +154,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.71.0",
+        version="1.73.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -224,7 +226,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.71.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.73.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1654,6 +1656,61 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return trigonometry(store.list_traces(),
                             agent_name=agent_name, tag=tag,
                             limit=limit)
+
+
+    @app.get("/metrics/variance")
+    def metrics_variance(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Variance: grounded numbers, wrong spread maths.
+
+        The judge checks that numbers appear in evidence, never
+        squares a deviation, so "population variance of 2, 4, 4,
+        4, 5, 5, 7 and 9 is 5" passes judging whenever its
+        numbers are grounded -- it is 4 (sample 4.571429), its
+        population standard deviation is 2, and the z-score of
+        70 with mean 50 and standard deviation 10 is 2, not 3.
+        Stated population/sample variance and standard
+        deviation, the variance <-> standard-deviation relation
+        and z-scores are recomputed; an unqualified variance is
+        accepted under either convention. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return variance(store.list_traces(),
+                        agent_name=agent_name, tag=tag,
+                        limit=limit)
+
+    @app.get("/metrics/correlation")
+    def metrics_correlation(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Correlation: grounded numbers, wrong relationship maths.
+
+        The judge checks that numbers appear in evidence, never
+        multiplies deviations, so "correlation between x values
+        1, 2, 3, 4 and y values 2, 4, 6, 8 is 0.9" passes
+        judging whenever its numbers are grounded -- y = 2x
+        exactly, so it is 1, and population covariance is 2.5
+        (sample 3.333333). Stated Pearson correlation and
+        population/sample covariance of two series, r from
+        covariance and both standard deviations, and r-squared
+        are recomputed; a constant series has undefined
+        correlation and |r| > 1 is impossible. Correct claims
+        are counted, so the rate is null when none was stated.
+        """
+        return correlation(store.list_traces(),
+                           agent_name=agent_name, tag=tag,
+                           limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
