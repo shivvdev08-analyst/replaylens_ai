@@ -103,4 +103,4 @@ def test_empty_and_unjudged_are_zero_not_invented():
         "type": "output", "content": "Refund within 90 days.",
         "evidence_chunks": EVIDENCE})  # recorded, never judged
     assert client.get("/failures").json()["total_clusters"] == 0
-    assert client.get("/health").json()["version"] == "1.88.0"
+    assert client.get("/health").json()["version"] == "1.89.0"

@@ -110,4 +110,4 @@ def test_empty_suite_is_not_passed():
     body = client.post("/regression-tests/run-all", json={}).json()
     assert body["status"] == "empty" and body["suite_passed"] is False
     assert body["total_selected"] == 0 and body["pass_rate"] is None
-    assert client.get("/health").json()["version"] == "1.88.0"
+    assert client.get("/health").json()["version"] == "1.89.0"
