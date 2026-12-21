@@ -1,4 +1,4 @@
-"""Attention audit (v1.85.0): grounded, wrong attention."""
+"""Attention audit (v1.86.0): grounded, wrong attention."""
 from fastapi.testclient import TestClient
 
 from app.attention import attention, extract_attention
@@ -153,7 +153,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.85.0")
+        "1.86.0")
     trace = client.post("/traces", json={
         "agent_name": "attention-demo",
         "input": REQUEST}).json()

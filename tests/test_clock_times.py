@@ -135,7 +135,7 @@ def test_no_clock_times_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.85.0"
+    assert client.get("/health").json()["version"] == "1.86.0"
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "when?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={
