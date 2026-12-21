@@ -1140,6 +1140,48 @@ export interface Entropy {
   note: string;
 }
 
+export interface KlDivergence {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_kl_claims: number;
+  kl_claims_checked: number;
+  kl_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  kl_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; kl_claims_checked: number;
+    errors: number; kl_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; kl_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
+export interface JensenShannon {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_js_claims: number;
+  js_claims_checked: number;
+  js_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  js_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; js_claims_checked: number;
+    errors: number; js_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; js_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -1518,6 +1560,10 @@ export const api = {
     request<VectorSimilarity>("/metrics/vector-similarity?limit=5"),
   entropy: () =>
     request<Entropy>("/metrics/entropy?limit=5"),
+  klDivergence: () =>
+    request<KlDivergence>("/metrics/kl-divergence?limit=5"),
+  jensenShannon: () =>
+    request<JensenShannon>("/metrics/jensen-shannon?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

@@ -68,6 +68,8 @@ from .classification import classification
 from .regression_metrics import regression_metrics
 from .vector_similarity import vector_similarity
 from .entropy import entropy
+from .kl_divergence import kl_divergence
+from .jensen_shannon import jensen_shannon
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -160,7 +162,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.79.0",
+        version="1.81.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -232,7 +234,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.79.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.81.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1879,6 +1881,60 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return entropy(store.list_traces(),
                        agent_name=agent_name, tag=tag,
                        limit=limit)
+
+    @app.get("/metrics/kl-divergence")
+    def metrics_kl_divergence(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """KL divergence: grounded numbers, wrong divergence.
+
+        The judge checks that numbers appear in evidence, never
+        takes a logarithm or a ratio, so with p = [0.5, 0.5]
+        and q = [0.9, 0.1], "the KL divergence is 0.5 bits"
+        passes judging whenever its numbers are grounded --
+        D_KL(p || q) is about 0.737 bits. Stated KL claims are
+        recomputed from the two bracketed distributions stated
+        with them; KL is not symmetric (the reverse is about
+        0.531 bits), never negative, 0 only when p = q, and
+        infinite when q assigns 0 to a possible outcome.
+        Correct claims are counted, so the rate is null when
+        none was stated.
+        """
+        return kl_divergence(store.list_traces(),
+                             agent_name=agent_name, tag=tag,
+                             limit=limit)
+
+    @app.get("/metrics/jensen-shannon")
+    def metrics_jensen_shannon(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Jensen-Shannon: grounded numbers, wrong divergence.
+
+        The judge checks that numbers appear in evidence, never
+        averages distributions or takes a logarithm, so with
+        p = [0.5, 0.5] and q = [0.9, 0.1], "the Jensen-Shannon
+        divergence is 0.74 bits" passes judging whenever its
+        numbers are grounded -- 0.74 is roughly the KL
+        divergence; JSD is about 0.147 bits. Stated
+        Jensen-Shannon divergence/distance claims are
+        recomputed from the two bracketed distributions stated
+        with them; JSD is symmetric, always finite, 0 only
+        when p = q, and at most 1 bit. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return jensen_shannon(store.list_traces(),
+                              agent_name=agent_name, tag=tag,
+                              limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

@@ -1,4 +1,4 @@
-"""Work-and-time audit (v1.79.0): grounded times, wrong rates."""
+"""Work-and-time audit (v1.81.0): grounded times, wrong rates."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -143,7 +143,7 @@ def test_no_work_time_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.79.0"
+    assert client.get("/health").json()["version"] == "1.81.0"
     created = client.post("/traces", json={
         "agent_name": "planner-agent",
         "input": "How long together?"
