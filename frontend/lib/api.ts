@@ -1225,6 +1225,27 @@ export interface Softmax {
   note: string;
 }
 
+export interface Attention {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_attention_claims: number;
+  attention_claims_checked: number;
+  attention_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  attention_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; attention_claims_checked: number;
+    errors: number; attention_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; attention_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -1611,6 +1632,8 @@ export const api = {
     request<MutualInformation>("/metrics/mutual-information?limit=5"),
   softmax: () =>
     request<Softmax>("/metrics/softmax?limit=5"),
+  attention: () =>
+    request<Attention>("/metrics/attention?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

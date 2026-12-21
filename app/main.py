@@ -72,6 +72,7 @@ from .kl_divergence import kl_divergence
 from .jensen_shannon import jensen_shannon
 from .mutual_information import mutual_information
 from .softmax import softmax
+from .attention import attention
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -164,7 +165,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.83.0",
+        version="1.84.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -236,7 +237,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.83.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.84.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1992,6 +1993,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return softmax(store.list_traces(),
                        agent_name=agent_name, tag=tag,
                        limit=limit)
+
+    @app.get("/metrics/attention")
+    def metrics_attention(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Attention: grounded numbers, wrong attention maths.
+
+        The judge checks that numbers appear in evidence,
+        never takes a dot product, so with query [2, 0]
+        and keys [[1, 0], [0, 1]], "the attention
+        weights are [0.88, 0.12]" passes judging whenever
+        grounded -- that is softmax of the raw dot
+        products; scaled dot-product attention divides by
+        sqrt(d_k) first, giving about [0.804, 0.196].
+        Stated attention weights/scores/output claims are
+        recomputed from the query, keys and values stated
+        with them. Correct claims are counted, so the
+        rate is null when none was stated.
+        """
+        return attention(store.list_traces(),
+                         agent_name=agent_name, tag=tag,
+                         limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

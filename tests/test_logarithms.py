@@ -1,4 +1,4 @@
-"""Logarithms audit (v1.83.0): grounded numbers, wrong logs."""
+"""Logarithms audit (v1.84.0): grounded numbers, wrong logs."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -121,7 +121,7 @@ def test_no_logarithm_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.83.0"
+    assert client.get("/health").json()["version"] == "1.84.0"
     created = client.post("/traces", json={
         "agent_name": "maths-agent", "input": REQUEST}).json()
     client.post(f"/traces/{created['id']}/steps", json={

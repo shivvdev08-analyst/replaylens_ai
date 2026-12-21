@@ -57,6 +57,7 @@ import {
   type JensenShannon,
   type MutualInformation,
   type Softmax,
+  type Attention,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -190,6 +191,8 @@ export default function Home() {
     useState<MutualInformation | null>(null);
   const [softmax, setSoftmax] =
     useState<Softmax | null>(null);
+  const [attention, setAttention] =
+    useState<Attention | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -217,7 +220,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -281,6 +284,7 @@ export default function Home() {
       api.jensenShannon(),
       api.mutualInformation(),
       api.softmax(),
+      api.attention(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -345,6 +349,7 @@ export default function Home() {
     setJensenShannon(js);
     setMutualInformation(mi);
     setSoftmax(sm);
+    setAttention(att);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2979,6 +2984,57 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated softmax claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Attention">
+        <h2>Attention</h2>
+        <p className="hint">
+          Grounded numbers, wrong attention maths — query
+          [2, 0] over keys [[1, 0], [0, 1]] gives weights
+          about [0.80, 0.20], not [0.88, 0.12] (that is
+          softmax of the raw dot products; attention
+          divides by sqrt(d_k) first). Dividing by d_k,
+          uniform weights, averaging the values and
+          returning the best value vector are named when
+          claimed. Stated attention weights, scores and
+          output claims are recomputed from the query,
+          keys and values stated with them.
+        </p>
+        {attention && attention.attention_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {attention.attention_error_rate === null
+                  ? "—"
+                  : `${Math.round(attention.attention_error_rate * 100)}% of stated attention claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({attention.total_errors}/{attention.attention_claims_checked}{" "}
+                claims) · {attention.attention_claims_correct} correct
+              </span>
+            </p>
+            {attention.worst_steps.length > 0 && (
+              <ul>
+                {attention.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated attention claims recorded yet.</p>
         )}
       </section>
 

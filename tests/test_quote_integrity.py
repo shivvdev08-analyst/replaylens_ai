@@ -114,7 +114,7 @@ def test_filters_and_min_words():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.83.0"
+    assert client.get("/health").json()["version"] == "1.84.0"
     res = client.get("/metrics/quote-integrity")
     assert res.status_code == 200
     body = res.json()
