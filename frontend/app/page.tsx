@@ -60,6 +60,7 @@ import {
   type Attention,
   type Convolution,
   type Gradient,
+  type Activation,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -199,6 +200,8 @@ export default function Home() {
     useState<Convolution | null>(null);
   const [gradient, setGradient] =
     useState<Gradient | null>(null);
+  const [activation, setActivation] =
+    useState<Activation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -226,7 +229,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -293,6 +296,7 @@ export default function Home() {
       api.attention(),
       api.convolution(),
       api.gradient(),
+      api.activation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -360,6 +364,7 @@ export default function Home() {
     setAttention(att);
     setConvolution(conv);
     setGradient(grad);
+    setActivation(act);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3143,6 +3148,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated gradient claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Activation">
+        <h2>Activation</h2>
+        <p className="hint">
+          Grounded numbers, wrong activation maths —
+          ReLU(-3) is 0, not -3 (that passes the negative
+          through: the identity) or 3 (the absolute
+          value); tanh(0) is 0, not the sigmoid-shaped
+          0.5; and the derivative of sigmoid at 0 is
+          0.25, not sigmoid(0) itself. Stated ReLU, leaky
+          ReLU, ELU and tanh values and activation
+          derivatives are recomputed from the input
+          stated with them.
+        </p>
+        {activation && activation.activation_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {activation.activation_error_rate === null
+                  ? "—"
+                  : `${Math.round(activation.activation_error_rate * 100)}% of stated activation claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({activation.total_errors}/{activation.activation_claims_checked}{" "}
+                claims) · {activation.activation_claims_correct} correct
+              </span>
+            </p>
+            {activation.worst_steps.length > 0 && (
+              <ul>
+                {activation.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated activation claims recorded yet.</p>
         )}
       </section>
 
