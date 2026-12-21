@@ -61,6 +61,7 @@ import {
   type Convolution,
   type Gradient,
   type Activation,
+  type Loss,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -202,6 +203,8 @@ export default function Home() {
     useState<Gradient | null>(null);
   const [activation, setActivation] =
     useState<Activation | null>(null);
+  const [loss, setLoss] =
+    useState<Loss | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -229,7 +232,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -297,6 +300,7 @@ export default function Home() {
       api.convolution(),
       api.gradient(),
       api.activation(),
+      api.loss(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -365,6 +369,7 @@ export default function Home() {
     setConvolution(conv);
     setGradient(grad);
     setActivation(act);
+    setLoss(lossM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3197,6 +3202,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated activation claims recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="Loss">
+        <h2>Loss</h2>
+        <p className="hint">
+          Grounded numbers, wrong loss maths — for a
+          positive label with predicted probability 0.9 the
+          binary cross-entropy loss is -ln(0.9) = 0.105,
+          not 0.9 (the probability quoted as its own loss)
+          and not -ln(0.1) (the wrong side, which punishes
+          a confident correct answer); hinge loss is
+          max(0, 1 - y*f), floored at 0, never negative.
+          Stated BCE/log loss, categorical cross-entropy
+          and hinge values are recomputed from the label
+          and probability/score stated with them.
+        </p>
+        {loss && loss.loss_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {loss.loss_error_rate === null
+                  ? "—"
+                  : `${Math.round(loss.loss_error_rate * 100)}% of stated loss claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({loss.total_errors}/{loss.loss_claims_checked}{" "}
+                claims) · {loss.loss_claims_correct} correct
+              </span>
+            </p>
+            {loss.worst_steps.length > 0 && (
+              <ul>
+                {loss.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated loss claims recorded yet.</p>
         )}
       </section>
 
