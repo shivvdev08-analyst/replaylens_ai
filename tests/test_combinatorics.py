@@ -1,4 +1,4 @@
-"""Combinatorics audit (v1.81.0): grounded numbers, wrong counts."""
+"""Combinatorics audit (v1.82.0): grounded numbers, wrong counts."""
 from fastapi.testclient import TestClient
 
 from app.combinatorics import combinatorics, extract_combinatorics
@@ -140,7 +140,7 @@ def test_no_combinatorics_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.81.0"
+    assert client.get("/health").json()["version"] == "1.82.0"
     created = client.post("/traces", json={
         "agent_name": "maths-agent", "input": REQUEST}).json()
     client.post(f"/traces/{created['id']}/steps", json={

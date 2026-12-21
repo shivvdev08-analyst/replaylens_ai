@@ -55,6 +55,7 @@ import {
   type Entropy,
   type KlDivergence,
   type JensenShannon,
+  type MutualInformation,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -184,6 +185,8 @@ export default function Home() {
     useState<KlDivergence | null>(null);
   const [jensenShannon, setJensenShannon] =
     useState<JensenShannon | null>(null);
+  const [mutualInformation, setMutualInformation] =
+    useState<MutualInformation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -211,7 +214,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -273,6 +276,7 @@ export default function Home() {
       api.entropy(),
       api.klDivergence(),
       api.jensenShannon(),
+      api.mutualInformation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -335,6 +339,7 @@ export default function Home() {
     setEntropy(ent);
     setKlDivergence(kl);
     setJensenShannon(js);
+    setMutualInformation(mi);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -2872,6 +2877,54 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated Jensen-Shannon claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Mutual information">
+        <h2>Mutual information</h2>
+        <p className="hint">
+          Grounded numbers, wrong shared-information maths —
+          with joint [[0.4, 0.1], [0.1, 0.4]], mutual
+          information is about 0.28 bits, not 0.72 (that is
+          the conditional entropy H(X|Y)). It is 0 only when
+          independent and never above either marginal
+          entropy. Stated claims are recomputed from the
+          joint distribution stated with them.
+        </p>
+        {mutualInformation && mutualInformation.mi_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {mutualInformation.mi_error_rate === null
+                  ? "—"
+                  : `${Math.round(mutualInformation.mi_error_rate * 100)}% of stated mutual-information claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({mutualInformation.total_errors}/{mutualInformation.mi_claims_checked}{" "}
+                claims) · {mutualInformation.mi_claims_correct} correct
+              </span>
+            </p>
+            {mutualInformation.worst_steps.length > 0 && (
+              <ul>
+                {mutualInformation.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated mutual-information claims recorded yet.</p>
         )}
       </section>
 

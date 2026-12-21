@@ -70,6 +70,7 @@ from .vector_similarity import vector_similarity
 from .entropy import entropy
 from .kl_divergence import kl_divergence
 from .jensen_shannon import jensen_shannon
+from .mutual_information import mutual_information
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -162,7 +163,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.81.0",
+        version="1.82.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -234,7 +235,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.81.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.82.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -1935,6 +1936,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return jensen_shannon(store.list_traces(),
                               agent_name=agent_name, tag=tag,
                               limit=limit)
+
+    @app.get("/metrics/mutual-information")
+    def metrics_mutual_information(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Mutual information: grounded numbers, wrong shared info.
+
+        The judge checks that numbers appear in evidence, never
+        sums marginals or takes a logarithm, so with joint
+        [[0.4, 0.1], [0.1, 0.4]], "the mutual information is
+        0.72 bits" passes judging whenever its numbers are
+        grounded -- 0.72 is the conditional entropy H(X|Y);
+        I(X;Y) = H(X) + H(Y) - H(X,Y) is about 0.278 bits.
+        Stated mutual-information/conditional-entropy claims
+        are recomputed from the bracketed joint distribution
+        stated with them; MI is 0 only when independent and
+        never exceeds either marginal entropy. Correct
+        claims are counted, so the rate is null when none
+        was stated.
+        """
+        return mutual_information(store.list_traces(),
+                                  agent_name=agent_name, tag=tag,
+                                  limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
