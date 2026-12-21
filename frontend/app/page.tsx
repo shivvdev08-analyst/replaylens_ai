@@ -58,6 +58,7 @@ import {
   type MutualInformation,
   type Softmax,
   type Attention,
+  type Convolution,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -193,6 +194,8 @@ export default function Home() {
     useState<Softmax | null>(null);
   const [attention, setAttention] =
     useState<Attention | null>(null);
+  const [convolution, setConvolution] =
+    useState<Convolution | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -220,7 +223,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -285,6 +288,7 @@ export default function Home() {
       api.mutualInformation(),
       api.softmax(),
       api.attention(),
+      api.convolution(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -350,6 +354,7 @@ export default function Home() {
     setMutualInformation(mi);
     setSoftmax(sm);
     setAttention(att);
+    setConvolution(conv);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3035,6 +3040,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated attention claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Convolution">
+        <h2>Convolution</h2>
+        <p className="hint">
+          Grounded numbers, wrong layer maths — input
+          32x32 with kernel 3x3, stride 1, padding 1 gives
+          output 32x32, not 30x30 (that forgets the
+          padding; output = floor((W + 2P - K) / S) + 1).
+          Forgetting the +1, rounding up, ignoring stride
+          and dropping the bias from parameter counts are
+          named when claimed. Stated output sizes and
+          conv/linear parameter counts are recomputed from
+          the configuration stated with them.
+        </p>
+        {convolution && convolution.convolution_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {convolution.convolution_error_rate === null
+                  ? "—"
+                  : `${Math.round(convolution.convolution_error_rate * 100)}% of stated convolution claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({convolution.total_errors}/{convolution.convolution_claims_checked}{" "}
+                claims) · {convolution.convolution_claims_correct} correct
+              </span>
+            </p>
+            {convolution.worst_steps.length > 0 && (
+              <ul>
+                {convolution.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated convolution claims recorded yet.</p>
         )}
       </section>
 
