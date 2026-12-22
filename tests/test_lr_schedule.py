@@ -1,4 +1,4 @@
-"""LR-schedule audit (v1.96.0): grounded, wrong decay maths."""
+"""LR-schedule audit (v1.97.0): grounded, wrong decay maths."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -178,7 +178,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.96.0")
+        "1.97.0")
     trace = client.post("/traces", json={
         "agent_name": "schedule-demo",
         "input": REQUEST}).json()

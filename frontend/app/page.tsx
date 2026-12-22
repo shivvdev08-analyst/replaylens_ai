@@ -70,6 +70,7 @@ import {
   type Momentum,
   type LrSchedule,
   type WeightDecay,
+  type GradientClipping,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -229,6 +230,8 @@ export default function Home() {
     useState<LrSchedule | null>(null);
   const [weightDecay, setWeightDecay] =
     useState<WeightDecay | null>(null);
+  const [gradientClipping, setGradientClipping] =
+    useState<GradientClipping | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -256,7 +259,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -333,6 +336,7 @@ export default function Home() {
       api.momentum(),
       api.lrSchedule(),
       api.weightDecay(),
+      api.gradientClipping(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -410,6 +414,7 @@ export default function Home() {
     setMomentum(momM);
     setLrSchedule(lrSchedM);
     setWeightDecay(wdM);
+    setGradientClipping(gcM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3689,6 +3694,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated weight-decay claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Gradient clipping">
+        <h2>Gradient clipping</h2>
+        <p className="hint">
+          Grounded numbers, wrong clipping maths — gradient 6
+          with norm 10 and max norm 1 clips to 6 × 0.1 = 0.6,
+          not 1.0 (1.0 is value clipping, which changes
+          direction; norm clipping rescales the whole vector
+          and preserves it). Stated gradient norm, clipping
+          factor (min(1, max_norm / norm) — clipping only
+          shrinks, never scales up), clipped norm, clipped
+          gradient and updated weight are recomputed from the
+          values stated with them.
+        </p>
+        {gradientClipping && gradientClipping.gradient_clipping_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {gradientClipping.gradient_clipping_error_rate === null
+                  ? "—"
+                  : `${Math.round(gradientClipping.gradient_clipping_error_rate * 100)}% of stated gradient-clipping claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({gradientClipping.total_errors}/{gradientClipping.gradient_clipping_claims_checked}{" "}
+                claims) · {gradientClipping.gradient_clipping_claims_correct} correct
+              </span>
+            </p>
+            {gradientClipping.worst_steps.length > 0 && (
+              <ul>
+                {gradientClipping.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated gradient-clipping claims recorded yet.</p>
         )}
       </section>
 
