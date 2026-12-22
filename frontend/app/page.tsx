@@ -69,6 +69,7 @@ import {
   type Adagrad,
   type Momentum,
   type LrSchedule,
+  type WeightDecay,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -226,6 +227,8 @@ export default function Home() {
     useState<Momentum | null>(null);
   const [lrSchedule, setLrSchedule] =
     useState<LrSchedule | null>(null);
+  const [weightDecay, setWeightDecay] =
+    useState<WeightDecay | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -253,7 +256,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -329,6 +332,7 @@ export default function Home() {
       api.adagrad(),
       api.momentum(),
       api.lrSchedule(),
+      api.weightDecay(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -405,6 +409,7 @@ export default function Home() {
     setAdagrad(adaM);
     setMomentum(momM);
     setLrSchedule(lrSchedM);
+    setWeightDecay(wdM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3634,6 +3639,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated learning-rate schedule claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Weight decay">
+        <h2>Weight decay</h2>
+        <p className="hint">
+          Grounded numbers, wrong shrinkage maths — weight 4,
+          gradient 2, learning rate 0.5, weight decay 0.1
+          updates to 4 − 0.5 × (2 + 0.4) = 2.8, not 3.0
+          (3.0 forgets the decay term). Stated decay term
+          (lambda × w), L2 penalty ((lambda/2) × w²), shrink
+          factor (1 − lr × lambda), decayed weight, decay
+          amount and updated weight are recomputed from the
+          values stated with them. L2 and decoupled decay
+          coincide for plain SGD and diverge under Adam —
+          that is the AdamW distinction.
+        </p>
+        {weightDecay && weightDecay.weight_decay_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {weightDecay.weight_decay_error_rate === null
+                  ? "—"
+                  : `${Math.round(weightDecay.weight_decay_error_rate * 100)}% of stated weight-decay claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({weightDecay.total_errors}/{weightDecay.weight_decay_claims_checked}{" "}
+                claims) · {weightDecay.weight_decay_claims_correct} correct
+              </span>
+            </p>
+            {weightDecay.worst_steps.length > 0 && (
+              <ul>
+                {weightDecay.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated weight-decay claims recorded yet.</p>
         )}
       </section>
 
