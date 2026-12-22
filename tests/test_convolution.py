@@ -1,4 +1,4 @@
-"""Convolution audit (v1.92.0): grounded, wrong layer maths."""
+"""Convolution audit (v1.93.0): grounded, wrong layer maths."""
 from fastapi.testclient import TestClient
 
 from app.convolution import convolution, extract_convolution
@@ -159,7 +159,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.92.0")
+        "1.93.0")
     trace = client.post("/traces", json={
         "agent_name": "convolution-demo",
         "input": REQUEST}).json()

@@ -65,6 +65,8 @@ import {
   type BatchNorm,
   type Dropout,
   type Adam,
+  type Rmsprop,
+  type Adagrad,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -214,6 +216,10 @@ export default function Home() {
     useState<Dropout | null>(null);
   const [adam, setAdam] =
     useState<Adam | null>(null);
+  const [rmsprop, setRmsprop] =
+    useState<Rmsprop | null>(null);
+  const [adagrad, setAdagrad] =
+    useState<Adagrad | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -241,7 +247,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -313,6 +319,8 @@ export default function Home() {
       api.batchNorm(),
       api.dropout(),
       api.adam(),
+      api.rmsprop(),
+      api.adagrad(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -385,6 +393,8 @@ export default function Home() {
     setBatchNorm(bnM);
     setDropout(dropM);
     setAdam(adamM);
+    setRmsprop(rmsM);
+    setAdagrad(adaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3417,6 +3427,106 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated Adam claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="RMSprop">
+        <h2>RMSprop</h2>
+        <p className="hint">
+          Grounded numbers, wrong RMSprop maths — gradient 2
+          with decay 0.9 gives a cache of
+          (1 - 0.9) * 2^2 = 0.4, not 3.6 (rho decays the
+          old cache, only 1 - rho of the squared gradient
+          enters); the effective learning rate
+          lr / (sqrt(v) + eps) divides, shrinking steps
+          where gradients have been large, and unlike Adam
+          there is no first moment or bias correction.
+          Stated caches, effective learning rates, updates
+          and updated weights are recomputed from the
+          values stated with them.
+        </p>
+        {rmsprop && rmsprop.rmsprop_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {rmsprop.rmsprop_error_rate === null
+                  ? "—"
+                  : `${Math.round(rmsprop.rmsprop_error_rate * 100)}% of stated RMSprop claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({rmsprop.total_errors}/{rmsprop.rmsprop_claims_checked}{" "}
+                claims) · {rmsprop.rmsprop_claims_correct} correct
+              </span>
+            </p>
+            {rmsprop.worst_steps.length > 0 && (
+              <ul>
+                {rmsprop.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated RMSprop claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Adagrad">
+        <h2>Adagrad</h2>
+        <p className="hint">
+          Grounded numbers, wrong Adagrad maths — gradient 2
+          on a previous accumulator of 1 gives
+          G = 1 + 2^2 = 5, not 4 (the bare g^2 forgets the
+          history); nothing decays, unlike RMSprop, so the
+          effective learning rate lr / (sqrt(G) + eps) only
+          ever shrinks. Stated accumulators, effective
+          learning rates, updates and updated weights are
+          recomputed from the values stated with them.
+        </p>
+        {adagrad && adagrad.adagrad_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {adagrad.adagrad_error_rate === null
+                  ? "—"
+                  : `${Math.round(adagrad.adagrad_error_rate * 100)}% of stated Adagrad claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({adagrad.total_errors}/{adagrad.adagrad_claims_checked}{" "}
+                claims) · {adagrad.adagrad_claims_correct} correct
+              </span>
+            </p>
+            {adagrad.worst_steps.length > 0 && (
+              <ul>
+                {adagrad.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated Adagrad claims recorded yet.</p>
         )}
       </section>
 

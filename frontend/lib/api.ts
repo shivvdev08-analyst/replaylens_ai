@@ -1393,6 +1393,48 @@ export interface Adam {
   note: string;
 }
 
+export interface Rmsprop {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_rmsprop_claims: number;
+  rmsprop_claims_checked: number;
+  rmsprop_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  rmsprop_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; rmsprop_claims_checked: number;
+    errors: number; rmsprop_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; rmsprop_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
+export interface Adagrad {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_adagrad_claims: number;
+  adagrad_claims_checked: number;
+  adagrad_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  adagrad_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; adagrad_claims_checked: number;
+    errors: number; adagrad_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; adagrad_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -1795,6 +1837,10 @@ export const api = {
     request<Dropout>("/metrics/dropout?limit=5"),
   adam: () =>
     request<Adam>("/metrics/adam?limit=5"),
+  rmsprop: () =>
+    request<Rmsprop>("/metrics/rmsprop?limit=5"),
+  adagrad: () =>
+    request<Adagrad>("/metrics/adagrad?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
