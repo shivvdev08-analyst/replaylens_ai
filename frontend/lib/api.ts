@@ -1372,6 +1372,27 @@ export interface Dropout {
   note: string;
 }
 
+export interface Adam {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number; steps_with_adam_claims: number;
+  adam_claims_checked: number;
+  adam_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  adam_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number; adam_claims_checked: number;
+    errors: number; adam_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string; agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number; adam_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string; detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -1772,6 +1793,8 @@ export const api = {
     request<BatchNorm>("/metrics/batch-norm?limit=5"),
   dropout: () =>
     request<Dropout>("/metrics/dropout?limit=5"),
+  adam: () =>
+    request<Adam>("/metrics/adam?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

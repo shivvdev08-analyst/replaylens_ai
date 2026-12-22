@@ -1,4 +1,4 @@
-"""Trigonometry audit (v1.90.0): grounded numbers, wrong trig."""
+"""Trigonometry audit (v1.91.0): grounded numbers, wrong trig."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -135,7 +135,7 @@ def test_no_trigonometry_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.90.0"
+    assert client.get("/health").json()["version"] == "1.91.0"
     created = client.post("/traces", json={
         "agent_name": "maths-agent", "input": REQUEST}).json()
     client.post(f"/traces/{created['id']}/steps", json={

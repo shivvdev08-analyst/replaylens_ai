@@ -64,6 +64,7 @@ import {
   type Loss,
   type BatchNorm,
   type Dropout,
+  type Adam,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -211,6 +212,8 @@ export default function Home() {
     useState<BatchNorm | null>(null);
   const [dropout, setDropout] =
     useState<Dropout | null>(null);
+  const [adam, setAdam] =
+    useState<Adam | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -238,7 +241,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -309,6 +312,7 @@ export default function Home() {
       api.loss(),
       api.batchNorm(),
       api.dropout(),
+      api.adam(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -380,6 +384,7 @@ export default function Home() {
     setLoss(lossM);
     setBatchNorm(bnM);
     setDropout(dropM);
+    setAdam(adamM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3362,6 +3367,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated dropout claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Adam">
+        <h2>Adam</h2>
+        <p className="hint">
+          Grounded numbers, wrong Adam maths — gradient 2
+          with beta1 0.9 gives a first moment of
+          (1 - 0.9) * 2 = 0.2, not 1.8 (beta1 decays the
+          old moment, only 1 - beta1 of the gradient
+          enters); bias correction divides by
+          (1 - beta^t), and the update
+          lr * m_hat / (sqrt(v_hat) + eps) is subtracted
+          from the weight. Stated moments, bias
+          corrections, updates and updated weights are
+          recomputed from the values stated with them.
+        </p>
+        {adam && adam.adam_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {adam.adam_error_rate === null
+                  ? "—"
+                  : `${Math.round(adam.adam_error_rate * 100)}% of stated Adam claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({adam.total_errors}/{adam.adam_claims_checked}{" "}
+                claims) · {adam.adam_claims_correct} correct
+              </span>
+            </p>
+            {adam.worst_steps.length > 0 && (
+              <ul>
+                {adam.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated Adam claims recorded yet.</p>
         )}
       </section>
 

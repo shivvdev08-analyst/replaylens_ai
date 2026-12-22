@@ -1,4 +1,4 @@
-"""Profit/loss audit (v1.90.0): grounded prices, wrong profit maths."""
+"""Profit/loss audit (v1.91.0): grounded prices, wrong profit maths."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -123,7 +123,7 @@ def test_no_profit_loss_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.90.0"
+    assert client.get("/health").json()["version"] == "1.91.0"
     created = client.post("/traces", json={
         "agent_name": "shop-agent",
         "input": "What is the profit?"

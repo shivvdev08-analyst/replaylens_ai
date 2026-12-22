@@ -79,6 +79,7 @@ from .activation import activation
 from .loss import loss
 from .batch_norm import batch_norm
 from .dropout import dropout
+from .adam import adam
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -171,7 +172,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.90.0",
+        version="1.91.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -243,7 +244,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.90.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.91.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2179,6 +2180,32 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return dropout(store.list_traces(),
                        agent_name=agent_name, tag=tag,
                        limit=limit)
+
+    @app.get("/metrics/adam")
+    def metrics_adam(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Adam: grounded numbers, wrong Adam maths.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes an exponential average, so
+        "gradient 2, beta1 0.9, first moment 1.8" passes
+        judging whenever 1.8 is grounded -- m starts at
+        zero, so it is (1 - beta1) * g = 0.2, and 1.8 is
+        beta1 * g with the weights swapped. Stated first
+        and second moments, bias corrections, updates and
+        updated weights are recomputed from the values
+        stated with them. Correct claims are counted, so
+        the rate is null when none was stated.
+        """
+        return adam(store.list_traces(),
+                    agent_name=agent_name, tag=tag,
+                    limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
