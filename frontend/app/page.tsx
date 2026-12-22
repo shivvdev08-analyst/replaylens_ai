@@ -63,6 +63,7 @@ import {
   type Activation,
   type Loss,
   type BatchNorm,
+  type Dropout,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -208,6 +209,8 @@ export default function Home() {
     useState<Loss | null>(null);
   const [batchNorm, setBatchNorm] =
     useState<BatchNorm | null>(null);
+  const [dropout, setDropout] =
+    useState<Dropout | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -235,7 +238,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -305,6 +308,7 @@ export default function Home() {
       api.activation(),
       api.loss(),
       api.batchNorm(),
+      api.dropout(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -375,6 +379,7 @@ export default function Home() {
     setActivation(act);
     setLoss(lossM);
     setBatchNorm(bnM);
+    setDropout(dropM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3307,6 +3312,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated batch-norm claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Dropout">
+        <h2>Dropout</h2>
+        <p className="hint">
+          Grounded numbers, wrong dropout maths — input 10
+          with keep probability 0.5 gives a dropout output
+          of 10 / 0.5 = 20, not 5 (multiplying by the keep
+          probability instead of dividing); the expected
+          output stays 10, eval output is the input
+          unchanged, and dividing by the drop rate instead
+          of the keep probability is the classic p-vs-q
+          swap. Stated outputs, expectations, kept counts
+          and variances are recomputed from the values
+          stated with them.
+        </p>
+        {dropout && dropout.dropout_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {dropout.dropout_error_rate === null
+                  ? "—"
+                  : `${Math.round(dropout.dropout_error_rate * 100)}% of stated dropout claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({dropout.total_errors}/{dropout.dropout_claims_checked}{" "}
+                claims) · {dropout.dropout_claims_correct} correct
+              </span>
+            </p>
+            {dropout.worst_steps.length > 0 && (
+              <ul>
+                {dropout.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated dropout claims recorded yet.</p>
         )}
       </section>
 
