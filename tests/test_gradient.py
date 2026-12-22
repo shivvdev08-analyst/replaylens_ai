@@ -1,4 +1,4 @@
-"""Gradient audit (v1.91.0): grounded, wrong descent maths."""
+"""Gradient audit (v1.92.0): grounded, wrong descent maths."""
 from fastapi.testclient import TestClient
 
 from app.gradient import extract_gradient, gradient
@@ -153,7 +153,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.91.0")
+        "1.92.0")
     trace = client.post("/traces", json={
         "agent_name": "gradient-demo",
         "input": REQUEST}).json()

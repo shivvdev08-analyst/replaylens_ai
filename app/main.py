@@ -80,6 +80,7 @@ from .loss import loss
 from .batch_norm import batch_norm
 from .dropout import dropout
 from .adam import adam
+from .rmsprop import rmsprop
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -172,7 +173,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.91.0",
+        version="1.92.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -244,7 +245,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.91.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.92.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2206,6 +2207,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return adam(store.list_traces(),
                     agent_name=agent_name, tag=tag,
                     limit=limit)
+
+    @app.get("/metrics/rmsprop")
+    def metrics_rmsprop(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """RMSprop: grounded numbers, wrong RMSprop maths.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes a squared-gradient average, so
+        "gradient 2, decay 0.9, cache 3.6" passes judging
+        whenever 3.6 is grounded -- v starts at zero, so
+        it is (1 - rho) * g^2 = 0.4, and 3.6 is rho * g^2
+        with the weights swapped. Stated caches,
+        effective learning rates, updates and updated
+        weights are recomputed from the values stated
+        with them; unlike Adam there is no first moment
+        and no bias correction. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return rmsprop(store.list_traces(),
+                       agent_name=agent_name, tag=tag,
+                       limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

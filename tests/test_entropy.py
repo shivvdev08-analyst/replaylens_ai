@@ -1,4 +1,4 @@
-"""Entropy audit (v1.91.0): grounded numbers, wrong entropy."""
+"""Entropy audit (v1.92.0): grounded numbers, wrong entropy."""
 from fastapi.testclient import TestClient
 
 from app.entropy import entropy, extract_entropy
@@ -165,7 +165,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.91.0"
+    assert client.get("/health").json()["version"] == "1.92.0"
     trace = client.post("/traces", json={
         "agent_name": "entropy-demo", "input": REQUEST}).json()
     client.post(f"/traces/{trace['id']}/steps", json={
