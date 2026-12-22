@@ -1,4 +1,4 @@
-"""Momentum audit (v1.98.0): grounded, wrong momentum maths."""
+"""Momentum audit (v1.99.0): grounded, wrong momentum maths."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -171,7 +171,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.98.0")
+        "1.99.0")
     trace = client.post("/traces", json={
         "agent_name": "momentum-demo",
         "input": REQUEST}).json()

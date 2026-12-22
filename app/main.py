@@ -87,6 +87,7 @@ from .lr_schedule import lr_schedule
 from .weight_decay import weight_decay
 from .gradient_clipping import gradient_clipping
 from .gradient_accumulation import gradient_accumulation
+from .ema import ema
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -179,7 +180,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.98.0",
+        version="1.99.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -251,7 +252,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.98.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.99.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2418,6 +2419,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return gradient_accumulation(store.list_traces(),
                                      agent_name=agent_name,
                                      tag=tag, limit=limit)
+
+    @app.get("/metrics/ema")
+    def metrics_ema(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """EMA: grounded, wrong exponential moving average.
+
+        The judge checks that numbers appear in evidence,
+        never averages, so "EMA decay 0.999, the effective
+        window is about 10 steps" passes judging whenever
+        10 is grounded -- the window is 1 / (1 - 0.999) =
+        1000 steps. Stated shadow weight (decay * old
+        shadow + (1 - decay) * parameter; swapped weights
+        named), effective window, newest-parameter weight
+        (1 - decay), remaining initial weight (decay **
+        steps), half-life (ln(0.5) / ln(decay)) and
+        bias-corrected EMA are recomputed from the values
+        stated with them. Correct claims are counted, so
+        the rate is null when none was stated.
+        """
+        return ema(store.list_traces(),
+                   agent_name=agent_name,
+                   tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
