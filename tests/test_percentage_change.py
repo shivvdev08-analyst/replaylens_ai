@@ -1,4 +1,4 @@
-"""Percentage-change audit (v1.97.0): grounded numbers, wrong base."""
+"""Percentage-change audit (v1.98.0): grounded numbers, wrong base."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -121,7 +121,7 @@ def test_no_percentage_change_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.97.0"
+    assert client.get("/health").json()["version"] == "1.98.0"
     created = client.post("/traces", json={
         "agent_name": "revenue-agent",
         "input": "How did revenue change?"

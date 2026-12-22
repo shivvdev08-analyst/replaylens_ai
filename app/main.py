@@ -86,6 +86,7 @@ from .momentum import momentum
 from .lr_schedule import lr_schedule
 from .weight_decay import weight_decay
 from .gradient_clipping import gradient_clipping
+from .gradient_accumulation import gradient_accumulation
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -178,7 +179,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.97.0",
+        version="1.98.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -250,7 +251,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.97.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.98.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2386,6 +2387,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return gradient_clipping(store.list_traces(),
                                  agent_name=agent_name,
                                  tag=tag, limit=limit)
+
+    @app.get("/metrics/gradient-accumulation")
+    def metrics_gradient_accumulation(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Gradient accumulation: grounded, wrong accumulation.
+
+        The judge checks that numbers appear in evidence,
+        never accumulates, so "micro-batch size 8,
+        accumulation steps 4, the effective batch size is
+        12" passes judging whenever 12 is grounded --
+        accumulation multiplies (8 * 4 = 32), it does not
+        add. Stated effective batch size (micro * steps *
+        world size), accumulated gradient (the mean of
+        the micro-batch gradients -- each micro loss is
+        scaled by 1/steps, so the summed gradient is
+        steps times too large), scaled loss, optimizer
+        steps (dataset / effective batch) vs micro steps
+        (dataset / micro-batch) and updated weight are
+        recomputed from the values stated with them.
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return gradient_accumulation(store.list_traces(),
+                                     agent_name=agent_name,
+                                     tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

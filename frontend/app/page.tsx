@@ -71,6 +71,7 @@ import {
   type LrSchedule,
   type WeightDecay,
   type GradientClipping,
+  type GradientAccumulation,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -232,6 +233,8 @@ export default function Home() {
     useState<WeightDecay | null>(null);
   const [gradientClipping, setGradientClipping] =
     useState<GradientClipping | null>(null);
+  const [gradientAccumulation, setGradientAccumulation] =
+    useState<GradientAccumulation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -259,7 +262,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -337,6 +340,7 @@ export default function Home() {
       api.lrSchedule(),
       api.weightDecay(),
       api.gradientClipping(),
+      api.gradientAccumulation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -415,6 +419,7 @@ export default function Home() {
     setLrSchedule(lrSchedM);
     setWeightDecay(wdM);
     setGradientClipping(gcM);
+    setGradientAccumulation(gaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3744,6 +3749,58 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated gradient-clipping claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Gradient accumulation">
+        <h2>Gradient accumulation</h2>
+        <p className="hint">
+          Grounded numbers, wrong accumulation maths —
+          micro-batch 8 with 4 accumulation steps is an
+          effective batch of 8 × 4 = 32, not 12
+          (accumulation multiplies, it does not add), and
+          the accumulated gradient is the mean of the
+          micro-batch gradients: each micro loss is scaled
+          by 1/steps, so stepping with the summed gradient
+          is steps times too large. Stated effective batch
+          size (× world size when distributed), accumulated
+          gradient, scaled loss, optimizer steps vs micro
+          steps and updated weight are recomputed from the
+          values stated with them.
+        </p>
+        {gradientAccumulation && gradientAccumulation.gradient_accumulation_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {gradientAccumulation.gradient_accumulation_error_rate === null
+                  ? "—"
+                  : `${Math.round(gradientAccumulation.gradient_accumulation_error_rate * 100)}% of stated gradient-accumulation claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({gradientAccumulation.total_errors}/{gradientAccumulation.gradient_accumulation_claims_checked}{" "}
+                claims) · {gradientAccumulation.gradient_accumulation_claims_correct} correct
+              </span>
+            </p>
+            {gradientAccumulation.worst_steps.length > 0 && (
+              <ul>
+                {gradientAccumulation.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated gradient-accumulation claims recorded yet.</p>
         )}
       </section>
 

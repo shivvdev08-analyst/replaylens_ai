@@ -97,4 +97,4 @@ def test_endpoint_and_version():
     assert body["utilisation_rate"] == 0.5
     assert client.get(
         "/metrics/evidence", params={"limit": 0}).status_code == 422
-    assert client.get("/health").json()["version"] == "1.97.0"
+    assert client.get("/health").json()["version"] == "1.98.0"
