@@ -141,4 +141,4 @@ def test_diff_evidence_change_counts_as_changed():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.93.0"
+    assert _client().get("/health").json()["version"] == "1.94.0"

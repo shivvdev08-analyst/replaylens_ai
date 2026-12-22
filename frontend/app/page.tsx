@@ -67,6 +67,7 @@ import {
   type Adam,
   type Rmsprop,
   type Adagrad,
+  type Momentum,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -220,6 +221,8 @@ export default function Home() {
     useState<Rmsprop | null>(null);
   const [adagrad, setAdagrad] =
     useState<Adagrad | null>(null);
+  const [momentum, setMomentum] =
+    useState<Momentum | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -247,7 +250,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -321,6 +324,7 @@ export default function Home() {
       api.adam(),
       api.rmsprop(),
       api.adagrad(),
+      api.momentum(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -395,6 +399,7 @@ export default function Home() {
     setAdam(adamM);
     setRmsprop(rmsM);
     setAdagrad(adaM);
+    setMomentum(momM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3527,6 +3532,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated Adagrad claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Momentum">
+        <h2>Momentum</h2>
+        <p className="hint">
+          Grounded numbers, wrong momentum maths — gradient 2
+          at momentum 0.9 gives velocity
+          v = 0.9 × 0 + 2 = 2, not 1.8 (mu × g swaps the
+          weights: momentum decays the OLD velocity and adds
+          the full gradient, so a constant gradient settles
+          at g / (1 − mu), unlike Adam&apos;s averaged first
+          moment). Stated velocities, steady-state
+          velocities, updates and updated weights are
+          recomputed from the values stated with them.
+        </p>
+        {momentum && momentum.momentum_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {momentum.momentum_error_rate === null
+                  ? "—"
+                  : `${Math.round(momentum.momentum_error_rate * 100)}% of stated momentum claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({momentum.total_errors}/{momentum.momentum_claims_checked}{" "}
+                claims) · {momentum.momentum_claims_correct} correct
+              </span>
+            </p>
+            {momentum.worst_steps.length > 0 && (
+              <ul>
+                {momentum.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated momentum claims recorded yet.</p>
         )}
       </section>
 
