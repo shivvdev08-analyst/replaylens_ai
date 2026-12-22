@@ -83,6 +83,7 @@ from .adam import adam
 from .rmsprop import rmsprop
 from .adagrad import adagrad
 from .momentum import momentum
+from .lr_schedule import lr_schedule
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -175,7 +176,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.94.0",
+        version="1.95.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -247,7 +248,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.94.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.95.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2294,6 +2295,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return momentum(store.list_traces(),
                         agent_name=agent_name, tag=tag,
                         limit=limit)
+
+    @app.get("/metrics/lr-schedule")
+    def metrics_lr_schedule(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """LR schedule: grounded numbers, wrong decay maths.
+
+        The judge checks that numbers appear in evidence,
+        never applies a schedule, so "initial learning
+        rate 0.1, gamma 0.1, step decay every 10 epochs,
+        at epoch 25 the scheduled learning rate is 0.01"
+        passes judging whenever 0.01 is grounded -- epoch
+        25 is past two drops, so the rate is 0.1 * 0.1 **
+        2 = 0.001. Stated step-decay, exponential, cosine
+        and linear-warmup rates are recomputed from the
+        base rate, gamma, step size, total length,
+        eta_min and warmup length stated with them.
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return lr_schedule(store.list_traces(),
+                           agent_name=agent_name, tag=tag,
+                           limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

@@ -1,4 +1,4 @@
-"""Mixture audit (v1.94.0): grounded volumes, wrong weighting."""
+"""Mixture audit (v1.95.0): grounded volumes, wrong weighting."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -128,7 +128,7 @@ def test_no_mixture_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.94.0"
+    assert client.get("/health").json()["version"] == "1.95.0"
     created = client.post("/traces", json={
         "agent_name": "lab-agent", "input": REQUEST}).json()
     client.post(f"/traces/{created['id']}/steps", json={

@@ -110,4 +110,4 @@ def test_delete_persists_in_sqlite(tmp_path):
     _, reopened = _client(db_path=db)
     assert reopened.get(f"/traces/{trace_id}").status_code == 404
     assert reopened.get("/regression-tests").json() == []
-    assert reopened.get("/health").json()["version"] == "1.94.0"
+    assert reopened.get("/health").json()["version"] == "1.95.0"
