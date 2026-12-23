@@ -75,6 +75,7 @@ import {
   type Ema,
   type Lora,
   type KvCache,
+  type Quantization,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -242,6 +243,8 @@ export default function Home() {
   const [lora, setLora] = useState<Lora | null>(null);
   const [kvCache, setKvCache] =
     useState<KvCache | null>(null);
+  const [quantization, setQuantization] =
+    useState<Quantization | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -269,7 +272,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -351,6 +354,7 @@ export default function Home() {
       api.ema(),
       api.lora(),
       api.kvCache(),
+      api.quantization(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -433,6 +437,7 @@ export default function Home() {
     setEma(emaM);
     setLora(loraM);
     setKvCache(kvCacheM);
+    setQuantization(quantizationM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3963,6 +3968,56 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated KV-cache claims recorded yet.</p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Quantization">
+        <h2>Quantization</h2>
+        <p className="hint">
+          Grounded numbers, wrong quantized-size maths — a
+          7 billion parameter model at int4 takes
+          7,000,000,000 × 4 / 8 = 3.5 GB, not 28 GB (bit
+          width counted as bytes) and not 14 GB (the fp16
+          size). Stated quantized size, compression ratio,
+          size saving, group count, scale overhead and total
+          including scales are recomputed from the values
+          stated with them, with the remaining-share saving
+          and decimal/binary unit confusion named.
+        </p>
+        {quantization && quantization.quantization_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {quantization.quantization_error_rate === null
+                  ? "—"
+                  : `${Math.round(quantization.quantization_error_rate * 100)}% of stated quantization claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({quantization.total_errors}/{quantization.quantization_claims_checked}{" "}
+                claims) · {quantization.quantization_claims_correct} correct
+              </span>
+            </p>
+            {quantization.worst_steps.length > 0 && (
+              <ul>
+                {quantization.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated quantization claims recorded yet.</p>
         )}
       </section>
 

@@ -90,6 +90,7 @@ from .gradient_accumulation import gradient_accumulation
 from .ema import ema
 from .lora import lora
 from .kv_cache import kv_cache
+from .quantization import quantization
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -182,7 +183,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.101.0",
+        version="1.102.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -254,7 +255,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.101.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.102.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2507,6 +2508,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return kv_cache(store.list_traces(),
                         agent_name=agent_name,
                         tag=tag, limit=limit)
+
+
+    @app.get("/metrics/quantization")
+    def metrics_quantization(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Quantization: grounded, wrong quantized-size maths.
+
+        The judge checks that numbers appear in evidence,
+        never sizes a quantized model, so "7 billion
+        parameters quantized to int4, model size is 28 GB"
+        passes judging whenever 28 is grounded -- int4 is
+        half a byte, so the weights take 7e9 * 4 / 8 =
+        3.5 GB. Stated quantized size, compression ratio,
+        size saving, group count, scale overhead and total
+        including scales are recomputed from the values
+        stated with them (bits counted as bytes, the fp16
+        size, the remaining share named as the saving and
+        decimal/binary unit confusion named). Correct
+        claims are counted, so the rate is null when none
+        was stated.
+        """
+        return quantization(store.list_traces(),
+                            agent_name=agent_name,
+                            tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

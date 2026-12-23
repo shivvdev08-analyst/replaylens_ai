@@ -1,4 +1,4 @@
-"""Vector-similarity audit (v1.101.0): grounded, wrong cosine."""
+"""Vector-similarity audit (v1.102.0): grounded, wrong cosine."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -142,7 +142,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.101.0"
+    assert client.get("/health").json()["version"] == "1.102.0"
     trace = client.post("/traces", json={
         "agent_name": "vector-demo", "input": REQUEST}).json()
     client.post(f"/traces/{trace['id']}/steps", json={
