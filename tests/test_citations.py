@@ -130,7 +130,7 @@ def test_no_output_steps_rate_null_and_agent_sort():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.103.0"
+    assert client.get("/health").json()["version"] == "1.104.0"
     body = client.get("/metrics/citations").json()
     assert body["verdict"] in ("clean", "issues_found", "no_output_steps")
     assert "dangling_citation" in body["by_kind"]

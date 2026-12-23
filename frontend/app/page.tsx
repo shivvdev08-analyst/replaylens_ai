@@ -77,6 +77,7 @@ import {
   type KvCache,
   type Quantization,
   type Moe,
+  type SpeculativeDecoding,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -247,6 +248,8 @@ export default function Home() {
   const [quantization, setQuantization] =
     useState<Quantization | null>(null);
   const [moe, setMoe] = useState<Moe | null>(null);
+  const [speculativeDecoding, setSpeculativeDecoding] =
+    useState<SpeculativeDecoding | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -274,7 +277,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -358,6 +361,7 @@ export default function Home() {
       api.kvCache(),
       api.quantization(),
       api.moe(),
+      api.speculativeDecoding(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -442,6 +446,7 @@ export default function Home() {
     setKvCache(kvCacheM);
     setQuantization(quantizationM);
     setMoe(moeM);
+    setSpeculativeDecoding(speculativeDecodingM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4071,6 +4076,61 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated MoE claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Speculative decoding">
+        <h2>Speculative decoding</h2>
+        <p className="hint">
+          Grounded numbers, wrong serving maths — a draft
+          length of 5 at acceptance rate 0.8 yields 3.69
+          expected tokens per step (geometric series,
+          bonus token included), not gamma × alpha = 4.
+          Stated expected/accepted tokens, all-accepted
+          probability, speedup and throughput are
+          recomputed from the values stated with them,
+          with the linear guess and drafting-time-ignored
+          named.
+        </p>
+        {speculativeDecoding &&
+        speculativeDecoding.speculative_decoding_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {speculativeDecoding.speculative_decoding_error_rate === null
+                  ? "—"
+                  : `${Math.round(speculativeDecoding.speculative_decoding_error_rate * 100)}% of stated speculative-decoding claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({speculativeDecoding.total_errors}/
+                {speculativeDecoding.speculative_decoding_claims_checked}{" "}
+                claims) ·{" "}
+                {speculativeDecoding.speculative_decoding_claims_correct}{" "}
+                correct
+              </span>
+            </p>
+            {speculativeDecoding.worst_steps.length > 0 && (
+              <ul>
+                {speculativeDecoding.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated speculative-decoding claims recorded yet.
+          </p>
         )}
       </section>
 

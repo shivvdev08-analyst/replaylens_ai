@@ -136,7 +136,7 @@ def test_no_superlatives_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.103.0"
+    assert client.get("/health").json()["version"] == "1.104.0"
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "largest?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={
