@@ -1,4 +1,4 @@
-"""Sequences audit (v1.102.0): grounded numbers, wrong AP/GP."""
+"""Sequences audit (v1.103.0): grounded numbers, wrong AP/GP."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -163,7 +163,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.102.0"
+    assert client.get("/health").json()["version"] == "1.103.0"
     trace = client.post("/traces", json={
         "agent_name": "sequences-demo", "input": REQUEST}).json()
     client.post(f"/traces/{trace['id']}/steps", json={

@@ -91,6 +91,7 @@ from .ema import ema
 from .lora import lora
 from .kv_cache import kv_cache
 from .quantization import quantization
+from .moe import moe
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -183,7 +184,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.102.0",
+        version="1.103.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -255,7 +256,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.102.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.103.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2538,6 +2539,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return quantization(store.list_traces(),
                             agent_name=agent_name,
                             tag=tag, limit=limit)
+
+    @app.get("/metrics/moe")
+    def metrics_moe(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Mixture of experts: grounded, wrong MoE maths.
+
+        The judge checks that numbers appear in evidence,
+        never counts experts, so "8 experts, top-2, 1B per
+        expert, 2B shared, 10B active parameters" passes
+        judging whenever 10 is grounded -- 10B is the
+        total (2 + 8*1); active per token is 2 + 2*1 =
+        4B. Stated total/active parameters, active
+        fraction, tokens per expert, expert capacity and
+        routing assignments are recomputed from the values
+        stated with them (total-as-active, shared or
+        top-k forgotten, and the expert fraction named).
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return moe(store.list_traces(),
+                   agent_name=agent_name,
+                   tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

@@ -76,6 +76,7 @@ import {
   type Lora,
   type KvCache,
   type Quantization,
+  type Moe,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -245,6 +246,7 @@ export default function Home() {
     useState<KvCache | null>(null);
   const [quantization, setQuantization] =
     useState<Quantization | null>(null);
+  const [moe, setMoe] = useState<Moe | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -272,7 +274,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -355,6 +357,7 @@ export default function Home() {
       api.lora(),
       api.kvCache(),
       api.quantization(),
+      api.moe(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -438,6 +441,7 @@ export default function Home() {
     setLora(loraM);
     setKvCache(kvCacheM);
     setQuantization(quantizationM);
+    setMoe(moeM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4018,6 +4022,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated quantization claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Mixture of experts">
+        <h2>Mixture of experts</h2>
+        <p className="hint">
+          Grounded numbers, wrong MoE maths — 8 experts,
+          top-2, 1 billion parameters per expert and
+          2 billion shared is 10 billion total but only
+          4 billion active per token (shared + routed
+          experts). Stated total/active parameters, active
+          fraction, tokens per expert, expert capacity and
+          routing assignments are recomputed from the
+          values stated with them, with total-as-active
+          and shared/top-k-forgotten named.
+        </p>
+        {moe && moe.moe_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {moe.moe_error_rate === null
+                  ? "—"
+                  : `${Math.round(moe.moe_error_rate * 100)}% of stated MoE claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({moe.total_errors}/{moe.moe_claims_checked}{" "}
+                claims) · {moe.moe_claims_correct} correct
+              </span>
+            </p>
+            {moe.worst_steps.length > 0 && (
+              <ul>
+                {moe.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated MoE claims recorded yet.</p>
         )}
       </section>
 
