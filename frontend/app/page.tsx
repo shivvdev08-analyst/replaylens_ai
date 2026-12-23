@@ -74,6 +74,7 @@ import {
   type GradientAccumulation,
   type Ema,
   type Lora,
+  type KvCache,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -239,6 +240,8 @@ export default function Home() {
     useState<GradientAccumulation | null>(null);
   const [ema, setEma] = useState<Ema | null>(null);
   const [lora, setLora] = useState<Lora | null>(null);
+  const [kvCache, setKvCache] =
+    useState<KvCache | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -266,7 +269,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -347,6 +350,7 @@ export default function Home() {
       api.gradientAccumulation(),
       api.ema(),
       api.lora(),
+      api.kvCache(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -428,6 +432,7 @@ export default function Home() {
     setGradientAccumulation(gaM);
     setEma(emaM);
     setLora(loraM);
+    setKvCache(kvCacheM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3909,6 +3914,55 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated LoRA claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="KV cache">
+        <h2>KV cache</h2>
+        <p className="hint">
+          Grounded numbers, wrong cache maths — 32 layers,
+          8 kv heads, head dimension 128, sequence length
+          4096 in fp16 needs 2 × 32 × 8 × 128 × 4096 × 2
+          = 536,870,912 bytes (0.5 GiB), not 268,435,456
+          (keys only, values forgotten). Stated total,
+          per-token and per-layer cache sizes are
+          recomputed from the values stated with them,
+          with query-head (GQA), bits-as-bytes, forgotten
+          batch and decimal/binary unit confusion named.
+        </p>
+        {kvCache && kvCache.kv_cache_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {kvCache.kv_cache_error_rate === null
+                  ? "—"
+                  : `${Math.round(kvCache.kv_cache_error_rate * 100)}% of stated KV-cache claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({kvCache.total_errors}/{kvCache.kv_cache_claims_checked}{" "}
+                claims) · {kvCache.kv_cache_claims_correct} correct
+              </span>
+            </p>
+            {kvCache.worst_steps.length > 0 && (
+              <ul>
+                {kvCache.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated KV-cache claims recorded yet.</p>
         )}
       </section>
 

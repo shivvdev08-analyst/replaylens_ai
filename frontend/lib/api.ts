@@ -1600,6 +1600,33 @@ export interface Lora {
   note: string;
 }
 
+export interface KvCache {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_kv_cache_claims: number;
+  kv_cache_claims_checked: number;
+  kv_cache_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  kv_cache_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    kv_cache_claims_checked: number;
+    errors: number;
+    kv_cache_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    kv_cache_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2019,6 +2046,8 @@ export const api = {
       "/metrics/gradient-accumulation?limit=5"),
   ema: () => request<Ema>("/metrics/ema?limit=5"),
   lora: () => request<Lora>("/metrics/lora?limit=5"),
+  kvCache: () =>
+    request<KvCache>("/metrics/kv-cache?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
