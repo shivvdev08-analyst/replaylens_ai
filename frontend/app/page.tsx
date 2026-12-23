@@ -72,6 +72,8 @@ import {
   type WeightDecay,
   type GradientClipping,
   type GradientAccumulation,
+  type Ema,
+  type Lora,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -235,6 +237,8 @@ export default function Home() {
     useState<GradientClipping | null>(null);
   const [gradientAccumulation, setGradientAccumulation] =
     useState<GradientAccumulation | null>(null);
+  const [ema, setEma] = useState<Ema | null>(null);
+  const [lora, setLora] = useState<Lora | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -262,7 +266,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -341,6 +345,8 @@ export default function Home() {
       api.weightDecay(),
       api.gradientClipping(),
       api.gradientAccumulation(),
+      api.ema(),
+      api.lora(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -420,6 +426,8 @@ export default function Home() {
     setWeightDecay(wdM);
     setGradientClipping(gcM);
     setGradientAccumulation(gaM);
+    setEma(emaM);
+    setLora(loraM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -3801,6 +3809,106 @@ export default function Home() {
           </>
         ) : (
           <p className="empty">No stated gradient-accumulation claims recorded yet.</p>
+        )}
+      </section>
+
+<section className="panel" style={{ marginBottom: 18 }} aria-label="EMA weights">
+        <h2>EMA weights</h2>
+        <p className="hint">
+          Grounded numbers, wrong moving-average maths —
+          EMA decay 0.999 averages about 1 / (1 − 0.999) =
+          1000 steps, not 10, and the shadow update is
+          decay × old shadow + (1 − decay) × parameter:
+          decay belongs on the old shadow, so swapping
+          the weights just tracks the latest parameter.
+          Stated shadow weight, effective window,
+          newest-parameter weight, remaining initial
+          weight, half-life and bias-corrected EMA are
+          recomputed from the values stated with them.
+        </p>
+        {ema && ema.ema_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {ema.ema_error_rate === null
+                  ? "—"
+                  : `${Math.round(ema.ema_error_rate * 100)}% of stated EMA claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({ema.total_errors}/{ema.ema_claims_checked}{" "}
+                claims) · {ema.ema_claims_correct} correct
+              </span>
+            </p>
+            {ema.worst_steps.length > 0 && (
+              <ul>
+                {ema.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated EMA claims recorded yet.</p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="LoRA adapter">
+        <h2>LoRA adapter</h2>
+        <p className="hint">
+          Grounded numbers, wrong adapter maths — LoRA
+          rank 8 on a 4096 × 4096 matrix trains
+          8 × (4096 + 4096) = 65,536 parameters, not
+          8,192 (rank forgotten) or 32,768 (one of the
+          two matrices A and B), and the update is
+          scaled by alpha / r, not alpha alone. Stated
+          trainable/full counts, trainable fraction,
+          reduction factor, scaling factor, merged
+          delta entry and total across layers are
+          recomputed from the values stated with them.
+        </p>
+        {lora && lora.lora_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {lora.lora_error_rate === null
+                  ? "—"
+                  : `${Math.round(lora.lora_error_rate * 100)}% of stated LoRA claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({lora.total_errors}/{lora.lora_claims_checked}{" "}
+                claims) · {lora.lora_claims_correct} correct
+              </span>
+            </p>
+            {lora.worst_steps.length > 0 && (
+              <ul>
+                {lora.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">No stated LoRA claims recorded yet.</p>
         )}
       </section>
 
