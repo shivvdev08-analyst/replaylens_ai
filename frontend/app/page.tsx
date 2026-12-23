@@ -79,6 +79,7 @@ import {
   type Moe,
   type SpeculativeDecoding,
   type Flops,
+  type Chinchilla,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -252,6 +253,8 @@ export default function Home() {
   const [speculativeDecoding, setSpeculativeDecoding] =
     useState<SpeculativeDecoding | null>(null);
   const [flops, setFlops] = useState<Flops | null>(null);
+  const [chinchilla, setChinchilla] =
+    useState<Chinchilla | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -279,7 +282,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -365,6 +368,7 @@ export default function Home() {
       api.moe(),
       api.speculativeDecoding(),
       api.flops(),
+      api.chinchilla(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -451,6 +455,7 @@ export default function Home() {
     setMoe(moeM);
     setSpeculativeDecoding(speculativeDecodingM);
     setFlops(flopsM);
+    setChinchilla(chinchillaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4185,6 +4190,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated FLOPs/MFU claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Chinchilla scaling">
+        <h2>Chinchilla scaling</h2>
+        <p className="hint">
+          Grounded numbers, wrong compute-optimal size —
+          a 7B model is Chinchilla-optimal at about
+          20 tokens per parameter, i.e. about 140B
+          tokens, not 70B (10 per parameter). Stated
+          optimal tokens/parameters, tokens per
+          parameter and over/undertrained factors are
+          recomputed from the values stated with them;
+          deliberate overtraining is never flagged for
+          its ratio alone.
+        </p>
+        {chinchilla && chinchilla.chinchilla_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {chinchilla.chinchilla_error_rate === null
+                  ? "—"
+                  : `${Math.round(chinchilla.chinchilla_error_rate * 100)}% of stated Chinchilla claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({chinchilla.total_errors}/{chinchilla.chinchilla_claims_checked}{" "}
+                claims) · {chinchilla.chinchilla_claims_correct} correct
+              </span>
+            </p>
+            {chinchilla.worst_steps.length > 0 && (
+              <ul>
+                {chinchilla.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Chinchilla claims recorded yet.
           </p>
         )}
       </section>
