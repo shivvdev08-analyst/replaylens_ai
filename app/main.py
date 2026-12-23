@@ -96,6 +96,7 @@ from .speculative_decoding import speculative_decoding
 from .flops import flops
 from .chinchilla import chinchilla
 from .training_memory import training_memory
+from .inference_latency import inference_latency
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -188,7 +189,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.107.0",
+        version="1.108.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -260,7 +261,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.107.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.108.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2689,6 +2690,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return training_memory(store.list_traces(),
                                agent_name=agent_name,
                                tag=tag, limit=limit)
+
+    @app.get("/metrics/inference-latency")
+    def metrics_inference_latency(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Inference latency: grounded, wrong latency maths.
+
+        The judge checks that numbers appear in evidence,
+        never adds up a generation, so "TTFT 200 ms, TPOT
+        20 ms, 101 output tokens, total latency 2.0
+        seconds" passes judging whenever 2.0 seconds is
+        grounded -- that is the decode phase alone; the
+        total is TTFT + (tokens - 1) * TPOT = 2,200 ms.
+        Stated total latency, decode time, decode/overall
+        throughput and max tokens in a latency budget are
+        recomputed from the values stated with them
+        (first-token-counted-twice, decode-rate-as-overall
+        and TPOT-read-as-a-rate named). Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return inference_latency(store.list_traces(),
+                                 agent_name=agent_name,
+                                 tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

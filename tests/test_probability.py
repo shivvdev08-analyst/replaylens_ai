@@ -128,7 +128,7 @@ def test_no_probability_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.107.0"
+    assert client.get("/health").json()["version"] == "1.108.0"
     created = client.post("/traces", json={
         "agent_name": "marble-agent",
         "input": "What is the probability of drawing a red marble?"

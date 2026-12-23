@@ -105,7 +105,7 @@ def test_by_agent_worst_first():
 
 def test_endpoint_end_to_end():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.107.0"
+    assert client.get("/health").json()["version"] == "1.108.0"
     empty = client.get("/metrics/step-repeats").json()
     assert empty["verdict"] == "no_traces" and empty["repeat_rate"] is None
 

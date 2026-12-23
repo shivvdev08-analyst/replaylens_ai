@@ -120,4 +120,4 @@ def test_endpoint_and_version():
                       params={"threshold": 0.2}).status_code == 422
     assert client.get("/metrics/evidence-duplicates",
                       params={"limit": 0}).status_code == 422
-    assert client.get("/health").json()["version"] == "1.107.0"
+    assert client.get("/health").json()["version"] == "1.108.0"
