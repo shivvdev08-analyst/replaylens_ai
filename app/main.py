@@ -97,6 +97,7 @@ from .flops import flops
 from .chinchilla import chinchilla
 from .training_memory import training_memory
 from .inference_latency import inference_latency
+from .api_cost import api_cost
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -189,7 +190,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.108.0",
+        version="1.109.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -261,7 +262,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.108.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.109.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2718,6 +2719,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return inference_latency(store.list_traces(),
                                  agent_name=agent_name,
                                  tag=tag, limit=limit)
+
+    @app.get("/metrics/api-cost")
+    def metrics_api_cost(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """LLM API cost: grounded, wrong token-pricing maths.
+
+        The judge checks that numbers appear in evidence,
+        never multiplies a price by a token count, so
+        "input $2.50 per 1M, output $10 per 1M, 4,000
+        input and 500 output tokens, cost per request
+        $15" passes judging whenever 15 is grounded --
+        that reads the per-1M price as per-1K; the true
+        cost is $0.015. Stated cost per request, input/
+        output side costs, daily/monthly cost, max
+        requests in a budget and requests per dollar are
+        recomputed from the values stated with them
+        (swapped prices and one-side-forgotten named).
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return api_cost(store.list_traces(),
+                        agent_name=agent_name,
+                        tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

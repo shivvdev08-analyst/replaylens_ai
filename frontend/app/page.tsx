@@ -82,6 +82,7 @@ import {
   type Chinchilla,
   type TrainingMemory,
   type InferenceLatency,
+  type ApiCost,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -261,6 +262,8 @@ export default function Home() {
     useState<TrainingMemory | null>(null);
   const [inferenceLatency, setInferenceLatency] =
     useState<InferenceLatency | null>(null);
+  const [apiCost, setApiCost] =
+    useState<ApiCost | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -288,7 +291,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -377,6 +380,7 @@ export default function Home() {
       api.chinchilla(),
       api.trainingMemory(),
       api.inferenceLatency(),
+      api.apiCost(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -466,6 +470,7 @@ export default function Home() {
     setChinchilla(chinchillaM);
     setTrainingMemory(trainingMemoryM);
     setInferenceLatency(inferenceLatencyM);
+    setApiCost(apiCostM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4355,6 +4360,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated inference-latency claims recorded yet.
+          </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="LLM API cost">
+        <h2>LLM API cost</h2>
+        <p className="hint">
+          Grounded numbers, wrong token-pricing maths —
+          cost per request is input tokens × input price
+          ÷ unit + output tokens × output price ÷ unit,
+          so $2.50 per 1M input tokens and $10 per 1M
+          output tokens for 4,000 input and 500 output
+          tokens is $0.015, not $15 (the per-1M price
+          read as per-1K, a 1,000× error). Daily/monthly
+          cost, max requests in a budget and requests
+          per dollar are recomputed.
+        </p>
+        {apiCost && apiCost.api_cost_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {apiCost.api_cost_error_rate === null
+                  ? "—"
+                  : `${Math.round(apiCost.api_cost_error_rate * 100)}% of stated API-cost claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({apiCost.total_errors}/{apiCost.api_cost_claims_checked}{" "}
+                claims) · {apiCost.api_cost_claims_correct} correct
+              </span>
+            </p>
+            {apiCost.worst_steps.length > 0 && (
+              <ul>
+                {apiCost.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated API-cost claims recorded yet.
           </p>
         )}
       </section>
