@@ -1,4 +1,4 @@
-"""Jensen-Shannon audit (v1.104.0): grounded, wrong divergence."""
+"""Jensen-Shannon audit (v1.105.0): grounded, wrong divergence."""
 from fastapi.testclient import TestClient
 
 from app.jensen_shannon import extract_js, jensen_shannon
@@ -155,7 +155,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.104.0"
+    assert client.get("/health").json()["version"] == "1.105.0"
     trace = client.post("/traces", json={
         "agent_name": "js-demo", "input": REQUEST}).json()
     client.post(f"/traces/{trace['id']}/steps", json={
