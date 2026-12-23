@@ -80,6 +80,7 @@ import {
   type SpeculativeDecoding,
   type Flops,
   type Chinchilla,
+  type TrainingMemory,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -255,6 +256,8 @@ export default function Home() {
   const [flops, setFlops] = useState<Flops | null>(null);
   const [chinchilla, setChinchilla] =
     useState<Chinchilla | null>(null);
+  const [trainingMemory, setTrainingMemory] =
+    useState<TrainingMemory | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -282,7 +285,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -369,6 +372,7 @@ export default function Home() {
       api.speculativeDecoding(),
       api.flops(),
       api.chinchilla(),
+      api.trainingMemory(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -456,6 +460,7 @@ export default function Home() {
     setSpeculativeDecoding(speculativeDecodingM);
     setFlops(flopsM);
     setChinchilla(chinchillaM);
+    setTrainingMemory(trainingMemoryM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4241,6 +4246,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Chinchilla claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Training memory">
+        <h2>Training memory</h2>
+        <p className="hint">
+          Grounded numbers, wrong training-memory maths —
+          mixed-precision Adam holds 16 bytes per
+          parameter (fp16 weights 2 + gradients 2 + fp32
+          master weights 4 + Adam m 4 + Adam v 4), so
+          training a 7B model needs at least 112 GB, not
+          14 GB (the weights alone). Stated totals, bytes
+          per parameter, optimizer-state sizes and
+          max-parameters-in-budget are recomputed; the
+          static total is a lower bound, so understated
+          totals and overstated maxima are flagged.
+        </p>
+        {trainingMemory && trainingMemory.training_memory_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {trainingMemory.training_memory_error_rate === null
+                  ? "—"
+                  : `${Math.round(trainingMemory.training_memory_error_rate * 100)}% of stated training-memory claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({trainingMemory.total_errors}/{trainingMemory.training_memory_claims_checked}{" "}
+                claims) · {trainingMemory.training_memory_claims_correct} correct
+              </span>
+            </p>
+            {trainingMemory.worst_steps.length > 0 && (
+              <ul>
+                {trainingMemory.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated training-memory claims recorded yet.
           </p>
         )}
       </section>

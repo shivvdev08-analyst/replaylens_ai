@@ -95,6 +95,7 @@ from .moe import moe
 from .speculative_decoding import speculative_decoding
 from .flops import flops
 from .chinchilla import chinchilla
+from .training_memory import training_memory
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -187,7 +188,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.106.0",
+        version="1.107.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -259,7 +260,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.106.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.107.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2656,6 +2657,38 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return chinchilla(store.list_traces(),
                           agent_name=agent_name,
                           tag=tag, limit=limit)
+
+    @app.get("/metrics/training-memory")
+    def metrics_training_memory(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Training memory: grounded, wrong memory maths.
+
+        The judge checks that numbers appear in evidence,
+        never sizes training, so "training a 7 billion
+        parameter model with Adam in mixed precision
+        needs 14 GB" passes judging whenever 14 GB is
+        grounded -- that is the fp16 weights alone;
+        mixed-precision Adam holds 16 bytes per parameter
+        (weights 2 + gradients 2 + master weights 4 +
+        Adam m 4 + Adam v 4), at least 112 GB. Stated
+        totals, bytes per parameter, optimizer-state and
+        component sizes and max-parameters-in-budget are
+        recomputed from the values stated with them. The
+        static total is a lower bound (activations only
+        add), so totals are flagged when understated and
+        a maximum only when overstated. Correct claims
+        are counted, so the rate is null when none was
+        stated.
+        """
+        return training_memory(store.list_traces(),
+                               agent_name=agent_name,
+                               tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
