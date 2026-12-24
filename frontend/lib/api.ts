@@ -1898,6 +1898,60 @@ export interface Chunking {
   note: string;
 }
 
+export interface Retrieval {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_retrieval_claims: number;
+  retrieval_claims_checked: number;
+  retrieval_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  retrieval_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    retrieval_claims_checked: number;
+    errors: number;
+    retrieval_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    retrieval_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface CrossValidation {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_cross_validation_claims: number;
+  cross_validation_claims_checked: number;
+  cross_validation_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  cross_validation_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    cross_validation_claims_checked: number;
+    errors: number;
+    cross_validation_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    cross_validation_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2340,6 +2394,11 @@ export const api = {
     request<VectorStore>("/metrics/vector-store?limit=5"),
   chunking: () =>
     request<Chunking>("/metrics/chunking?limit=5"),
+  retrieval: () =>
+    request<Retrieval>("/metrics/retrieval?limit=5"),
+  crossValidation: () =>
+    request<CrossValidation>(
+      "/metrics/cross-validation?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

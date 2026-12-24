@@ -115,4 +115,4 @@ def test_exported_rows_are_the_redacted_stored_text():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.112.0"
+    assert _client().get("/health").json()["version"] == "1.113.0"

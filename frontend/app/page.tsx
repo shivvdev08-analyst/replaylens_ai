@@ -85,6 +85,8 @@ import {
   type ApiCost,
   type VectorStore,
   type Chunking,
+  type Retrieval,
+  type CrossValidation,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -270,6 +272,10 @@ export default function Home() {
     useState<VectorStore | null>(null);
   const [chunking, setChunking] =
     useState<Chunking | null>(null);
+  const [retrieval, setRetrieval] =
+    useState<Retrieval | null>(null);
+  const [crossValidation, setCrossValidation] =
+    useState<CrossValidation | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -297,7 +303,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -389,6 +395,8 @@ export default function Home() {
       api.apiCost(),
       api.vectorStore(),
       api.chunking(),
+      api.retrieval(),
+      api.crossValidation(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -481,6 +489,8 @@ export default function Home() {
     setApiCost(apiCostM);
     setVectorStore(vectorStoreM);
     setChunking(chunkingM);
+    setRetrieval(retrievalM);
+    setCrossValidation(crossValidationM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4519,6 +4529,100 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated RAG chunking claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="RAG retrieval metrics">
+        <h2>RAG retrieval metrics</h2>
+        <p className="hint">
+          Grounded numbers, swapped precision/recall — top 10
+          with 3 relevant among them and 5 relevant in total
+          gives precision@10 = 0.3 and recall@10 = 0.6, not
+          the other way round. Precision, recall, F1,
+          reciprocal rank and hit@k are recomputed.
+        </p>
+        {retrieval && retrieval.retrieval_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {retrieval.retrieval_error_rate === null
+                  ? "—"
+                  : `${Math.round(retrieval.retrieval_error_rate * 100)}% of stated RAG retrieval claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({retrieval.total_errors}/{retrieval.retrieval_claims_checked}{" "}
+                claims) · {retrieval.retrieval_claims_correct} correct
+              </span>
+            </p>
+            {retrieval.worst_steps.length > 0 && (
+              <ul>
+                {retrieval.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated RAG retrieval claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Cross-validation">
+        <h2>Cross-validation</h2>
+        <p className="hint">
+          Grounded numbers, swapped fold/training sizes — 5-fold
+          cross-validation on 1,000 rows has validation folds of
+          200 and training sets of 800, not the other way round.
+          Fold size, training size, times tested/trained and
+          models trained are recomputed.
+        </p>
+        {crossValidation && crossValidation.cross_validation_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {crossValidation.cross_validation_error_rate === null
+                  ? "—"
+                  : `${Math.round(crossValidation.cross_validation_error_rate * 100)}% of stated cross-validation claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({crossValidation.total_errors}/{crossValidation.cross_validation_claims_checked}{" "}
+                claims) · {crossValidation.cross_validation_claims_correct} correct
+              </span>
+            </p>
+            {crossValidation.worst_steps.length > 0 && (
+              <ul>
+                {crossValidation.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated cross-validation claims recorded yet.
           </p>
         )}
       </section>

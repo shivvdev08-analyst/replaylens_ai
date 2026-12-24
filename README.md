@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.112.0 full-stack application, built and runnable locally
+> **Honest status:** v1.113.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -2223,6 +2223,26 @@ when none was stated. Honest scope: binary relevance only —
 graded relevance (nDCG) is not parsed. The Next.js frontend
 shows a RAG retrieval metrics panel.
 
+**Cross-validation audit:** the judge never divides — so
+"5-fold cross-validation on 1,000 rows, each model trains on
+200 rows" passes judging whenever 200 is grounded, even
+though each model trains on the other four folds, 800 rows,
+and 200 is the validation fold size; swapping the two makes
+the training set look a quarter of its real size. `GET
+/metrics/cross-validation` recomputes stated claims from the
+dataset size N and fold count k stated with them, only in a
+cross-validation context: fold size N/k and training size
+N*(k-1)/k (the swap named; uneven folds differ by at most
+1, so floor/ceil are both accepted), each sample tested
+exactly once and in training for k-1 folds, and k models
+trained. `invalid_configuration` covers k < 2, k > N,
+N <= 0 and leave-one-out claimed with k != N. Correct claims
+are counted, so `cross_validation_error_rate` is `null` —
+not zero — when none was stated. Honest scope: stated N/k
+only — stratified, grouped and time-series splits, repeated
+and nested cross-validation are not parsed. The Next.js
+frontend shows a Cross-validation panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -2825,7 +2845,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.112.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.113.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
