@@ -83,6 +83,7 @@ import {
   type TrainingMemory,
   type InferenceLatency,
   type ApiCost,
+  type VectorStore,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -264,6 +265,8 @@ export default function Home() {
     useState<InferenceLatency | null>(null);
   const [apiCost, setApiCost] =
     useState<ApiCost | null>(null);
+  const [vectorStore, setVectorStore] =
+    useState<VectorStore | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -291,7 +294,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -381,6 +384,7 @@ export default function Home() {
       api.trainingMemory(),
       api.inferenceLatency(),
       api.apiCost(),
+      api.vectorStore(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -471,6 +475,7 @@ export default function Home() {
     setTrainingMemory(trainingMemoryM);
     setInferenceLatency(inferenceLatencyM);
     setApiCost(apiCostM);
+    setVectorStore(vectorStoreM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4412,6 +4417,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated API-cost claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Vector-store memory">
+        <h2>Vector-store memory</h2>
+        <p className="hint">
+          Grounded numbers, wrong index sizing — raw memory
+          is vectors × dimensions × bytes per value, so
+          1,000,000 vectors of 1,536 dimensions in float32
+          is 6.144 GB, not 0.768 GB (the 32 bits read as
+          bytes, 8× too small). Memory per vector, max
+          vectors in a budget and vectors per GB are
+          recomputed; index overhead adds more on top.
+        </p>
+        {vectorStore && vectorStore.vector_store_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {vectorStore.vector_store_error_rate === null
+                  ? "—"
+                  : `${Math.round(vectorStore.vector_store_error_rate * 100)}% of stated vector-store memory claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({vectorStore.total_errors}/{vectorStore.vector_store_claims_checked}{" "}
+                claims) · {vectorStore.vector_store_claims_correct} correct
+              </span>
+            </p>
+            {vectorStore.worst_steps.length > 0 && (
+              <ul>
+                {vectorStore.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated vector-store memory claims recorded yet.
           </p>
         )}
       </section>

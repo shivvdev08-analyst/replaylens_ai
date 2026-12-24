@@ -98,6 +98,7 @@ from .chinchilla import chinchilla
 from .training_memory import training_memory
 from .inference_latency import inference_latency
 from .api_cost import api_cost
+from .vector_store import vector_store
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -190,7 +191,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.109.0",
+        version="1.110.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -262,7 +263,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.109.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.110.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2748,6 +2749,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return api_cost(store.list_traces(),
                         agent_name=agent_name,
                         tag=tag, limit=limit)
+
+    @app.get("/metrics/vector-store")
+    def metrics_vector_store(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Vector-store memory: grounded, wrong index sizing.
+
+        The judge checks that numbers appear in evidence,
+        never multiplies a vector count by a dimension, so
+        "1,000,000 vectors, 1,536 dimensions, float32,
+        total memory 0.768 GB" passes judging whenever
+        0.768 is grounded -- that reads the 32 bits as
+        bytes; the raw vectors alone are 6.144 GB. Stated
+        total memory, memory per vector, max vectors in a
+        memory budget and vectors per GB are recomputed
+        from the values stated with them (dimension-
+        forgotten and wrong-precision named; decimal and
+        binary units both parsed). Raw payload only --
+        index overhead adds more. Correct claims are
+        counted, so the rate is null when none was stated.
+        """
+        return vector_store(store.list_traces(),
+                            agent_name=agent_name,
+                            tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

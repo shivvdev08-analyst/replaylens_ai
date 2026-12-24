@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.109.0 full-stack application, built and runnable locally
+> **Honest status:** v1.110.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -285,6 +285,11 @@ FastAPI backend (app/main.py)
   │                              requests per dollar
   │                              recomputed from per-1K/1M
   │                              input/output prices
+  ├── Vector store               stated total/per-vector
+  │   (app/vector_store.py)      memory, max vectors in a
+  │                              budget, vectors per GB
+  │                              recomputed: vectors *
+  │                              dimensions * bytes
   ├── Mixtures (app/mixtures.py)  stated mixture/dilution/pure-
   │                               addition/solute claims recomputed
   │                               weighted by volume
@@ -2155,6 +2160,28 @@ checks arithmetic, not a provider's current price list);
 cached-input/batch discounts and reasoning-token billing are
 not parsed. The Next.js frontend shows an LLM API cost panel.
 
+**Vector-store memory audit:** the judge checks that an answer's
+numbers appear in the evidence, never multiplies a vector count
+by a dimension — so "1,000,000 vectors, 1,536 dimensions,
+float32, total memory 0.768 GB" passes judging whenever 0.768
+is grounded, even though that reads the 32 bits as bytes: the
+raw vectors alone are 1,000,000 * 1,536 * 4 = 6.144 GB, 8x
+more. `GET /metrics/vector-store` recomputes stated claims
+from the values stated with them, only in a vector-store
+context: total memory (bits-read-as-bytes, dimension-forgotten
+and wrong-precision named; decimal KB/MB/GB and binary
+KiB/MiB/GiB units both parsed as stated), memory per vector,
+maximum vectors in a memory budget
+(floor(budget / (dimensions * bytes)); only an overstated
+maximum is flagged), and vectors per GB. `invalid_configuration`
+covers non-positive counts, dimensions, byte widths or budgets.
+Correct claims are counted, so `vector_store_error_rate` is
+`null` — not zero — when none was stated. Honest scope: raw
+vector payload only — HNSW graph links, metadata and replicas
+add memory on top, so a real index is larger than the figure
+checked here. The Next.js frontend shows a Vector-store memory
+panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -2757,7 +2784,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.109.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.110.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
