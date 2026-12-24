@@ -100,6 +100,7 @@ from .inference_latency import inference_latency
 from .api_cost import api_cost
 from .vector_store import vector_store
 from .chunking import chunking
+from .retrieval import retrieval
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -192,7 +193,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.111.0",
+        version="1.112.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -264,7 +265,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.111.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.112.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2808,6 +2809,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return chunking(store.list_traces(),
                         agent_name=agent_name,
                         tag=tag, limit=limit)
+
+    @app.get("/metrics/retrieval")
+    def metrics_retrieval(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """RAG retrieval metrics: grounded, swapped precision/recall.
+
+        The judge checks that numbers appear in evidence,
+        never divides, so "top 10 chunks, 3 relevant among
+        them, 5 relevant in total, precision@10 is 0.6"
+        passes judging whenever 0.6 is grounded -- precision
+        is 3/10 = 0.3; 0.6 is recall (3 of 5 found). Stated
+        precision@k, recall@k, F1@k, reciprocal rank and
+        hit@k are recomputed from the counts stated with
+        them (the P/R swap, F1 as plain average, rank
+        quoted as its reciprocal named). Binary relevance
+        only. Correct claims are counted, so the rate is
+        null when none was stated.
+        """
+        return retrieval(store.list_traces(),
+                         agent_name=agent_name,
+                         tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

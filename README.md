@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.111.0 full-stack application, built and runnable locally
+> **Honest status:** v1.112.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -2205,6 +2205,24 @@ stated. Honest scope: fixed-size splitting with constant
 overlap only — recursive/semantic splitters can differ at
 boundaries. The Next.js frontend shows a RAG chunking panel.
 
+**RAG retrieval-metrics audit:** the judge never divides — so
+"retrieval returned the top 10 chunks, 3 relevant among them, 5
+relevant chunks in total, precision@10 is 0.6" passes judging
+whenever 0.6 is grounded, even though precision@10 is 3/10 = 0.3
+and 0.6 is recall@10 (3 of the 5 relevant found); swapping the
+two makes a noisy retriever look precise. `GET
+/metrics/retrieval` recomputes stated claims from the counts
+stated with them, only in a retrieval context: precision@k and
+recall@k (the swap and the irrelevant share named), F1@k (the
+harmonic mean, not the plain average), reciprocal rank (1 /
+first relevant rank, not the rank itself) and hit@k (yes/no,
+not the precision share). `invalid_configuration` covers more
+relevant retrieved than retrieved or than exist. Correct claims
+are counted, so `retrieval_error_rate` is `null` — not zero —
+when none was stated. Honest scope: binary relevance only —
+graded relevance (nDCG) is not parsed. The Next.js frontend
+shows a RAG retrieval metrics panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -2807,7 +2825,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.111.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.112.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

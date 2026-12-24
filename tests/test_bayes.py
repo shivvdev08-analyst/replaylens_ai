@@ -1,4 +1,4 @@
-"""Bayes audit (v1.111.0): grounded numbers, wrong posterior."""
+"""Bayes audit (v1.112.0): grounded numbers, wrong posterior."""
 from fastapi.testclient import TestClient
 
 from app.bayes import bayes, extract_bayes
@@ -153,7 +153,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.111.0"
+    assert client.get("/health").json()["version"] == "1.112.0"
     trace = client.post("/traces", json={
         "agent_name": "bayes-demo", "input": REQUEST}).json()
     client.post(f"/traces/{trace['id']}/steps", json={
