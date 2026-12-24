@@ -1,4 +1,4 @@
-"""Inference-latency audit (v1.110.0): grounded, wrong maths."""
+"""Inference-latency audit (v1.111.0): grounded, wrong maths."""
 from fastapi.testclient import TestClient
 
 from app.inference_latency import (
@@ -162,7 +162,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.110.0"
+        assert health["version"] == "1.111.0"
         body = client.get(
             "/metrics/inference-latency").json()
         assert "inference_latency_claims_checked" in body

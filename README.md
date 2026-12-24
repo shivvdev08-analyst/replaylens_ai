@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.110.0 full-stack application, built and runnable locally
+> **Honest status:** v1.111.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -2182,6 +2182,29 @@ add memory on top, so a real index is larger than the figure
 checked here. The Next.js frontend shows a Vector-store memory
 panel.
 
+**RAG chunking audit:** the judge checks that an answer's
+numbers appear in the evidence, never works out a stride — so
+"10,000-token document, chunk size 1,000, overlap 200, that is
+10 chunks" passes judging whenever 10 is grounded, even though
+each new chunk only advances 1,000 - 200 = 800 tokens and the
+document needs 1 + ceil((10,000 - 1,000) / 800) = 13 chunks;
+10 is document / chunk size, the overlap forgotten.
+`GET /metrics/chunking` recomputes stated claims from the
+values stated with them, only in a chunking context: chunk
+count (overlap-forgotten, rounded-down and length/stride
+named), stride (chunk size + overlap and chunk size alone
+named), overlap percentage (of the chunk size, not the
+stride), and total embedded tokens (the short last chunk at
+its real length, not priced as full; overlapped tokens are
+embedded again, so the bill exceeds the document length).
+`invalid_configuration` covers non-positive lengths/chunk
+sizes and an overlap at least the chunk size (the splitter
+never advances). Correct claims are counted, so
+`chunking_error_rate` is `null` — not zero — when none was
+stated. Honest scope: fixed-size splitting with constant
+overlap only — recursive/semantic splitters can differ at
+boundaries. The Next.js frontend shows a RAG chunking panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -2784,7 +2807,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.110.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.111.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

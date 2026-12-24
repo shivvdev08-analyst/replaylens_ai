@@ -99,6 +99,7 @@ from .training_memory import training_memory
 from .inference_latency import inference_latency
 from .api_cost import api_cost
 from .vector_store import vector_store
+from .chunking import chunking
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -191,7 +192,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.110.0",
+        version="1.111.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -263,7 +264,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.110.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.111.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2778,6 +2779,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return vector_store(store.list_traces(),
                             agent_name=agent_name,
                             tag=tag, limit=limit)
+
+
+    @app.get("/metrics/chunking")
+    def metrics_chunking(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """RAG chunking: grounded numbers, wrong stride maths.
+
+        The judge checks that numbers appear in evidence,
+        never works out a stride, so "10,000-token
+        document, chunk size 1,000, overlap 200, that is
+        10 chunks" passes judging whenever 10 is grounded
+        -- each new chunk only advances 800 tokens, so it
+        needs 13 chunks; 10 forgets the overlap. Stated
+        chunk count, stride, overlap percentage and total
+        embedded tokens are recomputed from the values
+        stated with them (overlap-forgotten, rounded-down
+        and last-chunk-priced-full named). Fixed-size
+        splitting only. Correct claims are counted, so
+        the rate is null when none was stated.
+        """
+        return chunking(store.list_traces(),
+                        agent_name=agent_name,
+                        tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

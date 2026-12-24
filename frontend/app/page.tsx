@@ -84,6 +84,7 @@ import {
   type InferenceLatency,
   type ApiCost,
   type VectorStore,
+  type Chunking,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -267,6 +268,8 @@ export default function Home() {
     useState<ApiCost | null>(null);
   const [vectorStore, setVectorStore] =
     useState<VectorStore | null>(null);
+  const [chunking, setChunking] =
+    useState<Chunking | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -294,7 +297,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -385,6 +388,7 @@ export default function Home() {
       api.inferenceLatency(),
       api.apiCost(),
       api.vectorStore(),
+      api.chunking(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -476,6 +480,7 @@ export default function Home() {
     setInferenceLatency(inferenceLatencyM);
     setApiCost(apiCostM);
     setVectorStore(vectorStoreM);
+    setChunking(chunkingM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4466,6 +4471,54 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated vector-store memory claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="RAG chunking">
+        <h2>RAG chunking</h2>
+        <p className="hint">
+          Grounded numbers, wrong stride maths — the stride is
+          chunk size − overlap, so a 10,000-token document at
+          chunk size 1,000 with overlap 200 needs 13 chunks,
+          not 10 (document ÷ chunk size, the overlap
+          forgotten). Chunk count, stride, overlap percentage
+          and total embedded tokens are recomputed.
+        </p>
+        {chunking && chunking.chunking_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {chunking.chunking_error_rate === null
+                  ? "—"
+                  : `${Math.round(chunking.chunking_error_rate * 100)}% of stated RAG chunking claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({chunking.total_errors}/{chunking.chunking_claims_checked}{" "}
+                claims) · {chunking.chunking_claims_correct} correct
+              </span>
+            </p>
+            {chunking.worst_steps.length > 0 && (
+              <ul>
+                {chunking.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated RAG chunking claims recorded yet.
           </p>
         )}
       </section>

@@ -1,4 +1,4 @@
-"""Batch-norm audit (v1.110.0): grounded, wrong BN maths."""
+"""Batch-norm audit (v1.111.0): grounded, wrong BN maths."""
 from fastapi.testclient import TestClient
 
 from app.batch_norm import batch_norm, extract_batch_norm
@@ -176,7 +176,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.110.0")
+        "1.111.0")
     trace = client.post("/traces", json={
         "agent_name": "batch-norm-demo",
         "input": REQUEST}).json()
