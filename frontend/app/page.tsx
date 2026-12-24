@@ -87,6 +87,7 @@ import {
   type Chunking,
   type Retrieval,
   type CrossValidation,
+  type Ndcg,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -276,6 +277,8 @@ export default function Home() {
     useState<Retrieval | null>(null);
   const [crossValidation, setCrossValidation] =
     useState<CrossValidation | null>(null);
+  const [ndcg, setNdcg] =
+    useState<Ndcg | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -303,7 +306,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -397,6 +400,7 @@ export default function Home() {
       api.chunking(),
       api.retrieval(),
       api.crossValidation(),
+      api.ndcg(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -491,6 +495,7 @@ export default function Home() {
     setChunking(chunkingM);
     setRetrieval(retrievalM);
     setCrossValidation(crossValidationM);
+    setNdcg(ndcgM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4623,6 +4628,53 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated cross-validation claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="nDCG">
+        <h2>nDCG</h2>
+        <p className="hint">
+          Grounded numbers, unnormalized ranking score — for
+          relevance grades [3, 2, 3, 0, 1, 2] the DCG is 13.85
+          and the ideal DCG is 14.6, so nDCG is 0.949, not
+          13.85. DCG, IDCG and nDCG are recomputed from the
+          stated grades.
+        </p>
+        {ndcg && ndcg.ndcg_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {ndcg.ndcg_error_rate === null
+                  ? "—"
+                  : `${Math.round(ndcg.ndcg_error_rate * 100)}% of stated nDCG claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({ndcg.total_errors}/{ndcg.ndcg_claims_checked}{" "}
+                claims) · {ndcg.ndcg_claims_correct} correct
+              </span>
+            </p>
+            {ndcg.worst_steps.length > 0 && (
+              <ul>
+                {ndcg.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated nDCG claims recorded yet.
           </p>
         )}
       </section>

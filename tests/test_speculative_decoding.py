@@ -1,4 +1,4 @@
-"""Speculative-decoding audit (v1.113.0): grounded, wrong maths."""
+"""Speculative-decoding audit (v1.114.0): grounded, wrong maths."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -183,7 +183,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.113.0"
+        assert health["version"] == "1.114.0"
         body = client.get(
             "/metrics/speculative-decoding").json()
         assert "speculative_decoding_claims_checked" in body

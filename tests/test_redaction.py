@@ -91,7 +91,7 @@ def test_unrecognised_value_fails_fast():
 
 def test_health_reports_redaction_and_version():
     body = _client().get("/health").json()
-    assert body["version"] == "1.113.0"
+    assert body["version"] == "1.114.0"
     assert body["redaction"] == "enabled"
     off = _client(redaction=False).get("/health").json()
     assert off["redaction"] == "disabled"

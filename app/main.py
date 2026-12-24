@@ -102,6 +102,7 @@ from .vector_store import vector_store
 from .chunking import chunking
 from .retrieval import retrieval
 from .cross_validation import cross_validation
+from .ndcg import ndcg
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -194,7 +195,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.113.0",
+        version="1.114.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -266,7 +267,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.113.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.114.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2867,6 +2868,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return cross_validation(store.list_traces(),
                                 agent_name=agent_name,
                                 tag=tag, limit=limit)
+
+    @app.get("/metrics/ndcg")
+    def metrics_ndcg(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """nDCG: grounded numbers, unnormalized ranking score.
+
+        The judge checks that numbers appear in evidence,
+        never divides, so "for relevance grades
+        [3, 2, 3, 0, 1, 2], the nDCG is 13.85" passes
+        judging whenever 13.85 is grounded -- 13.85 is the
+        raw DCG; nDCG divides by the ideal DCG (14.6) and
+        lies in [0, 1], here 0.949. Stated DCG, IDCG and
+        nDCG (including @k cutoffs) are recomputed from
+        the grade list stated with them (undiscounted sum,
+        sort-forgotten IDCG and inverted ratio named).
+        Exponential gain 2^rel - 1 is the headline
+        convention and linear gain is also accepted.
+        Stated grade list only; unlisted documents, ties
+        and averaging over queries are not parsed.
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return ndcg(store.list_traces(),
+                    agent_name=agent_name,
+                    tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
