@@ -97,6 +97,7 @@ import {
   type SampleSize,
   type StatisticalPower,
   type EffectSize,
+  type TTest,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -309,6 +310,8 @@ export default function Home() {
     useState<StatisticalPower | null>(null);
   const [effectSize, setEffectSize] =
     useState<EffectSize | null>(null);
+  const [tTest, setTTest] =
+    useState<TTest | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -336,7 +339,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -441,6 +444,7 @@ export default function Home() {
       api.sampleSize(),
       api.statisticalPower(),
       api.effectSize(),
+      api.tTest(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -546,6 +550,7 @@ export default function Home() {
     setSampleSize(sampleSizeM);
     setStatisticalPower(statisticalPowerM);
     setEffectSize(effectSizeM);
+    setTTest(tTestM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5209,6 +5214,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Cohen's d claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="T-test">
+        <h2>T-test</h2>
+        <p className="hint">
+          t is not Cohen's d — means 10 and 8, SDs 4
+          and 4, 25 per group give SE = 4 x sqrt(2/25)
+          = 1.131 and t = 1.77 on df = 48, p = 0.083
+          two-sided, not t = 0.5 (that is d, the
+          standard-error step dropped), not df = 50,
+          and not p = 0.042 (one-sided quoted as
+          two-sided). Recomputed from the stated
+          means, SDs and group sizes; Welch sentences
+          use Welch-Satterthwaite df.
+        </p>
+        {tTest &&
+        tTest.t_test_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {tTest.t_test_error_rate === null
+                  ? "—"
+                  : `${Math.round(tTest.t_test_error_rate * 100)}% of stated t-test claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({tTest.total_errors}/{tTest.t_test_claims_checked}{" "}
+                claims) · {tTest.t_test_claims_correct} correct
+              </span>
+            </p>
+            {tTest.worst_steps.length > 0 && (
+              <ul>
+                {tTest.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated t-test claims recorded yet.
           </p>
         )}
       </section>

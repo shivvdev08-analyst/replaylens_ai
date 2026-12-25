@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.124.0 full-stack application, built and runnable locally
+> **Honest status:** v1.125.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -322,6 +322,9 @@ FastAPI backend (app/main.py)
   ├── Effect size                 stated Cohen's d claims
   │   (app/effect_size.py)        recomputed from means/SDs:
   │                               pooled SD, not variance
+  ├── T-test (app/t_test.py)      stated t/df/p claims
+  │                               recomputed from means/SDs/ns:
+  │                               t=1.77 df=48, not d=0.5
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2544,6 +2547,30 @@ one sentence — paired d_z, Glass's delta and Hedges' g
 are not parsed. The Next.js frontend shows an Effect
 size panel.
 
+**T-test audit:** t claims drop the standard-error
+step. The judge never divides by it — so "means 10
+and 8, SDs 4 and 4, n1 = n2 = 25, t = 0.5" passes
+judging whenever 0.5 is grounded, even though 0.5 is
+Cohen's d; t divides by SE = 4 x sqrt(2/25) = 1.131,
+so t = 1.77 on df = 48, p = 0.083 two-sided.
+`GET /metrics/t-test` recomputes stated t, df and
+p claims from the two group means, SDs and sizes
+stated with them, naming Cohen's-d-as-t, total-N
+standard error, pooled-variance denominator,
+pooled-vs-Welch confusion and sign flips as traps,
+df = n1+n2 (the -2 forgotten) for degrees of
+freedom, and the one-sided p quoted as two-sided;
+`p < x` claims are checked as inequalities, and
+Welch sentences use each group's own variance with
+the Welch-Satterthwaite df. `invalid_configuration`
+covers SDs of zero or below, group sizes below 2
+and p outside [0, 1]. Correct claims are counted,
+so `t_test_error_rate` is `null` — not zero — when
+none was stated. Honest scope: two independent
+groups with means, SDs and sizes in one sentence —
+paired and one-sample tests are not parsed. The
+Next.js frontend shows a T-test panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3146,7 +3173,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.124.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.125.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

@@ -113,6 +113,7 @@ from .confidence_interval import confidence_interval
 from .sample_size import sample_size
 from .statistical_power import statistical_power
 from .effect_size import effect_size
+from .t_test import t_test
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -205,7 +206,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.124.0",
+        version="1.125.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -277,7 +278,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.124.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.125.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3205,6 +3206,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return effect_size(store.list_traces(),
                            agent_name=agent_name,
                            tag=tag, limit=limit)
+
+    @app.get("/metrics/t-test")
+    def metrics_t_test(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """T-test: t is not Cohen's d, df is n1+n2-2.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes t, so "means 10 and 8, SDs 4
+        and 4, n1 = n2 = 25, t = 0.5" passes judging
+        whenever 0.5 is grounded -- 0.5 is Cohen's d;
+        t divides by SE = 4 x sqrt(2/25) = 1.131, so
+        t = 1.77 on df = 48, p = 0.083 two-sided, not
+        df = 50 and not p = 0.042 (one-sided quoted
+        as two-sided). Welch sentences use each
+        group's own variance and Welch-Satterthwaite
+        df. Paired/one-sample tests are not parsed.
+        Correct claims are counted, so the rate is
+        null when none stated.
+        """
+        return t_test(store.list_traces(),
+                      agent_name=agent_name,
+                      tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
