@@ -79,7 +79,7 @@ def test_filters_min_runs_and_sorting():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.114.0"
+    assert client.get("/health").json()["version"] == "1.115.0"
     empty = client.get("/metrics/flakiness").json()
     assert empty["repeated_groups"] == 0
     assert empty["inconsistent_group_rate"] is None

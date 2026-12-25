@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.114.0 full-stack application, built and runnable locally
+> **Honest status:** v1.115.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -297,6 +297,10 @@ FastAPI backend (app/main.py)
   │                               recomputed from graded
   │                               relevances: DCG / IDCG in
   │                               [0, 1], raw DCG named
+  ├── Kappa (app/kappa.py)        stated Cohen's kappa/agreement
+  │                               claims recomputed from the
+  │                               agreement table: (po - pe) /
+  │                               (1 - pe), raw agreement named
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2269,6 +2273,27 @@ stated. Honest scope: stated grade list only — unlisted
 documents, ties and averaging over queries are not parsed.
 The Next.js frontend shows an nDCG panel.
 
+**Cohen's kappa audit:** validating an LLM judge against human
+labels lives or dies on kappa — agreement corrected for chance —
+and its classic reporting error is quoting the raw observed
+agreement as kappa. The judge never divides — so "both pass 40,
+judge only 10, human only 5, both fail 45, so Cohen's kappa is
+0.85" passes judging whenever 0.85 is grounded, even though 0.85
+is only the observed agreement po; chance agreement from the
+raters' marginals is pe = 0.5, so kappa = (po - pe) / (1 - pe)
+= 0.7. `GET /metrics/kappa` recomputes stated kappa, observed
+agreement and expected (chance) agreement from the agreement
+table stated with them (raw agreement, chance agreement and the
+unnormalized po - pe named as traps); a sentence stating po and
+pe directly also has its kappa checked, and worse-than-chance
+negative kappa is a real value. `invalid_configuration` covers
+negative counts and pe = 1 (one label only), where kappa is
+undefined, not 1. Correct claims are counted, so
+`kappa_error_rate` is `null` — not zero — when none was stated.
+Honest scope: two raters, two labels — weighted and Fleiss'
+kappa and multi-class tables are not parsed. The Next.js
+frontend shows a Cohen's kappa panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -2871,7 +2896,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.114.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.115.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

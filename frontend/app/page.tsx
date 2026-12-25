@@ -87,7 +87,8 @@ import {
   type Chunking,
   type Retrieval,
   type CrossValidation,
-  type Ndcg,
+  type Kappa,
+  Ndcg,
   type Flakiness,
   type JudgeDisagreements,
   type QualityDrift,
@@ -279,6 +280,8 @@ export default function Home() {
     useState<CrossValidation | null>(null);
   const [ndcg, setNdcg] =
     useState<Ndcg | null>(null);
+  const [kappa, setKappa] =
+    useState<Kappa | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -306,7 +309,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -401,6 +404,7 @@ export default function Home() {
       api.retrieval(),
       api.crossValidation(),
       api.ndcg(),
+      api.kappa(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -496,6 +500,7 @@ export default function Home() {
     setRetrieval(retrievalM);
     setCrossValidation(crossValidationM);
     setNdcg(ndcgM);
+    setKappa(kappaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4675,6 +4680,53 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated nDCG claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Cohen's kappa">
+        <h2>Cohen's kappa</h2>
+        <p className="hint">
+          Agreement is not kappa — both pass 40, judge only
+          10, human only 5, both fail 45 gives observed
+          agreement 0.85 but chance agreement 0.5, so
+          Cohen's kappa is 0.7, not 0.85. Kappa and both
+          agreements are recomputed from the stated table.
+        </p>
+        {kappa && kappa.kappa_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {kappa.kappa_error_rate === null
+                  ? "—"
+                  : `${Math.round(kappa.kappa_error_rate * 100)}% of stated Cohen's kappa claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({kappa.total_errors}/{kappa.kappa_claims_checked}{" "}
+                claims) · {kappa.kappa_claims_correct} correct
+              </span>
+            </p>
+            {kappa.worst_steps.length > 0 && (
+              <ul>
+                {kappa.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Cohen's kappa claims recorded yet.
           </p>
         )}
       </section>
