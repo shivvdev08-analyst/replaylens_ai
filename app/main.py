@@ -3508,6 +3508,6 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 # requirements-postgres.txt); it takes precedence over the SQLite path.
 app = create_app(
     seed=True,
-    db_path=os.environ.get("REPLAYLENS_DB_PATH", "replaylens.db"),
+    db_path=os.environ.get("REPLAYLENS_DB_PATH") or ("/tmp/replaylens.db" if os.environ.get("VERCEL") else "replaylens.db"),
     database_url=os.environ.get("REPLAYLENS_DATABASE_URL") or None,
 )
