@@ -95,6 +95,8 @@ import {
   type AbTest,
   type ConfidenceInterval,
   type SampleSize,
+  type StatisticalPower,
+  type EffectSize,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -303,6 +305,10 @@ export default function Home() {
     useState<ConfidenceInterval | null>(null);
   const [sampleSize, setSampleSize] =
     useState<SampleSize | null>(null);
+  const [statisticalPower, setStatisticalPower] =
+    useState<StatisticalPower | null>(null);
+  const [effectSize, setEffectSize] =
+    useState<EffectSize | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -330,7 +336,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -433,6 +439,8 @@ export default function Home() {
       api.abTest(),
       api.confidenceInterval(),
       api.sampleSize(),
+      api.statisticalPower(),
+      api.effectSize(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -536,6 +544,8 @@ export default function Home() {
     setAbTest(abTestM);
     setConfidenceInterval(confidenceIntervalM);
     setSampleSize(sampleSizeM);
+    setStatisticalPower(statisticalPowerM);
+    setEffectSize(effectSizeM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5098,6 +5108,107 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated sample-size / achieved-margin claims recorded yet.
+          </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Statistical power">
+        <h2>Statistical power</h2>
+        <p className="hint">
+          32 per group is a coin flip — effect size 0.5
+          with 32 per group at alpha 0.05 two-sided has
+          about 52% power, not 80% (80% needs about 63
+          per group; 19% at 64 per group is beta, 88% is
+          the one-sided power). Recomputed from the
+          stated effect size, per-group n, alpha and
+          sidedness.
+        </p>
+        {statisticalPower &&
+        statisticalPower.statistical_power_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {statisticalPower.statistical_power_error_rate === null
+                  ? "—"
+                  : `${Math.round(statisticalPower.statistical_power_error_rate * 100)}% of stated power / required-n claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({statisticalPower.total_errors}/{statisticalPower.statistical_power_claims_checked}{" "}
+                claims) · {statisticalPower.statistical_power_claims_correct} correct
+              </span>
+            </p>
+            {statisticalPower.worst_steps.length > 0 && (
+              <ul>
+                {statisticalPower.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated power / required-n claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Effect size">
+        <h2>Effect size</h2>
+        <p className="hint">
+          Divide by the pooled SD, not the variance —
+          means 10 and 8 with SDs 4 and 4 give Cohen's
+          d = 2/4 = 0.5, not 0.125 (2/16 forgets the
+          square root), not one group's SD alone, not
+          the sum of the SDs, and not the sign flipped
+          against the stated mean order. Recomputed
+          from the stated means, SDs and group sizes.
+        </p>
+        {effectSize &&
+        effectSize.effect_size_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {effectSize.effect_size_error_rate === null
+                  ? "—"
+                  : `${Math.round(effectSize.effect_size_error_rate * 100)}% of stated Cohen's d claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({effectSize.total_errors}/{effectSize.effect_size_claims_checked}{" "}
+                claims) · {effectSize.effect_size_claims_correct} correct
+              </span>
+            </p>
+            {effectSize.worst_steps.length > 0 && (
+              <ul>
+                {effectSize.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Cohen's d claims recorded yet.
           </p>
         )}
       </section>

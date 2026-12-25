@@ -2195,6 +2195,61 @@ export interface SampleSize {
   note: string;
 }
 
+export interface StatisticalPower {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_statistical_power_claims: number;
+  statistical_power_claims_checked: number;
+  statistical_power_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  statistical_power_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    statistical_power_claims_checked: number;
+    errors: number;
+    statistical_power_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    statistical_power_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+
+export interface EffectSize {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_effect_size_claims: number;
+  effect_size_claims_checked: number;
+  effect_size_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  effect_size_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    effect_size_claims_checked: number;
+    errors: number;
+    effect_size_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    effect_size_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2661,6 +2716,11 @@ export const api = {
       "/metrics/confidence-interval?limit=5"),
   sampleSize: () =>
     request<SampleSize>("/metrics/sample-size?limit=5"),
+  statisticalPower: () =>
+    request<StatisticalPower>(
+      "/metrics/statistical-power?limit=5"),
+  effectSize: () =>
+    request<EffectSize>("/metrics/effect-size?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

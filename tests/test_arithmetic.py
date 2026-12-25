@@ -136,7 +136,7 @@ def test_agent_tag_filters_and_worst_first():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.123.0"
+    assert client.get("/health").json()["version"] == "1.124.0"
     trace = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "seats?"}).json()
     client.post(f"/traces/{trace['id']}/steps", json={

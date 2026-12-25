@@ -112,6 +112,7 @@ from .ab_test import ab_test
 from .confidence_interval import confidence_interval
 from .sample_size import sample_size
 from .statistical_power import statistical_power
+from .effect_size import effect_size
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -204,7 +205,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.123.0",
+        version="1.124.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -276,7 +277,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.123.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.124.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3175,6 +3176,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return statistical_power(store.list_traces(),
                                  agent_name=agent_name,
                                  tag=tag, limit=limit)
+
+    @app.get("/metrics/effect-size")
+    def metrics_effect_size(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Cohen's d: divide by pooled SD, not variance.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes d, so "means 10 and 8, SDs 4
+        and 4, Cohen's d is 0.125" passes judging
+        whenever 0.125 is grounded -- the pooled SD is
+        4, so d = 0.5; 0.125 divides by the pooled
+        variance (forgotten square root), and one
+        group's SD alone, the sum/average of SDs and a
+        flipped sign are named too. Stated group sizes
+        switch to df-weighted pooling; clearly wrong
+        small/medium/large labels are flagged. Paired
+        d_z, Glass's delta and Hedges' g are not
+        parsed. Correct claims are counted, so the
+        rate is null when none stated.
+        """
+        return effect_size(store.list_traces(),
+                           agent_name=agent_name,
+                           tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.123.0 full-stack application, built and runnable locally
+> **Honest status:** v1.124.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -319,6 +319,9 @@ FastAPI backend (app/main.py)
   ├── Statistical power           stated power / required-n
   │   (app/statistical_power.py)  per group recomputed:
   │                               d=0.5, 32/group = 52% power
+  ├── Effect size                 stated Cohen's d claims
+  │   (app/effect_size.py)        recomputed from means/SDs:
+  │                               pooled SD, not variance
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2518,6 +2521,29 @@ one sentence — paired designs, unequal allocation and
 proportion power are not parsed. The Next.js frontend
 shows a Statistical power panel.
 
+**Effect-size audit:** Cohen's d claims divide by
+whichever spread is nearest. The judge never takes the
+square root — so "means 10 and 8, SDs 4 and 4, Cohen's
+d is 0.125" passes judging whenever 0.125 is grounded,
+even though the pooled SD is sqrt((4^2 + 4^2)/2) = 4
+and d = 2/4 = 0.5; 0.125 is 2/16, divided by the
+pooled variance. `GET /metrics/effect-size` recomputes
+stated Cohen's d claims from the two group means and
+SDs stated with them (equal-group pooling, or the
+df-weighted pooled SD when both group sizes are
+stated), naming the pooled-variance, one-group's-SD,
+sum/average-of-SDs, equal-pooling-despite-unequal-n
+and sign-flipped values as traps, and flagging a
+clearly wrong small/medium/large label against
+Cohen's 0.2/0.5/0.8 conventions. `invalid_configuration`
+covers SDs of zero or below and group sizes below 2.
+Correct claims are counted, so `effect_size_error_rate`
+is `null` — not zero — when none was stated. Honest
+scope: two independent groups with means and SDs in
+one sentence — paired d_z, Glass's delta and Hedges' g
+are not parsed. The Next.js frontend shows an Effect
+size panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3120,7 +3146,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.123.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.124.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
