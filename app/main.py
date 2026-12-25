@@ -106,6 +106,7 @@ from .ndcg import ndcg
 from .kappa import kappa
 from .mcc import mcc
 from .roc_auc import roc_auc
+from .pr_auc import pr_auc
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -198,7 +199,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.117.0",
+        version="1.118.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -270,7 +271,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.117.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.118.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2996,6 +2997,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return roc_auc(store.list_traces(),
                        agent_name=agent_name,
                        tag=tag, limit=limit)
+
+    @app.get("/metrics/pr-auc")
+    def metrics_pr_auc(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """PR AUC: average precision is not ROC AUC.
+
+        The judge checks that numbers appear in evidence,
+        never ranks scores, so "positive scores
+        [0.9, 0.8, 0.4], negative scores [0.7, 0.3, 0.2],
+        so average precision is 0.889" passes judging
+        whenever 0.889 is grounded -- 0.889 is the ROC
+        AUC; positives at ranks 1, 2, 4 with precisions
+        1, 1, 0.75 give AP 0.917, trapezoidal PR AUC
+        0.903 and prevalence baseline 0.5. Stated AP /
+        PR AUC / baseline claims are recomputed from
+        score lists (tied scores move together; PR AUC
+        anchored at (0, 1), a stated convention). Mean
+        average precision over queries is not parsed.
+        Correct claims are counted, so the rate is null
+        when none was stated.
+        """
+        return pr_auc(store.list_traces(),
+                      agent_name=agent_name,
+                      tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
