@@ -105,6 +105,7 @@ from .cross_validation import cross_validation
 from .ndcg import ndcg
 from .kappa import kappa
 from .mcc import mcc
+from .roc_auc import roc_auc
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -197,7 +198,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.116.0",
+        version="1.117.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -269,7 +270,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.116.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.117.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -2965,6 +2966,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return mcc(store.list_traces(),
                    agent_name=agent_name,
                    tag=tag, limit=limit)
+
+    @app.get("/metrics/roc-auc")
+    def metrics_roc_auc(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """ROC AUC: the Gini coefficient is not the AUC.
+
+        The judge checks that numbers appear in evidence,
+        never ranks pairs, so "positive scores
+        [0.9, 0.8, 0.4], negative scores [0.7, 0.3, 0.2],
+        so the ROC AUC is 0.778" passes judging whenever
+        0.778 is grounded -- 0.778 is the Gini
+        coefficient 2*AUC - 1; 8 of 9 pairs rank
+        correctly, so AUC = 0.889. Stated AUC/Gini claims
+        are recomputed from score lists (Mann-Whitney,
+        ties half) or ROC points (trapezoidal area);
+        flipped-label 1 - AUC named as a trap. Below 0.5
+        is worse than chance and real, above 1 is
+        impossible. Partial and multi-class AUC are not
+        parsed. Correct claims are counted, so the rate
+        is null when none was stated.
+        """
+        return roc_auc(store.list_traces(),
+                       agent_name=agent_name,
+                       tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

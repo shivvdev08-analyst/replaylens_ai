@@ -2033,6 +2033,33 @@ export interface Mcc {
   note: string;
 }
 
+export interface RocAuc {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_roc_auc_claims: number;
+  roc_auc_claims_checked: number;
+  roc_auc_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  roc_auc_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    roc_auc_claims_checked: number;
+    errors: number;
+    roc_auc_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    roc_auc_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2486,6 +2513,8 @@ export const api = {
     request<Kappa>("/metrics/kappa?limit=5"),
   mcc: () =>
     request<Mcc>("/metrics/mcc?limit=5"),
+  rocAuc: () =>
+    request<RocAuc>("/metrics/roc-auc?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

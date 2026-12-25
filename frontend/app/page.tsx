@@ -89,6 +89,7 @@ import {
   type CrossValidation,
   type Kappa,
   type Mcc,
+  type RocAuc,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -285,6 +286,8 @@ export default function Home() {
     useState<Kappa | null>(null);
   const [mcc, setMcc] =
     useState<Mcc | null>(null);
+  const [rocAuc, setRocAuc] =
+    useState<RocAuc | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -312,7 +315,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -409,6 +412,7 @@ export default function Home() {
       api.ndcg(),
       api.kappa(),
       api.mcc(),
+      api.rocAuc(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -506,6 +510,7 @@ export default function Home() {
     setNdcg(ndcgM);
     setKappa(kappaM);
     setMcc(mccM);
+    setRocAuc(rocAucM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4778,6 +4783,53 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated MCC claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="ROC AUC">
+        <h2>ROC AUC</h2>
+        <p className="hint">
+          Gini is not AUC — positives [0.9, 0.8, 0.4]
+          against negatives [0.7, 0.3, 0.2] rank 8 of 9
+          pairs correctly, so AUC is 0.889 and Gini
+          (2·AUC − 1) is 0.778. Both are recomputed from
+          the stated scores or ROC points.
+        </p>
+        {rocAuc && rocAuc.roc_auc_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {rocAuc.roc_auc_error_rate === null
+                  ? "—"
+                  : `${Math.round(rocAuc.roc_auc_error_rate * 100)}% of stated ROC AUC claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({rocAuc.total_errors}/{rocAuc.roc_auc_claims_checked}{" "}
+                claims) · {rocAuc.roc_auc_claims_correct} correct
+              </span>
+            </p>
+            {rocAuc.worst_steps.length > 0 && (
+              <ul>
+                {rocAuc.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated ROC AUC claims recorded yet.
           </p>
         )}
       </section>
