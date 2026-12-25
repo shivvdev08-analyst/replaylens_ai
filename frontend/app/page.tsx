@@ -88,6 +88,7 @@ import {
   type Retrieval,
   type CrossValidation,
   type Kappa,
+  type Mcc,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -282,6 +283,8 @@ export default function Home() {
     useState<Ndcg | null>(null);
   const [kappa, setKappa] =
     useState<Kappa | null>(null);
+  const [mcc, setMcc] =
+    useState<Mcc | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -309,7 +312,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -405,6 +408,7 @@ export default function Home() {
       api.crossValidation(),
       api.ndcg(),
       api.kappa(),
+      api.mcc(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -501,6 +505,7 @@ export default function Home() {
     setCrossValidation(crossValidationM);
     setNdcg(ndcgM);
     setKappa(kappaM);
+    setMcc(mccM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4727,6 +4732,52 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Cohen's kappa claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="MCC">
+        <h2>MCC</h2>
+        <p className="hint">
+          Accuracy is not MCC — TP 40, TN 45, FP 10, FN 5
+          gives accuracy 0.85 and F1 0.842, but MCC is
+          0.704 and balanced accuracy 0.854. Both are
+          recomputed from the stated confusion counts.
+        </p>
+        {mcc && mcc.mcc_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {mcc.mcc_error_rate === null
+                  ? "—"
+                  : `${Math.round(mcc.mcc_error_rate * 100)}% of stated MCC claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({mcc.total_errors}/{mcc.mcc_claims_checked}{" "}
+                claims) · {mcc.mcc_claims_correct} correct
+              </span>
+            </p>
+            {mcc.worst_steps.length > 0 && (
+              <ul>
+                {mcc.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated MCC claims recorded yet.
           </p>
         )}
       </section>
