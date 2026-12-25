@@ -1,4 +1,4 @@
-"""Training-memory audit (v1.118.0): grounded, wrong size."""
+"""Training-memory audit (v1.119.0): grounded, wrong size."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -182,7 +182,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.118.0"
+        assert health["version"] == "1.119.0"
         body = client.get("/metrics/training-memory").json()
         assert "training_memory_claims_checked" in body
         assert "wrong_total_training_memory" in body["by_kind"]

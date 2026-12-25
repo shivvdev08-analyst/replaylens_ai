@@ -80,7 +80,7 @@ def test_no_body_uses_defaults_and_health_version():
     out = client.post("/traces/judge-all").json()
     assert out["only_unjudged"] is True and out["limit"] == 50
     assert out["judged"] == 1
-    assert client.get("/health").json()["version"] == "1.118.0"
+    assert client.get("/health").json()["version"] == "1.119.0"
 
 
 def test_needs_judging_ignores_non_output_steps():

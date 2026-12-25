@@ -125,7 +125,7 @@ def test_filters_and_worst_steps():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.118.0"
+    assert client.get("/health").json()["version"] == "1.119.0"
     res = client.get("/metrics/list-counts")
     assert res.status_code == 200
     body = res.json()

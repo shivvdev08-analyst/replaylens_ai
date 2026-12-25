@@ -107,6 +107,7 @@ from .kappa import kappa
 from .mcc import mcc
 from .roc_auc import roc_auc
 from .pr_auc import pr_auc
+from .calibration import calibration
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -199,7 +200,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.118.0",
+        version="1.119.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -271,7 +272,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.118.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.119.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3027,6 +3028,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return pr_auc(store.list_traces(),
                       agent_name=agent_name,
                       tag=tag, limit=limit)
+
+    @app.get("/metrics/calibration")
+    def metrics_calibration(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Calibration: Brier is a mean, ECE is binned.
+
+        The judge checks that numbers appear in evidence,
+        never averages squared errors, so "predicted
+        probabilities [0.85, 0.82, 0.15, 0.12, 0.18],
+        labels [1, 0, 0, 0, 0], so the Brier score is
+        0.764" passes judging whenever 0.764 is grounded
+        -- 0.764 is the un-divided sum; Brier is 0.153,
+        log loss 0.473 nats (0.683 is bits) and ECE
+        0.224 over 10 equal-width bins (0.284 is the
+        MAE). A confidently wrong probability of exactly
+        0 or 1 makes log loss infinite. Multi-class and
+        quantile binning are not parsed. Correct claims
+        are counted, so the rate is null when none was
+        stated.
+        """
+        return calibration(store.list_traces(),
+                           agent_name=agent_name,
+                           tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

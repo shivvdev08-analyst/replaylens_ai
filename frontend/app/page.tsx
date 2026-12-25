@@ -91,6 +91,7 @@ import {
   type Mcc,
   type RocAuc,
   type PrAuc,
+  type Calibration,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -291,6 +292,8 @@ export default function Home() {
     useState<RocAuc | null>(null);
   const [prAuc, setPrAuc] =
     useState<PrAuc | null>(null);
+  const [calibration, setCalibration] =
+    useState<Calibration | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -318,7 +321,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -417,6 +420,7 @@ export default function Home() {
       api.mcc(),
       api.rocAuc(),
       api.prAuc(),
+      api.calibration(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -516,6 +520,7 @@ export default function Home() {
     setMcc(mccM);
     setRocAuc(rocAucM);
     setPrAuc(prAucM);
+    setCalibration(calibrationM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4883,6 +4888,54 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated AP / PR AUC claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Calibration">
+        <h2>Calibration</h2>
+        <p className="hint">
+          Brier is a mean and ECE is binned — probabilities
+          [0.85, 0.82, 0.15, 0.12, 0.18] against labels
+          [1, 0, 0, 0, 0] give Brier 0.153 (0.764 is the
+          un-divided sum), log loss 0.473 nats (0.683 is
+          bits) and ECE 0.224 (0.284 is the MAE). All are
+          recomputed from the stated probabilities.
+        </p>
+        {calibration && calibration.calibration_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {calibration.calibration_error_rate === null
+                  ? "—"
+                  : `${Math.round(calibration.calibration_error_rate * 100)}% of stated Brier / log-loss / ECE claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({calibration.total_errors}/{calibration.calibration_claims_checked}{" "}
+                claims) · {calibration.calibration_claims_correct} correct
+              </span>
+            </p>
+            {calibration.worst_steps.length > 0 && (
+              <ul>
+                {calibration.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Brier / log-loss / ECE claims recorded yet.
           </p>
         )}
       </section>

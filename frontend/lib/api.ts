@@ -2087,6 +2087,33 @@ export interface PrAuc {
   note: string;
 }
 
+export interface Calibration {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_calibration_claims: number;
+  calibration_claims_checked: number;
+  calibration_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  calibration_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    calibration_claims_checked: number;
+    errors: number;
+    calibration_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    calibration_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2544,6 +2571,8 @@ export const api = {
     request<RocAuc>("/metrics/roc-auc?limit=5"),
   prAuc: () =>
     request<PrAuc>("/metrics/pr-auc?limit=5"),
+  calibration: () =>
+    request<Calibration>("/metrics/calibration?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
