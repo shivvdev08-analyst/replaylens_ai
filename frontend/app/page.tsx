@@ -93,6 +93,7 @@ import {
   type PrAuc,
   type Calibration,
   type AbTest,
+  type ConfidenceInterval,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -297,6 +298,8 @@ export default function Home() {
     useState<Calibration | null>(null);
   const [abTest, setAbTest] =
     useState<AbTest | null>(null);
+  const [confidenceInterval, setConfidenceInterval] =
+    useState<ConfidenceInterval | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -324,7 +327,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -425,6 +428,7 @@ export default function Home() {
       api.prAuc(),
       api.calibration(),
       api.abTest(),
+      api.confidenceInterval(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -526,6 +530,7 @@ export default function Home() {
     setPrAuc(prAucM);
     setCalibration(calibrationM);
     setAbTest(abTestM);
+    setConfidenceInterval(confidenceIntervalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -4989,6 +4994,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated uplift / z / p-value claims recorded yet.
+          </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Confidence interval">
+        <h2>Confidence interval</h2>
+        <p className="hint">
+          SE is not SD — mean 50, SD 10, n 100 has
+          standard error 1, 95% margin of error 1.96 and
+          interval [48.04, 51.96] ([40, 60] is mean ± SD,
+          19.6 is z × SD). Recomputed from the stated
+          mean, SD and sample size.
+        </p>
+        {confidenceInterval &&
+        confidenceInterval.confidence_interval_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {confidenceInterval.confidence_interval_error_rate === null
+                  ? "—"
+                  : `${Math.round(confidenceInterval.confidence_interval_error_rate * 100)}% of stated SE / margin / interval claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({confidenceInterval.total_errors}/{confidenceInterval.confidence_interval_claims_checked}{" "}
+                claims) · {confidenceInterval.confidence_interval_claims_correct} correct
+              </span>
+            </p>
+            {confidenceInterval.worst_steps.length > 0 && (
+              <ul>
+                {confidenceInterval.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated SE / margin / interval claims recorded yet.
           </p>
         )}
       </section>

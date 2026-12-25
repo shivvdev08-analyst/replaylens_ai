@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.120.0 full-stack application, built and runnable locally
+> **Honest status:** v1.121.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -308,6 +308,10 @@ FastAPI backend (app/main.py)
   │                               significance claims recomputed
   │                               from control/treatment counts:
   │                               2pp absolute is 50% relative
+  ├── Confidence interval         stated SE/margin/interval
+  │   (app/confidence_interval.py) claims recomputed from
+  │                               mean/SD/n: SE = SD/sqrt(n),
+  │                               [40,60] is mean ± SD not 95% CI
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2425,6 +2429,32 @@ t-tests, sequential corrections and multi-arm tests are
 not parsed. The Next.js frontend shows an A/B test
 panel.
 
+**Confidence-interval audit:** interval readouts confuse
+spread of the data with uncertainty of the mean. The
+judge never divides by sqrt(n) — so "mean 50, standard
+deviation 10, sample size 100, so the 95% confidence
+interval is [40, 60]" passes judging whenever 40 and 60
+are grounded, even though [40, 60] is mean ± SD; the
+standard error is 10/sqrt(100) = 1, the 95% margin of
+error is 1.96 and the interval is [48.04, 51.96]
+(margin 19.6 is z × SD, 3.92 is the full width, a margin
+of 1 is one standard error, roughly 68%).
+`GET /metrics/confidence-interval` recomputes stated
+standard-error, margin-of-error and interval/bound
+claims from the mean, SD and sample size stated with
+them (normal/z interval at the stated confidence level,
+95% by default), naming the SD, z × SD, full-width and
+one-SE values as traps. `invalid_configuration` covers
+negative SD/SE/margin, sample size below 1, confidence
+levels outside (0%, 100%) and inverted intervals.
+Correct claims are counted, so
+`confidence_interval_error_rate` is `null` — not zero —
+when none was stated. Honest scope: z-interval for a
+mean with inputs in one sentence — t-intervals,
+proportion intervals and bootstrap intervals are not
+parsed. The Next.js frontend shows a Confidence
+interval panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3027,7 +3057,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.120.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.121.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

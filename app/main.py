@@ -109,6 +109,7 @@ from .roc_auc import roc_auc
 from .pr_auc import pr_auc
 from .calibration import calibration
 from .ab_test import ab_test
+from .confidence_interval import confidence_interval
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -201,7 +202,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.120.0",
+        version="1.121.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -273,7 +274,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.120.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.121.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3089,6 +3090,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return ab_test(store.list_traces(),
                        agent_name=agent_name,
                        tag=tag, limit=limit)
+
+
+    @app.get("/metrics/confidence-interval")
+    def metrics_confidence_interval(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Confidence interval: SE is not SD.
+
+        The judge checks that numbers appear in evidence,
+        never divides by sqrt(n), so "mean 50, standard
+        deviation 10, sample size 100, so the 95%
+        confidence interval is [40, 60]" passes judging
+        whenever 40 and 60 are grounded -- [40, 60] is
+        mean +/- SD; the standard error is 1, the 95%
+        margin of error is 1.96 and the interval is
+        [48.04, 51.96] (margin 19.6 is z x SD, 3.92 is
+        the full width). Normal/z interval only;
+        t-intervals and proportion intervals are not
+        parsed. Correct claims are counted, so the rate
+        is null when none was stated.
+        """
+        return confidence_interval(store.list_traces(),
+                                   agent_name=agent_name,
+                                   tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
