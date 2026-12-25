@@ -171,4 +171,4 @@ def test_instrumented_example_end_to_end():
 
 def test_health_version():
     client, _api = _api_client()
-    assert client.health()["version"] == "1.122.0"
+    assert client.health()["version"] == "1.123.0"

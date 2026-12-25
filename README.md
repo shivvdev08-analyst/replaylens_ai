@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.122.0 full-stack application, built and runnable locally
+> **Honest status:** v1.123.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -316,6 +316,9 @@ FastAPI backend (app/main.py)
   │   (app/sample_size.py)        margin claims recomputed:
   │                               384.16 rounds up to 385,
   │                               FPC for small populations
+  ├── Statistical power           stated power / required-n
+  │   (app/statistical_power.py)  per group recomputed:
+  │                               d=0.5, 32/group = 52% power
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2488,6 +2491,33 @@ design effects, non-response inflation and t-based
 sizing are not parsed. The Next.js frontend shows a
 Sample size panel.
 
+**Statistical-power audit:** two-sample power claims
+confuse total with per-group sample, and beta with
+power. The judge never recomputes power — so "effect
+size 0.5, 32 participants per group at alpha 0.05, the
+power is 80%" passes judging whenever 80% is grounded,
+even though noncentrality d x sqrt(n/2) = 2.0 gives
+two-sided power Phi(2.0 - 1.96) of about 52%.
+`GET /metrics/statistical-power` recomputes achieved
+power and required per-group n
+(2 x ((z_alpha + z_power)/d)^2, rounded up; 80% at
+d = 0.5 needs about 63 per group — 32 drops the factor
+of 2 for two groups, 126 is the total quoted per
+group) from the effect size, per-group n, alpha and
+sidedness stated with them, naming beta-as-power (19%
+at 64 per group, where power is about 81%) and
+one-sided-as-two-sided (88% there) as traps.
+`invalid_configuration` covers non-positive effect
+size, alpha/power outside (0, 1) and per-group n below
+2. Correct claims are counted, so
+`statistical_power_error_rate` is `null` — not zero —
+when none was stated. Honest scope: equal-size
+two-sample means, normal approximation (exact t can
+differ by one participant and is accepted), inputs in
+one sentence — paired designs, unequal allocation and
+proportion power are not parsed. The Next.js frontend
+shows a Statistical power panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3090,7 +3120,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.122.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.123.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

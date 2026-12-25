@@ -111,6 +111,7 @@ from .calibration import calibration
 from .ab_test import ab_test
 from .confidence_interval import confidence_interval
 from .sample_size import sample_size
+from .statistical_power import statistical_power
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -203,7 +204,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.122.0",
+        version="1.123.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -275,7 +276,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.122.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.123.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3148,6 +3149,32 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return sample_size(store.list_traces(),
                            agent_name=agent_name,
                            tag=tag, limit=limit)
+
+    @app.get("/metrics/statistical-power")
+    def metrics_statistical_power(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Statistical power: 32 per group is a coin flip.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes power, so "effect size 0.5, 32
+        per group, alpha 0.05, power is 80%" passes
+        judging whenever 80% is grounded -- two-sided
+        power there is about 52% (80% needs about 63 per
+        group; 32 drops the factor of 2 for two groups,
+        19% at 64 per group is beta, 88% is one-sided).
+        Normal approximation, equal groups; paired and
+        proportion power are not parsed. Correct claims
+        are counted, so the rate is null when none stated.
+        """
+        return statistical_power(store.list_traces(),
+                                 agent_name=agent_name,
+                                 tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

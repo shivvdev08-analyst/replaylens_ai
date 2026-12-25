@@ -94,4 +94,4 @@ def test_step_text_cannot_break_out_of_its_fence():
 def test_unknown_trace_404_and_version():
     client = _client()
     assert client.get("/traces/nope/report").status_code == 404
-    assert client.get("/health").json()["version"] == "1.122.0"
+    assert client.get("/health").json()["version"] == "1.123.0"
