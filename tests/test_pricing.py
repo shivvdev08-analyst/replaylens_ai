@@ -118,7 +118,7 @@ def test_no_pricing_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.119.0"
+    assert client.get("/health").json()["version"] == "1.120.0"
     created = client.post("/traces", json={
         "agent_name": "shop-agent",
         "input": "What is the jacket discount price in rupees?"}).json()

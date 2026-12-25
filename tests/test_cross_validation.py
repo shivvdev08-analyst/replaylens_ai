@@ -1,4 +1,4 @@
-"""Cross-validation audit (v1.119.0): grounded, swapped sizes."""
+"""Cross-validation audit (v1.120.0): grounded, swapped sizes."""
 from fastapi.testclient import TestClient
 
 from app.cross_validation import (
@@ -191,7 +191,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.119.0"
+        assert health["version"] == "1.120.0"
         body = client.get("/metrics/cross-validation").json()
         assert "cross_validation_claims_checked" in body
         assert "wrong_training_size" in body["by_kind"]
