@@ -1,1 +1,104 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"app/main.py":{"excludeFiles":"{tests/**,frontend/**,examples/**,sdk/**,.venv/**}","maxDuration":60}},"rewrites":[{"destination":{"service":"backend"},"source":"/health"},{"destination":{"service":"backend"},"source":"/traces(.*)"},{"destination":{"service":"backend"},"source":"/metrics(.*)"},{"destination":{"service":"backend"},"source":"/agents(.*)"},{"destination":{"service":"backend"},"source":"/dataset(.*)"},{"destination":{"service":"backend"},"source":"/failures(.*)"},{"destination":{"service":"backend"},"source":"/judge(.*)"},{"destination":{"service":"backend"},"source":"/otel(.*)"},{"destination":{"service":"backend"},"source":"/quality-gate(.*)"},{"destination":{"service":"backend"},"source":"/regression-tests(.*)"},{"destination":{"service":"backend"},"source":"/tags(.*)"},{"destination":{"service":"backend"},"source":"/docs(.*)"},{"destination":{"service":"backend"},"source":"/openapi.json"},{"destination":{"service":"frontend"},"source":"/(.*)"}],"services":{"backend":{"entrypoint":"app.main:app","root":"."},"frontend":{"root":"frontend/"}}}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": {
+      "entrypoint": "app.main:app",
+      "root": ".",
+      "functions": {
+        "app/main.py": {
+          "excludeFiles": "{tests/**,frontend/**,examples/**,sdk/**,.venv/**}",
+          "maxDuration": 60
+        }
+      }
+    },
+    "frontend": {
+      "root": "frontend/"
+    }
+  },
+  "rewrites": [
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/health"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/traces(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/metrics(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/agents(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/dataset(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/failures(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/judge(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/otel(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/quality-gate(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/regression-tests(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/tags(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/docs(.*)"
+    },
+    {
+      "destination": {
+        "service": "backend"
+      },
+      "source": "/openapi.json"
+    },
+    {
+      "destination": {
+        "service": "frontend"
+      },
+      "source": "/(.*)"
+    }
+  ]
+}
