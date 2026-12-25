@@ -111,7 +111,7 @@ def test_filters_and_per_agent_order():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.121.0"
+    assert client.get("/health").json()["version"] == "1.122.0"
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "refund window?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={

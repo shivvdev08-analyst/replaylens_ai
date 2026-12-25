@@ -110,6 +110,7 @@ from .pr_auc import pr_auc
 from .calibration import calibration
 from .ab_test import ab_test
 from .confidence_interval import confidence_interval
+from .sample_size import sample_size
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -202,7 +203,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.121.0",
+        version="1.122.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -274,7 +275,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.121.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.122.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3119,6 +3120,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return confidence_interval(store.list_traces(),
                                    agent_name=agent_name,
                                    tag=tag, limit=limit)
+
+
+    @app.get("/metrics/sample-size")
+    def metrics_sample_size(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Sample size: 384.16 respondents means 385.
+
+        The judge checks that numbers appear in evidence,
+        never rounds a sample size up, so "95%
+        confidence, margin of error of 5%, required
+        sample size is 384" passes judging whenever 384
+        is grounded -- n0 = 384.16 must round up to 385
+        (96 is the 10%-margin size, a population of
+        1,000 corrects to 278, and a sample of 100
+        achieves a 9.8% margin, not 5%). Normal
+        approximation only; two-sample power and design
+        effects are not parsed. Correct claims are
+        counted, so the rate is null when none stated.
+        """
+        return sample_size(store.list_traces(),
+                           agent_name=agent_name,
+                           tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

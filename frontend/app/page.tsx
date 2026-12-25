@@ -94,6 +94,7 @@ import {
   type Calibration,
   type AbTest,
   type ConfidenceInterval,
+  type SampleSize,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -300,6 +301,8 @@ export default function Home() {
     useState<AbTest | null>(null);
   const [confidenceInterval, setConfidenceInterval] =
     useState<ConfidenceInterval | null>(null);
+  const [sampleSize, setSampleSize] =
+    useState<SampleSize | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -327,7 +330,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -429,6 +432,7 @@ export default function Home() {
       api.calibration(),
       api.abTest(),
       api.confidenceInterval(),
+      api.sampleSize(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -531,6 +535,7 @@ export default function Home() {
     setCalibration(calibrationM);
     setAbTest(abTestM);
     setConfidenceInterval(confidenceIntervalM);
+    setSampleSize(sampleSizeM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5043,6 +5048,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated SE / margin / interval claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Sample size">
+        <h2>Sample size</h2>
+        <p className="hint">
+          384.16 respondents means 385 — 95% confidence
+          with a 5% margin at p = 0.5 needs 385 people
+          (384 rounds down, 96 is the 10%-margin size, a
+          population of 1,000 corrects to 278, and a
+          sample of 100 achieves a 9.8% margin, not 5%).
+          Recomputed from the stated confidence, margin,
+          proportion / SD and population.
+        </p>
+        {sampleSize &&
+        sampleSize.sample_size_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {sampleSize.sample_size_error_rate === null
+                  ? "—"
+                  : `${Math.round(sampleSize.sample_size_error_rate * 100)}% of stated sample-size / achieved-margin claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({sampleSize.total_errors}/{sampleSize.sample_size_claims_checked}{" "}
+                claims) · {sampleSize.sample_size_claims_correct} correct
+              </span>
+            </p>
+            {sampleSize.worst_steps.length > 0 && (
+              <ul>
+                {sampleSize.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated sample-size / achieved-margin claims recorded yet.
           </p>
         )}
       </section>

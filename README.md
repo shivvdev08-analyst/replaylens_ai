@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.121.0 full-stack application, built and runnable locally
+> **Honest status:** v1.122.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -312,6 +312,10 @@ FastAPI backend (app/main.py)
   │   (app/confidence_interval.py) claims recomputed from
   │                               mean/SD/n: SE = SD/sqrt(n),
   │                               [40,60] is mean ± SD not 95% CI
+  ├── Sample size                 stated required-n / achieved
+  │   (app/sample_size.py)        margin claims recomputed:
+  │                               384.16 rounds up to 385,
+  │                               FPC for small populations
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2455,6 +2459,35 @@ proportion intervals and bootstrap intervals are not
 parsed. The Next.js frontend shows a Confidence
 interval panel.
 
+**Sample-size audit:** survey sizing confuses the formula
+result with the number of people to recruit. The judge
+never rounds a sample size up — so "95% confidence,
+margin of error of 5%, so the required sample size is
+384" passes judging whenever 384 is grounded, even
+though n0 = 1.96^2 x 0.25 / 0.05^2 = 384.16 must round
+up to 385 (96 is the size for a 10% margin — doubling E
+quarters n). `GET /metrics/sample-size` recomputes
+stated required-sample-size claims for a proportion
+(z^2 p(1-p)/E^2, p = 0.5 worst case unless stated) or a
+mean ((z x SD/E)^2) from the confidence level, margin,
+proportion/SD and population stated with them, applying
+the finite-population correction n0/(1+(n0-1)/N) when a
+population is stated (population 1,000: 278, not 385),
+and achieved-margin claims z x sqrt(p(1-p)/n) (n = 100
+gives 9.8%, not 5% — 5% is one standard error, 19.6% the
+full width), naming rounding down, doubled margin,
+omitted z, assumed p = 0.5 and skipped correction as
+traps. `invalid_configuration` covers non-positive
+margin/SD, proportions outside [0, 1], confidence levels
+outside (0%, 100%) and a required sample larger than
+the population. Correct claims are counted, so
+`sample_size_error_rate` is `null` — not zero — when
+none was stated. Honest scope: normal-approximation
+sizing with inputs in one sentence — two-sample power,
+design effects, non-response inflation and t-based
+sizing are not parsed. The Next.js frontend shows a
+Sample size panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3057,7 +3090,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.121.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.122.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
