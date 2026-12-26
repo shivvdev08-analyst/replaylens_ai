@@ -114,6 +114,7 @@ from .sample_size import sample_size
 from .statistical_power import statistical_power
 from .effect_size import effect_size
 from .t_test import t_test
+from .chi_square import chi_square
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
 from .otel_import import parse_otlp_import, source_trace_tag
@@ -206,7 +207,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.125.0",
+        version="1.126.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -278,7 +279,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.125.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.126.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3234,6 +3235,34 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return t_test(store.list_traces(),
                       agent_name=agent_name,
                       tag=tag, limit=limit)
+
+    @app.get("/metrics/chi-square")
+    def metrics_chi_square(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Chi-square: df is (rows-1)(cols-1), not cells-1.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes chi-square, so "observed
+        [[40, 10], [20, 30]], chi-square = 20, df = 3"
+        passes judging whenever those numbers are
+        grounded -- expected counts are row total x
+        column total / N = [[30, 20], [30, 20]], giving
+        chi-square = 16.67 on df = 1, p = 0.000045; 20
+        is the equal-split value and 3 is cells - 1.
+        Yates sentences use the continuity correction.
+        Goodness-of-fit/McNemar/Fisher are not parsed.
+        Correct claims are counted, so the rate is
+        null when none stated.
+        """
+        return chi_square(store.list_traces(),
+                          agent_name=agent_name,
+                          tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

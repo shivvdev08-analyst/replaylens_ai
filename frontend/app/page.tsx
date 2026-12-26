@@ -98,6 +98,7 @@ import {
   type StatisticalPower,
   type EffectSize,
   type TTest,
+  type ChiSquare,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -312,6 +313,8 @@ export default function Home() {
     useState<EffectSize | null>(null);
   const [tTest, setTTest] =
     useState<TTest | null>(null);
+  const [chiSquare, setChiSquare] =
+    useState<ChiSquare | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -339,7 +342,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -445,6 +448,7 @@ export default function Home() {
       api.statisticalPower(),
       api.effectSize(),
       api.tTest(),
+      api.chiSquare(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -551,6 +555,7 @@ export default function Home() {
     setStatisticalPower(statisticalPowerM);
     setEffectSize(effectSizeM);
     setTTest(tTestM);
+    setChiSquare(chiSquareM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5266,6 +5271,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated t-test claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Chi-square">
+        <h2>Chi-square</h2>
+        <p className="hint">
+          df is (rows-1)(cols-1), not cells-1 — observed
+          [[40, 10], [20, 30]] has expected counts row
+          total x column total / 100 = [[30, 20],
+          [30, 20]], so chi-square = 16.67 on df = 1,
+          p = 0.000045, not chi-square = 20 (an equal
+          split of N over the cells) and not df = 3.
+          Recomputed from the stated observed table;
+          Yates sentences use the continuity correction.
+        </p>
+        {chiSquare &&
+        chiSquare.chi_square_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {chiSquare.chi_square_error_rate === null
+                  ? "—"
+                  : `${Math.round(chiSquare.chi_square_error_rate * 100)}% of stated chi-square claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({chiSquare.total_errors}/{chiSquare.chi_square_claims_checked}{" "}
+                claims) · {chiSquare.chi_square_claims_correct} correct
+              </span>
+            </p>
+            {chiSquare.worst_steps.length > 0 && (
+              <ul>
+                {chiSquare.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated chi-square claims recorded yet.
           </p>
         )}
       </section>

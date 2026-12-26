@@ -2277,6 +2277,33 @@ export interface TTest {
   note: string;
 }
 
+export interface ChiSquare {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_chi_square_claims: number;
+  chi_square_claims_checked: number;
+  chi_square_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  chi_square_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    chi_square_claims_checked: number;
+    errors: number;
+    chi_square_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    chi_square_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2750,6 +2777,8 @@ export const api = {
     request<EffectSize>("/metrics/effect-size?limit=5"),
   tTest: () =>
     request<TTest>("/metrics/t-test?limit=5"),
+  chiSquare: () =>
+    request<ChiSquare>("/metrics/chi-square?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

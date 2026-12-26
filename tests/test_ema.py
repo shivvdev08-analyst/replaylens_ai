@@ -1,4 +1,4 @@
-"""EMA audit (v1.125.0): grounded, wrong moving average."""
+"""EMA audit (v1.126.0): grounded, wrong moving average."""
 from fastapi.testclient import TestClient
 
 from app.ema import ema, extract_ema
@@ -158,7 +158,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.125.0")
+        "1.126.0")
     trace = client.post("/traces", json={
         "agent_name": "ema-demo",
         "input": REQUEST}).json()

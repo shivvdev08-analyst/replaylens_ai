@@ -139,4 +139,4 @@ def test_mentioning_a_kind_string_is_not_having_that_kind(tmp_path):
 
 def test_health_reports_new_version():
     c, _ = _client()
-    assert c.get("/health").json()["version"] == "1.125.0"
+    assert c.get("/health").json()["version"] == "1.126.0"

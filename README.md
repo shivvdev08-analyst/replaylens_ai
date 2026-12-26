@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.125.0 full-stack application, built and runnable locally
+> **Honest status:** v1.126.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -325,6 +325,10 @@ FastAPI backend (app/main.py)
   ├── T-test (app/t_test.py)      stated t/df/p claims
   │                               recomputed from means/SDs/ns:
   │                               t=1.77 df=48, not d=0.5
+  ├── Chi-square                  stated chi-square/df/p and
+  │   (app/chi_square.py)         expected counts recomputed
+  │                               from the observed table:
+  │                               df=(r-1)(c-1), not cells-1
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2571,6 +2575,36 @@ groups with means, SDs and sizes in one sentence —
 paired and one-sample tests are not parsed. The
 Next.js frontend shows a T-test panel.
 
+**Chi-square audit:** df claims use cells - 1. The
+judge never recomputes the statistic — so "observed
+[[40, 10], [20, 30]], chi-square = 20, df = 3" passes
+judging whenever those numbers are grounded, even
+though expected counts under independence are row
+total x column total / N = [[30, 20], [30, 20]],
+giving chi-square = 16.67 on df = (2-1)(2-1) = 1,
+p = 0.000045; 20 is the equal-split value (25 in
+every cell) and 3 is the goodness-of-fit df.
+`GET /metrics/chi-square` recomputes stated
+chi-square, df, p and expected-count claims from the
+observed table stated as a matrix literal with them,
+naming equal-split expected counts, dividing by the
+observed count, un-squared differences and
+Yates-corrected values quoted as uncorrected (and
+vice versa) as traps, cells - 1 and rows + cols - 2
+for degrees of freedom, and the p-value at the
+cells - 1 df; `p < x` claims are checked as
+inequalities, and Yates sentences use the continuity
+correction. `invalid_configuration` covers negative
+or non-integer counts, zero row/column totals, tables
+under 2x2 and p outside [0, 1]. Correct claims are
+counted, so `chi_square_error_rate` is `null` — not
+zero — when none was stated. Honest scope:
+independence tests with the observed table as a
+matrix literal in one sentence — goodness-of-fit,
+McNemar and Fisher exact tests are not parsed, and
+small expected counts are not flagged. The Next.js
+frontend shows a Chi-square panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3173,7 +3207,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.125.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.126.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
