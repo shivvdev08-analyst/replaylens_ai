@@ -128,4 +128,4 @@ def test_long_content_truncated_and_missing_trace_404():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.127.0"
+    assert _client().get("/health").json()["version"] == "1.128.0"

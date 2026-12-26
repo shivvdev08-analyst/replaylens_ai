@@ -1,4 +1,4 @@
-"""Effect-size audit (v1.127.0): pooled SD, not variance."""
+"""Effect-size audit (v1.128.0): pooled SD, not variance."""
 from fastapi.testclient import TestClient
 
 from app.effect_size import effect_size, extract_effect_size
@@ -146,7 +146,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.127.0"
+        assert health["version"] == "1.128.0"
         body = client.get("/metrics/effect-size").json()
         assert "effect_size_claims_checked" in body
         assert "wrong_effect_size" in body["by_kind"]

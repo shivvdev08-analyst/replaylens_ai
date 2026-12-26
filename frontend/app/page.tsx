@@ -100,6 +100,7 @@ import {
   type TTest,
   type ChiSquare,
   type Anova,
+  type LinearRegression,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -318,6 +319,8 @@ export default function Home() {
     useState<ChiSquare | null>(null);
   const [anova, setAnova] =
     useState<Anova | null>(null);
+  const [linearRegression, setLinearRegression] =
+    useState<LinearRegression | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -345,7 +348,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -453,6 +456,7 @@ export default function Home() {
       api.tTest(),
       api.chiSquare(),
       api.anova(),
+      api.linearRegression(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -561,6 +565,7 @@ export default function Home() {
     setTTest(tTestM);
     setChiSquare(chiSquareM);
     setAnova(anovaM);
+    setLinearRegression(linearRegressionM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5377,6 +5382,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated ANOVA claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Linear regression">
+        <h2>Linear regression</h2>
+        <p className="hint">
+          Slope is Sxy/Sxx, not r — x values 1, 2, 3, 4
+          and 5 with y values 2, 4, 5, 4 and 5 give
+          slope = 0.6, intercept = 2.2, r = 0.775,
+          R-squared = 0.6, prediction at x = 6 is 5.8,
+          not slope = 0.77. Recomputed from the stated
+          paired x/y values; multiple and logistic
+          regression are skipped.
+        </p>
+        {linearRegression &&
+        linearRegression.linear_regression_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {linearRegression.linear_regression_error_rate === null
+                  ? "—"
+                  : `${Math.round(linearRegression.linear_regression_error_rate * 100)}% of stated linear regression claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({linearRegression.total_errors}/{linearRegression.linear_regression_claims_checked}{" "}
+                claims) · {linearRegression.linear_regression_claims_correct} correct
+              </span>
+            </p>
+            {linearRegression.worst_steps.length > 0 && (
+              <ul>
+                {linearRegression.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated linear regression claims recorded yet.
           </p>
         )}
       </section>

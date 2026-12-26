@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.127.0 full-stack application, built and runnable locally
+> **Honest status:** v1.128.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -333,6 +333,10 @@ FastAPI backend (app/main.py)
   │                               claims recomputed from group
   │                               means/SDs/ns: F=MSB/MSW,
   │                               not SSB/SSW
+  ├── Linear regression           stated slope/intercept/r/
+  │   (app/linear_regression.py)  R-squared/prediction claims
+  │                               recomputed from paired x/y:
+  │                               slope=Sxy/Sxx, not r
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2631,6 +2635,29 @@ means, SDs and sizes in one sentence — two-way,
 repeated-measures, ANCOVA and MANOVA tests are not
 parsed. The Next.js frontend shows an ANOVA panel.
 
+**Linear regression audit:** slope claims confuse correlation
+with slope. The judge never recomputes the fit — so "x values
+1, 2, 3, 4 and 5, y values 2, 4, 5, 4 and 5, so the slope is
+0.77" passes judging whenever those numbers are grounded,
+even though 0.77 is r; Sxy = 6 and Sxx = 10 give slope = 0.6,
+intercept = y-bar - slope*x-bar = 2.2, r = 0.775,
+R-squared = r^2 = 0.6 and a prediction of 5.8 at x = 6.
+`GET /metrics/linear-regression` recomputes stated slope,
+intercept, correlation, R-squared and prediction claims from
+the paired x/y values stated with them, naming r and the
+inverse regression Sxy/Syy for slope, y-bar alone and the
+sign slip for intercept, r quoted as R-squared (and vice
+versa), and a prediction with the intercept dropped.
+`invalid_configuration` covers fewer than 3 pairs, mismatched
+x/y lists, zero variance in x and r/R-squared outside range.
+Correct claims are counted, so
+`linear_regression_error_rate` is `null` — not zero — when
+none was stated. Honest scope: simple one-predictor
+least-squares regression with paired lists in one sentence —
+multiple, logistic, polynomial and ridge/lasso sentences are
+not parsed. The Next.js frontend shows a Linear regression
+panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3233,7 +3260,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.127.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.128.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

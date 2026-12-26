@@ -235,4 +235,4 @@ def test_span_cap_and_health_version():
         _span(f"{i:016x}", "chat", i, 1) for i in range(1, 1002)])
     res = client.post("/otel/import", json=many)
     assert res.status_code == 422 and "1000" in res.json()["detail"]
-    assert client.get("/health").json()["version"] == "1.127.0"
+    assert client.get("/health").json()["version"] == "1.128.0"
