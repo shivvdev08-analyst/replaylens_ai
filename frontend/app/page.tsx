@@ -104,6 +104,8 @@ import {
   type LogisticRegression,
   type Poisson,
   type Binomial,
+  type Normal,
+  type Exponential,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -330,6 +332,10 @@ export default function Home() {
     useState<Poisson | null>(null);
   const [binomial, setBinomial] =
     useState<Binomial | null>(null);
+  const [normal, setNormal] =
+    useState<Normal | null>(null);
+  const [exponential, setExponential] =
+    useState<Exponential | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -357,7 +363,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -469,6 +475,8 @@ export default function Home() {
       api.logisticRegression(),
       api.poisson(),
       api.binomial(),
+      api.normal(),
+      api.exponential(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -581,6 +589,8 @@ export default function Home() {
     setLogisticRegression(logisticRegressionM);
     setPoisson(poissonM);
     setBinomial(binomialM);
+    setNormal(normalM);
+    setExponential(exponentialM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5597,6 +5607,106 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated binomial claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Normal">
+        <h2>Normal</h2>
+        <p className="hint">
+          Sigma is not the variance — mu = 100,
+          sigma = 15 gives z = 2 for x = 130, so
+          P(X &gt; 130) = 1 - Phi(2) = 0.0228, not
+          0.977 (the wrong tail), and variance =
+          sigma^2 = 225, not 15. Recomputed from the
+          stated mu and sigma; interval and
+          empirical-rule claims are skipped.
+        </p>
+        {normal &&
+        normal.normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {normal.normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(normal.normal_error_rate * 100)}% of stated normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({normal.total_errors}/{normal.normal_claims_checked}{" "}
+                claims) · {normal.normal_claims_correct} correct
+              </span>
+            </p>
+            {normal.worst_steps.length > 0 && (
+              <ul>
+                {normal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Exponential">
+        <h2>Exponential</h2>
+        <p className="hint">
+          Rate is not the mean — lambda = 0.5 gives
+          mean 1 / lambda = 2, not 0.5, variance
+          1 / lambda^2 = 4, P(X &gt; 2) = e^-1 =
+          0.368, and median ln(2) / lambda = 1.386.
+          Recomputed from the stated lambda;
+          memoryless and conditional claims are
+          skipped.
+        </p>
+        {exponential &&
+        exponential.exponential_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {exponential.exponential_error_rate === null
+                  ? "—"
+                  : `${Math.round(exponential.exponential_error_rate * 100)}% of stated exponential claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({exponential.total_errors}/{exponential.exponential_claims_checked}{" "}
+                claims) · {exponential.exponential_claims_correct} correct
+              </span>
+            </p>
+            {exponential.worst_steps.length > 0 && (
+              <ul>
+                {exponential.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated exponential claims recorded yet.
           </p>
         )}
       </section>

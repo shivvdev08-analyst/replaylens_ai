@@ -1,4 +1,4 @@
-"""Logistic regression audit (v1.132.0): odds are
+"""Logistic regression audit (v1.133.0): odds are
 not probability."""
 from fastapi.testclient import TestClient
 
@@ -138,7 +138,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.132.0"
+        assert health["version"] == "1.133.0"
         body = client.get(
             "/metrics/logistic-regression").json()
         assert "logistic_regression_claims_checked" in body

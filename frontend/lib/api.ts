@@ -2439,6 +2439,60 @@ export interface Binomial {
   note: string;
 }
 
+export interface Normal {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_normal_claims: number;
+  normal_claims_checked: number;
+  normal_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  normal_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    normal_claims_checked: number;
+    errors: number;
+    normal_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    normal_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface Exponential {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_exponential_claims: number;
+  exponential_claims_checked: number;
+  exponential_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  exponential_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    exponential_claims_checked: number;
+    errors: number;
+    exponential_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    exponential_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2926,6 +2980,10 @@ export const api = {
     request<Poisson>("/metrics/poisson?limit=5"),
   binomial: () =>
     request<Binomial>("/metrics/binomial?limit=5"),
+  normal: () =>
+    request<Normal>("/metrics/normal?limit=5"),
+  exponential: () =>
+    request<Exponential>("/metrics/exponential?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
