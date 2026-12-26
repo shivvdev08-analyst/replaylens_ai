@@ -1,4 +1,4 @@
-"""PR AUC audit (v1.126.0): AP is not ROC AUC."""
+"""PR AUC audit (v1.127.0): AP is not ROC AUC."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -142,7 +142,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.126.0"
+        assert health["version"] == "1.127.0"
         body = client.get("/metrics/pr-auc").json()
         assert "pr_auc_claims_checked" in body
         assert "wrong_average_precision" in body["by_kind"]

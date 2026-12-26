@@ -109,4 +109,4 @@ def test_comparison_p95_and_sort():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.126.0"
+    assert _client().get("/health").json()["version"] == "1.127.0"

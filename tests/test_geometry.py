@@ -1,4 +1,4 @@
-"""Geometry audit (v1.126.0): grounded numbers, wrong area/perimeter."""
+"""Geometry audit (v1.127.0): grounded numbers, wrong area/perimeter."""
 from fastapi.testclient import TestClient
 
 from app.geometry import extract_geometry, geometry
@@ -129,7 +129,7 @@ def test_no_geometry_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.126.0"
+    assert client.get("/health").json()["version"] == "1.127.0"
     created = client.post("/traces", json={
         "agent_name": "room-agent",
         "input": "What is the area of the room in square metres?"

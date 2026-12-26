@@ -99,6 +99,7 @@ import {
   type EffectSize,
   type TTest,
   type ChiSquare,
+  type Anova,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -315,6 +316,8 @@ export default function Home() {
     useState<TTest | null>(null);
   const [chiSquare, setChiSquare] =
     useState<ChiSquare | null>(null);
+  const [anova, setAnova] =
+    useState<Anova | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -342,7 +345,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -449,6 +452,7 @@ export default function Home() {
       api.effectSize(),
       api.tTest(),
       api.chiSquare(),
+      api.anova(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -556,6 +560,7 @@ export default function Home() {
     setEffectSize(effectSizeM);
     setTTest(tTestM);
     setChiSquare(chiSquareM);
+    setAnova(anovaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5322,6 +5327,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated chi-square claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="ANOVA">
+        <h2>ANOVA</h2>
+        <p className="hint">
+          F is MSB/MSW, not SSB/SSW — group means 10, 12
+          and 14, SDs 4, 4 and 4, n = 25 per group give
+          SSB = 200, SSW = 1152, MSB = 100, MSW = 16, so
+          F = 6.25 on df (2, 72), p = 0.0031,
+          eta-squared = 0.148, not F = 0.17. Recomputed
+          from the stated group means, SDs and sizes;
+          two-way and repeated-measures tests are skipped.
+        </p>
+        {anova &&
+        anova.anova_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {anova.anova_error_rate === null
+                  ? "—"
+                  : `${Math.round(anova.anova_error_rate * 100)}% of stated ANOVA claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({anova.total_errors}/{anova.anova_claims_checked}{" "}
+                claims) · {anova.anova_claims_correct} correct
+              </span>
+            </p>
+            {anova.worst_steps.length > 0 && (
+              <ul>
+                {anova.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated ANOVA claims recorded yet.
           </p>
         )}
       </section>

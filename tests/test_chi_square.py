@@ -1,4 +1,4 @@
-"""Chi-square audit (v1.126.0): df is not cells-1."""
+"""Chi-square audit (v1.127.0): df is not cells-1."""
 from fastapi.testclient import TestClient
 
 from app.chi_square import chi_square, extract_chi_square
@@ -149,7 +149,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.126.0"
+        assert health["version"] == "1.127.0"
         body = client.get("/metrics/chi-square").json()
         assert "chi_square_claims_checked" in body
         assert "wrong_chi_square" in body["by_kind"]

@@ -1,4 +1,4 @@
-"""nDCG audit (v1.126.0): grounded, unnormalized score."""
+"""nDCG audit (v1.127.0): grounded, unnormalized score."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -148,7 +148,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.126.0"
+        assert health["version"] == "1.127.0"
         body = client.get("/metrics/ndcg").json()
         assert "ndcg_claims_checked" in body
         assert "wrong_ndcg" in body["by_kind"]

@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.126.0 full-stack application, built and runnable locally
+> **Honest status:** v1.127.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -329,6 +329,10 @@ FastAPI backend (app/main.py)
   │   (app/chi_square.py)         expected counts recomputed
   │                               from the observed table:
   │                               df=(r-1)(c-1), not cells-1
+  ├── ANOVA (app/anova.py)        stated F/df/p/eta-squared
+  │                               claims recomputed from group
+  │                               means/SDs/ns: F=MSB/MSW,
+  │                               not SSB/SSW
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2605,6 +2609,28 @@ McNemar and Fisher exact tests are not parsed, and
 small expected counts are not flagged. The Next.js
 frontend shows a Chi-square panel.
 
+**ANOVA audit:** F claims skip the mean-square step. The
+judge never recomputes the statistic — so "group means 10,
+12 and 14, SDs 4, 4 and 4, n = 25 per group, so F = 0.17"
+passes judging whenever those numbers are grounded, even
+though 0.17 is SSB/SSW (200/1152); each sum of squares is
+divided by its df first, giving MSB = 100, MSW = 16,
+F = 6.25 on df (2, 72), p = 0.0031 and eta-squared =
+SSB/(SSB+SSW) = 0.148. `GET /metrics/anova` recomputes
+stated F, df, p and eta-squared claims from the group
+means, SDs and sizes stated with them, naming SSB/SSW,
+inverted MSW/MSB and SSB/MSW as traps, k and N - 1 for
+degrees of freedom, and SSB/SSW for eta-squared; `p < x`
+claims are checked as inequalities. `invalid_configuration`
+covers fewer than 2 groups, mismatched means/SDs/sizes
+lists, SDs of zero or below, group sizes below 2 and p
+outside [0, 1]. Correct claims are counted, so
+`anova_error_rate` is `null` — not zero — when none was
+stated. Honest scope: one-way between-groups ANOVA with
+means, SDs and sizes in one sentence — two-way,
+repeated-measures, ANCOVA and MANOVA tests are not
+parsed. The Next.js frontend shows an ANOVA panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3207,7 +3233,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.126.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.127.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

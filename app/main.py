@@ -114,6 +114,7 @@ from .sample_size import sample_size
 from .statistical_power import statistical_power
 from .effect_size import effect_size
 from .t_test import t_test
+from .anova import anova
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
@@ -207,7 +208,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.126.0",
+        version="1.127.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -279,7 +280,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.126.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.127.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3263,6 +3264,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return chi_square(store.list_traces(),
                           agent_name=agent_name,
                           tag=tag, limit=limit)
+
+    @app.get("/metrics/anova")
+    def metrics_anova(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """ANOVA: F is MSB/MSW, not SSB/SSW.
+
+        The judge checks that numbers appear in evidence,
+        never recomputes ANOVA, so "group means 10, 12
+        and 14, SDs 4, 4 and 4, n = 25 per group, so
+        F = 0.17" passes judging whenever those numbers
+        are grounded -- 0.17 is SSB/SSW (200/1152); each
+        sum of squares is divided by its df first, so
+        MSB = 100, MSW = 16, F = 6.25 on df (2, 72),
+        p = 0.0031, eta-squared = 0.148. Two-way,
+        repeated-measures, ANCOVA and MANOVA sentences
+        are not parsed. Correct claims are counted, so
+        the rate is null when none stated.
+        """
+        return anova(store.list_traces(),
+                     agent_name=agent_name,
+                     tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
