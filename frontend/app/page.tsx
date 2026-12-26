@@ -103,6 +103,7 @@ import {
   type LinearRegression,
   type LogisticRegression,
   type Poisson,
+  type Binomial,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -327,6 +328,8 @@ export default function Home() {
     useState<LogisticRegression | null>(null);
   const [poisson, setPoisson] =
     useState<Poisson | null>(null);
+  const [binomial, setBinomial] =
+    useState<Binomial | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -354,7 +357,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -465,6 +468,7 @@ export default function Home() {
       api.linearRegression(),
       api.logisticRegression(),
       api.poisson(),
+      api.binomial(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -576,6 +580,7 @@ export default function Home() {
     setLinearRegression(linearRegressionM);
     setLogisticRegression(logisticRegressionM);
     setPoisson(poissonM);
+    setBinomial(binomialM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5542,6 +5547,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Poisson claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Binomial">
+        <h2>Binomial</h2>
+        <p className="hint">
+          The choose term is not optional — n = 10,
+          p = 0.3 gives P(X = 3) = C(10, 3) * 0.3^3 *
+          0.7^7 = 0.267, not 0.0022, and mean = np = 3
+          with variance = np(1 - p) = 2.1, not 3.
+          Recomputed from the stated n and p;
+          cumulative, Poisson and
+          normal-approximation claims are skipped.
+        </p>
+        {binomial &&
+        binomial.binomial_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {binomial.binomial_error_rate === null
+                  ? "—"
+                  : `${Math.round(binomial.binomial_error_rate * 100)}% of stated binomial claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({binomial.total_errors}/{binomial.binomial_claims_checked}{" "}
+                claims) · {binomial.binomial_claims_correct} correct
+              </span>
+            </p>
+            {binomial.worst_steps.length > 0 && (
+              <ul>
+                {binomial.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated binomial claims recorded yet.
           </p>
         )}
       </section>

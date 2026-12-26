@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.130.0 full-stack application, built and runnable locally
+> **Honest status:** v1.131.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -345,6 +345,10 @@ FastAPI backend (app/main.py)
   │                               sd claims recomputed:
   │                               e^-lambda*lambda^k/k!,
   │                               mean=variance=lambda
+  ├── Binomial (app/binomial.py)  stated P(X=k)/mean/variance/
+  │                               sd claims recomputed:
+  │                               C(n,k)p^k(1-p)^(n-k),
+  │                               mean=np, variance=np(1-p)
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2709,6 +2713,28 @@ state lambda with the claim — cumulative, binomial and
 normal-approximation claims are not parsed. The Next.js
 frontend shows a Poisson panel.
 
+**Binomial audit:** the choose term is not optional. The
+judge never recomputes the pmf — so "binomial with n = 10
+and p = 0.3, so P(X = 3) = 0.0022" passes judging whenever
+those numbers are grounded, even though 0.0022 is
+p^3 * (1 - p)^7 with C(10, 3) = 120 forgotten; P(X = 3) =
+0.267, mean = np = 3, variance = np(1 - p) = 2.1 and sd =
+sqrt(2.1) = 1.449.
+`GET /metrics/binomial` recomputes stated P(X = k) (also
+"probability of exactly k successes"), mean, variance and
+standard-deviation claims from the n and p stated with
+them, naming the dropped choose term, p^k quoted alone,
+p and 1 - p swapped, np quoted as the variance (the
+Poisson variance) and the variance quoted as the sd.
+`invalid_configuration` covers non-positive/non-integer n,
+p outside [0, 1], k > n, probability outside [0, 1] and
+negative variance/sd. Correct claims are counted, so
+`binomial_error_rate` is `null` — not zero — when none was
+stated. Honest scope: the sentence must say "binomial" and
+state n and p with the claim — cumulative, Poisson and
+normal-approximation claims are not parsed. The Next.js
+frontend shows a Binomial panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3311,7 +3337,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.130.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.131.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
