@@ -139,4 +139,4 @@ def test_import_rejects_out_of_range_judge_scores():
 def test_export_unknown_trace_404_and_health_version():
     client = _client()
     assert client.get("/traces/nope/export").status_code == 404
-    assert client.get("/health").json()["version"] == "1.128.0"
+    assert client.get("/health").json()["version"] == "1.129.0"

@@ -1,4 +1,4 @@
-"""Calibration audit (v1.128.0): Brier is a mean, ECE is binned."""
+"""Calibration audit (v1.129.0): Brier is a mean, ECE is binned."""
 from fastapi.testclient import TestClient
 
 from app.calibration import calibration, extract_calibration
@@ -149,7 +149,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.128.0"
+        assert health["version"] == "1.129.0"
         body = client.get("/metrics/calibration").json()
         assert "calibration_claims_checked" in body
         assert "wrong_brier_score" in body["by_kind"]

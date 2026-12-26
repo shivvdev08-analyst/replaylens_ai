@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.128.0 full-stack application, built and runnable locally
+> **Honest status:** v1.129.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -337,6 +337,10 @@ FastAPI backend (app/main.py)
   │   (app/linear_regression.py)  R-squared/prediction claims
   │                               recomputed from paired x/y:
   │                               slope=Sxy/Sxx, not r
+  ├── Logistic regression         stated log-odds/odds/odds-
+  │   (app/logistic_regression.py) ratio/probability claims
+  │                               recomputed: p=sigmoid(z),
+  │                               odds=exp(z), OR=exp(beta)
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2658,6 +2662,29 @@ multiple, logistic, polynomial and ridge/lasso sentences are
 not parsed. The Next.js frontend shows a Linear regression
 panel.
 
+**Logistic regression audit:** odds, log-odds and probability
+are three different scales. The judge never recomputes the
+sigmoid — so "intercept -1, coefficient 0.5, x = 4, so the
+probability is 2.72" passes judging whenever those numbers
+are grounded, even though 2.72 is the odds; log-odds
+z = -1 + 0.5*4 = 1, probability = sigmoid(1) = 0.731, odds
+= exp(1) = 2.718 and the odds ratio is exp(0.5) = 1.649.
+`GET /metrics/logistic-regression` recomputes stated
+log-odds, odds, odds-ratio and probability claims from the
+intercept, coefficient and x stated with them (an odds-ratio
+claim needs only the coefficient), naming the probability or
+odds quoted as log-odds, the probability/log-odds/odds-ratio
+quoted as odds, beta itself and 1 + beta quoted as the odds
+ratio, and the odds, coefficient or sigmoid(-z) quoted as
+probability. `invalid_configuration` covers probability
+outside [0, 1] and non-positive odds/odds ratio. Correct
+claims are counted, so `logistic_regression_error_rate` is
+`null` — not zero — when none was stated. Honest scope: one
+predictor with intercept, coefficient, x and claim in one
+sentence — multinomial, ordinal and probit models are not
+parsed. The Next.js frontend shows a Logistic regression
+panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3260,7 +3287,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.128.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.129.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

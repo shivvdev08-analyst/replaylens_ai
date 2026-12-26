@@ -101,6 +101,7 @@ import {
   type ChiSquare,
   type Anova,
   type LinearRegression,
+  type LogisticRegression,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -321,6 +322,8 @@ export default function Home() {
     useState<Anova | null>(null);
   const [linearRegression, setLinearRegression] =
     useState<LinearRegression | null>(null);
+  const [logisticRegression, setLogisticRegression] =
+    useState<LogisticRegression | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -348,7 +351,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -457,6 +460,7 @@ export default function Home() {
       api.chiSquare(),
       api.anova(),
       api.linearRegression(),
+      api.logisticRegression(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -566,6 +570,7 @@ export default function Home() {
     setChiSquare(chiSquareM);
     setAnova(anovaM);
     setLinearRegression(linearRegressionM);
+    setLogisticRegression(logisticRegressionM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5432,6 +5437,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated linear regression claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Logistic regression">
+        <h2>Logistic regression</h2>
+        <p className="hint">
+          Odds are not probability — intercept -1,
+          coefficient 0.5 and x = 4 give log-odds z = 1,
+          probability sigmoid(1) = 0.731, odds = 2.718
+          and odds ratio exp(0.5) = 1.649, not
+          probability = 2.72. Recomputed from the stated
+          intercept, coefficient and x; multinomial,
+          ordinal and probit models are skipped.
+        </p>
+        {logisticRegression &&
+        logisticRegression.logistic_regression_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {logisticRegression.logistic_regression_error_rate === null
+                  ? "—"
+                  : `${Math.round(logisticRegression.logistic_regression_error_rate * 100)}% of stated logistic regression claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({logisticRegression.total_errors}/{logisticRegression.logistic_regression_claims_checked}{" "}
+                claims) · {logisticRegression.logistic_regression_claims_correct} correct
+              </span>
+            </p>
+            {logisticRegression.worst_steps.length > 0 && (
+              <ul>
+                {logisticRegression.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated logistic regression claims recorded yet.
           </p>
         )}
       </section>

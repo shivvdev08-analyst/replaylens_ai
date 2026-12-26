@@ -1,4 +1,4 @@
-"""Vector-store audit (v1.128.0): grounded, wrong sizing."""
+"""Vector-store audit (v1.129.0): grounded, wrong sizing."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -147,7 +147,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.128.0"
+        assert health["version"] == "1.129.0"
         body = client.get("/metrics/vector-store").json()
         assert "vector_store_claims_checked" in body
         assert "wrong_total_memory" in body["by_kind"]
