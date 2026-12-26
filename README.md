@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.131.0 full-stack application, built and runnable locally
+> **Honest status:** v1.132.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -349,6 +349,10 @@ FastAPI backend (app/main.py)
   │                               sd claims recomputed:
   │                               C(n,k)p^k(1-p)^(n-k),
   │                               mean=np, variance=np(1-p)
+  ├── Normal (app/normal.py)      stated z/tail/variance/sd/
+  │                               density claims recomputed:
+  │                               z=(x-mu)/sigma, Phi(z),
+  │                               variance=sigma^2
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2735,6 +2739,31 @@ state n and p with the claim — cumulative, Poisson and
 normal-approximation claims are not parsed. The Next.js
 frontend shows a Binomial panel.
 
+**Normal audit:** sigma is not the variance. The judge
+never recomputes Phi(z) — so "normal with mu = 100 and
+sigma = 15, so P(X > 130) = 0.977" passes judging
+whenever those numbers are grounded, even though 0.977
+is the wrong tail; z = (130 - 100) / 15 = 2, so
+P(X > 130) = 1 - Phi(2) = 0.0228, variance = sigma^2 =
+225 (not sigma = 15) and P(X = 130) = 0 for a
+continuous variable.
+`GET /metrics/normal` recomputes stated z-score,
+tail-probability (P(X <= x) / P(X > x), also "probability
+X is above/below x"), variance, standard-deviation and
+density claims from the mu and sigma stated with them,
+naming the swapped tail, the inverted z-score, x / sigma
+with the mean never subtracted, sigma quoted as the
+variance, sigma^2 quoted as the sd, the density quoted
+as a point probability and sqrt(2 pi) dropped from the
+density. `invalid_configuration` covers non-positive
+sigma, probability outside [0, 1] and negative
+variance/sd. Correct claims are counted, so
+`normal_error_rate` is `null` — not zero — when none was
+stated. Honest scope: the sentence must say "normal" and
+state mu and sigma with the claim — interval and
+empirical-rule claims are not parsed. The Next.js
+frontend shows a Normal panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3337,7 +3366,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.131.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.132.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output
