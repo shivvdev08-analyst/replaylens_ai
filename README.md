@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.129.0 full-stack application, built and runnable locally
+> **Honest status:** v1.130.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -341,6 +341,10 @@ FastAPI backend (app/main.py)
   │   (app/logistic_regression.py) ratio/probability claims
   │                               recomputed: p=sigmoid(z),
   │                               odds=exp(z), OR=exp(beta)
+  ├── Poisson (app/poisson.py)    stated P(X=k)/mean/variance/
+  │                               sd claims recomputed:
+  │                               e^-lambda*lambda^k/k!,
+  │                               mean=variance=lambda
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2685,6 +2689,26 @@ sentence — multinomial, ordinal and probit models are not
 parsed. The Next.js frontend shows a Logistic regression
 panel.
 
+**Poisson audit:** the factorial is not optional. The judge
+never recomputes the pmf — so "Poisson with lambda = 3, so
+P(X = 2) = 0.448" passes judging whenever those numbers are
+grounded, even though 0.448 is e^-3 * 3^2 with the 2!
+forgotten; P(X = 2) = e^-3 * 9/2 = 0.224, mean = variance
+= lambda = 3 and sd = sqrt(3) = 1.732.
+`GET /metrics/poisson` recomputes stated P(X = k) (also
+"probability of exactly k events"), mean, variance and
+standard-deviation claims from the lambda stated with
+them, naming the dropped k!, the dropped e^-lambda and
+P(X = 0) quoted for k > 0, lambda^2 quoted as the variance
+and lambda quoted as the sd. `invalid_configuration`
+covers non-positive lambda, probability outside [0, 1]
+and negative variance/sd. Correct claims are counted, so
+`poisson_error_rate` is `null` — not zero — when none was
+stated. Honest scope: the sentence must say "Poisson" and
+state lambda with the claim — cumulative, binomial and
+normal-approximation claims are not parsed. The Next.js
+frontend shows a Poisson panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3287,7 +3311,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.129.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.130.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

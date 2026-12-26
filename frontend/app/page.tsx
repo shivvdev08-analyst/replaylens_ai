@@ -102,6 +102,7 @@ import {
   type Anova,
   type LinearRegression,
   type LogisticRegression,
+  type Poisson,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -324,6 +325,8 @@ export default function Home() {
     useState<LinearRegression | null>(null);
   const [logisticRegression, setLogisticRegression] =
     useState<LogisticRegression | null>(null);
+  const [poisson, setPoisson] =
+    useState<Poisson | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -351,7 +354,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -461,6 +464,7 @@ export default function Home() {
       api.anova(),
       api.linearRegression(),
       api.logisticRegression(),
+      api.poisson(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -571,6 +575,7 @@ export default function Home() {
     setAnova(anovaM);
     setLinearRegression(linearRegressionM);
     setLogisticRegression(logisticRegressionM);
+    setPoisson(poissonM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5487,6 +5492,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated logistic regression claims recorded yet.
+          </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Poisson">
+        <h2>Poisson</h2>
+        <p className="hint">
+          The factorial is not optional — lambda = 3
+          gives P(X = 2) = e^-3 * 9/2 = 0.224, not
+          0.448, and mean = variance = 3 with sd =
+          sqrt(3) = 1.732, not variance = 9. Recomputed
+          from the stated lambda; cumulative, binomial
+          and normal-approximation claims are skipped.
+        </p>
+        {poisson &&
+        poisson.poisson_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {poisson.poisson_error_rate === null
+                  ? "—"
+                  : `${Math.round(poisson.poisson_error_rate * 100)}% of stated Poisson claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({poisson.total_errors}/{poisson.poisson_claims_checked}{" "}
+                claims) · {poisson.poisson_claims_correct} correct
+              </span>
+            </p>
+            {poisson.worst_steps.length > 0 && (
+              <ul>
+                {poisson.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Poisson claims recorded yet.
           </p>
         )}
       </section>

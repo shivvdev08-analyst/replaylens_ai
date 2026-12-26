@@ -2385,6 +2385,33 @@ export interface LogisticRegression {
   note: string;
 }
 
+export interface Poisson {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_poisson_claims: number;
+  poisson_claims_checked: number;
+  poisson_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  poisson_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    poisson_claims_checked: number;
+    errors: number;
+    poisson_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    poisson_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2868,6 +2895,8 @@ export const api = {
   logisticRegression: () =>
     request<LogisticRegression>(
       "/metrics/logistic-regression?limit=5"),
+  poisson: () =>
+    request<Poisson>("/metrics/poisson?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

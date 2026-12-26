@@ -73,4 +73,4 @@ def test_evaluation_endpoint():
     assert body["cases"] == 20
     assert body["confusion"]["tp"] == 10
     assert "synthetic" in body["dataset"]
-    assert client.get("/health").json()["version"] == "1.129.0"
+    assert client.get("/health").json()["version"] == "1.130.0"
