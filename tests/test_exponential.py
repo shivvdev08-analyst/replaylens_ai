@@ -1,4 +1,4 @@
-"""Exponential audit (v1.133.0): rate is not the mean."""
+"""Exponential audit (v1.134.0): rate is not the mean."""
 from fastapi.testclient import TestClient
 
 from app.exponential import exponential, extract_exponential
@@ -149,7 +149,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.133.0"
+        assert health["version"] == "1.134.0"
         body = client.get("/metrics/exponential").json()
         assert "exponential_claims_checked" in body
         assert "wrong_median" in body["by_kind"]

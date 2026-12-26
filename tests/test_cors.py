@@ -9,7 +9,7 @@ def test_cors_allows_nextjs_dev_origin():
     res = client.get("/health", headers={"Origin": "http://localhost:3000"})
     assert res.status_code == 200
     assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
-    assert res.json()["version"] == "1.133.0"
+    assert res.json()["version"] == "1.134.0"
 
 
 def test_cors_preflight_for_judge_post():

@@ -132,7 +132,7 @@ def test_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.133.0"
+    assert client.get("/health").json()["version"] == "1.134.0"
     res = client.get("/metrics/ranges")
     assert res.status_code == 200
     body = res.json()

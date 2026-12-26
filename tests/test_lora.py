@@ -1,4 +1,4 @@
-"""LoRA audit (v1.133.0): grounded, wrong adapter maths."""
+"""LoRA audit (v1.134.0): grounded, wrong adapter maths."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -174,7 +174,7 @@ def test_audit_aggregation_and_filters():
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
     assert client.get("/health").json()["version"] == (
-        "1.133.0")
+        "1.134.0")
     trace = client.post("/traces", json={
         "agent_name": "lora-demo",
         "input": REQUEST}).json()

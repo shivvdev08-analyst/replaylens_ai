@@ -2493,6 +2493,33 @@ export interface Exponential {
   note: string;
 }
 
+export interface Uniform {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_uniform_claims: number;
+  uniform_claims_checked: number;
+  uniform_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  uniform_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    uniform_claims_checked: number;
+    errors: number;
+    uniform_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    uniform_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -2984,6 +3011,8 @@ export const api = {
     request<Normal>("/metrics/normal?limit=5"),
   exponential: () =>
     request<Exponential>("/metrics/exponential?limit=5"),
+  uniform: () =>
+    request<Uniform>("/metrics/uniform?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

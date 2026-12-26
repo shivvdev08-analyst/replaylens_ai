@@ -106,6 +106,7 @@ import {
   type Binomial,
   type Normal,
   type Exponential,
+  type Uniform,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -336,6 +337,8 @@ export default function Home() {
     useState<Normal | null>(null);
   const [exponential, setExponential] =
     useState<Exponential | null>(null);
+  const [uniform, setUniform] =
+    useState<Uniform | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -363,7 +366,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -477,6 +480,7 @@ export default function Home() {
       api.binomial(),
       api.normal(),
       api.exponential(),
+      api.uniform(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -591,6 +595,7 @@ export default function Home() {
     setBinomial(binomialM);
     setNormal(normalM);
     setExponential(exponentialM);
+    setUniform(uniformM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5707,6 +5712,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated exponential claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Uniform">
+        <h2>Uniform</h2>
+        <p className="hint">
+          Range is not the mean — uniform on [2, 8]
+          gives mean (a + b) / 2 = 5, not 6, variance
+          (b - a)^2 / 12 = 3, density 1 / (b - a) =
+          0.167, and P(X &lt;= 6) = 0.667. Recomputed
+          from the stated interval; discrete and
+          conditional claims are skipped.
+        </p>
+        {uniform &&
+        uniform.uniform_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {uniform.uniform_error_rate === null
+                  ? "—"
+                  : `${Math.round(uniform.uniform_error_rate * 100)}% of stated uniform claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({uniform.total_errors}/{uniform.uniform_claims_checked}{" "}
+                claims) · {uniform.uniform_claims_correct} correct
+              </span>
+            </p>
+            {uniform.worst_steps.length > 0 && (
+              <ul>
+                {uniform.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated uniform claims recorded yet.
           </p>
         )}
       </section>
