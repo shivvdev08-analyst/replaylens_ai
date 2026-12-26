@@ -1,4 +1,4 @@
-"""Sample-size audit (v1.134.0): 384.16 means 385."""
+"""Sample-size audit (v1.135.0): 384.16 means 385."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -166,7 +166,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.134.0"
+        assert health["version"] == "1.135.0"
         body = client.get("/metrics/sample-size").json()
         assert "sample_size_claims_checked" in body
         assert "wrong_sample_size" in body["by_kind"]

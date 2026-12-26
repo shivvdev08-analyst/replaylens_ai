@@ -120,7 +120,7 @@ def test_no_ratios_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.134.0"
+    assert client.get("/health").json()["version"] == "1.135.0"
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "ratio?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={

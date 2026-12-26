@@ -124,4 +124,4 @@ def test_secret_looking_tag_is_redacted_before_storage():
 
 
 def test_health_reports_new_version():
-    assert _client().get("/health").json()["version"] == "1.134.0"
+    assert _client().get("/health").json()["version"] == "1.135.0"

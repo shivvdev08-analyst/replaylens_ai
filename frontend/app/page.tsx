@@ -107,6 +107,7 @@ import {
   type Normal,
   type Exponential,
   type Uniform,
+  type Geometric,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -339,6 +340,8 @@ export default function Home() {
     useState<Exponential | null>(null);
   const [uniform, setUniform] =
     useState<Uniform | null>(null);
+  const [geometric, setGeometric] =
+    useState<Geometric | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -366,7 +369,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -481,6 +484,7 @@ export default function Home() {
       api.normal(),
       api.exponential(),
       api.uniform(),
+      api.geometric(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -596,6 +600,7 @@ export default function Home() {
     setNormal(normalM);
     setExponential(exponentialM);
     setUniform(uniformM);
+    setGeometric(geometricM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5761,6 +5766,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated uniform claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Geometric">
+        <h2>Geometric</h2>
+        <p className="hint">
+          Trials are not failures — geometric with
+          p = 0.25 gives mean 1 / p = 4 trials until
+          the first success, not 3, variance
+          (1 - p) / p^2 = 12, and P(X = 3) = 0.141.
+          Recomputed from the stated p; memoryless and
+          conditional claims are skipped.
+        </p>
+        {geometric &&
+        geometric.geometric_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {geometric.geometric_error_rate === null
+                  ? "—"
+                  : `${Math.round(geometric.geometric_error_rate * 100)}% of stated geometric claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({geometric.total_errors}/{geometric.geometric_claims_checked}{" "}
+                claims) · {geometric.geometric_claims_correct} correct
+              </span>
+            </p>
+            {geometric.worst_steps.length > 0 && (
+              <ul>
+                {geometric.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated geometric claims recorded yet.
           </p>
         )}
       </section>

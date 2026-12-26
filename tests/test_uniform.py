@@ -1,4 +1,4 @@
-"""Uniform audit (v1.134.0): range is not the mean."""
+"""Uniform audit (v1.135.0): range is not the mean."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -158,7 +158,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.134.0"
+        assert health["version"] == "1.135.0"
         body = client.get("/metrics/uniform").json()
         assert "uniform_claims_checked" in body
         assert "wrong_median" in body["by_kind"]
