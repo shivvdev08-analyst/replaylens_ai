@@ -114,6 +114,7 @@ import {
   type Gamma,
   type Weibull,
   type Lognormal,
+  type Cauchy,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -360,6 +361,8 @@ export default function Home() {
     useState<Weibull | null>(null);
   const [lognormal, setLognormal] =
     useState<Lognormal | null>(null);
+  const [cauchy, setCauchy] =
+    useState<Cauchy | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -387,7 +390,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -509,6 +512,7 @@ export default function Home() {
       api.gamma(),
       api.weibull(),
       api.lognormal(),
+      api.cauchy(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -631,6 +635,7 @@ export default function Home() {
     setGamma(gammaM);
     setWeibull(weibullM);
     setLognormal(lognormalM);
+    setCauchy(cauchyM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6148,6 +6153,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Lognormal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Cauchy">
+        <h2>Cauchy</h2>
+        <p className="hint">
+          The mean does not exist — Cauchy
+          distribution with location x0 = 2, scale
+          gamma = 3 has median and mode 2,
+          P(X &lt;= 5) = 0.75, f(2) = 0.1061, while
+          mean, variance and sd are undefined (not
+          2, 9 and 3). Recomputed from the stated
+          x0 and gamma; conditional claims are
+          skipped.
+        </p>
+        {cauchy &&
+        cauchy.cauchy_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {cauchy.cauchy_error_rate === null
+                  ? "—"
+                  : `${Math.round(cauchy.cauchy_error_rate * 100)}% of stated Cauchy claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({cauchy.total_errors}/{cauchy.cauchy_claims_checked}{" "}
+                claims) · {cauchy.cauchy_claims_correct} correct
+              </span>
+            </p>
+            {cauchy.worst_steps.length > 0 && (
+              <ul>
+                {cauchy.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Cauchy claims recorded yet.
           </p>
         )}
       </section>

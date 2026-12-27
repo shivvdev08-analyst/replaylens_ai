@@ -128,6 +128,7 @@ from .hypergeometric import hypergeometric
 from .beta import beta
 from .gamma import gamma
 from .lognormal import lognormal
+from .cauchy import cauchy
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -222,7 +223,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.141.0",
+        version="1.142.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -294,7 +295,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.141.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.142.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3689,6 +3690,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return lognormal(store.list_traces(),
                          agent_name=agent_name,
                          tag=tag, limit=limit)
+
+    @app.get("/metrics/cauchy")
+    def metrics_cauchy(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Cauchy: the mean does not exist.
+
+        The judge never recomputes
+        0.5 + arctan((x - x0) / gamma) / pi or
+        whether a mean exists, so "Cauchy
+        distribution with location x0 = 2, scale
+        gamma = 3, so the mean is 2" passes
+        judging whenever grounded -- the 1/x^2
+        tails make the mean, variance and sd
+        undefined; x0 is the median and mode,
+        gamma the half-width at half maximum,
+        P(X <= 5) = 0.75, f(2) = 0.1061. A bare
+        Cauchy(a, b) pair is not parsed (some
+        texts give the scale first); conditional
+        sentences are not parsed. Correct claims
+        are counted, so the rate is null when
+        none stated.
+        """
+        return cauchy(store.list_traces(),
+                      agent_name=agent_name,
+                      tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
