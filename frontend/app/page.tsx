@@ -116,6 +116,7 @@ import {
   type Lognormal,
   type Cauchy,
   type Laplace,
+  type Gumbel,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -366,6 +367,8 @@ export default function Home() {
     useState<Cauchy | null>(null);
   const [laplace, setLaplace] =
     useState<Laplace | null>(null);
+  const [gumbel, setGumbel] =
+    useState<Gumbel | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -393,7 +396,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -517,6 +520,7 @@ export default function Home() {
       api.lognormal(),
       api.cauchy(),
       api.laplace(),
+      api.gumbel(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -641,6 +645,7 @@ export default function Home() {
     setLognormal(lognormalM);
     setCauchy(cauchyM);
     setLaplace(laplaceM);
+    setGumbel(gumbelM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6259,6 +6264,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Laplace claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Gumbel">
+        <h2>Gumbel</h2>
+        <p className="hint">
+          The mean is mu + gamma*beta, not mu —
+          Gumbel distribution with location
+          mu = 2, scale beta = 3 has mode 2,
+          median 3.0995, mean 3.7316, variance
+          14.8044, sd 3.8476, P(X &lt;= 5) =
+          0.6922, f(2) = 0.1226. Recomputed from
+          the stated mu and beta; conditional
+          claims are skipped.
+        </p>
+        {gumbel &&
+        gumbel.gumbel_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {gumbel.gumbel_error_rate === null
+                  ? "—"
+                  : `${Math.round(gumbel.gumbel_error_rate * 100)}% of stated Gumbel claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({gumbel.total_errors}/{gumbel.gumbel_claims_checked}{" "}
+                claims) · {gumbel.gumbel_claims_correct} correct
+              </span>
+            </p>
+            {gumbel.worst_steps.length > 0 && (
+              <ul>
+                {gumbel.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Gumbel claims recorded yet.
           </p>
         )}
       </section>

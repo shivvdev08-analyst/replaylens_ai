@@ -130,6 +130,7 @@ from .gamma import gamma
 from .lognormal import lognormal
 from .cauchy import cauchy
 from .laplace import laplace
+from .gumbel import gumbel
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -224,7 +225,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.143.0",
+        version="1.144.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -296,7 +297,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.143.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.144.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3753,6 +3754,39 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return laplace(store.list_traces(),
                        agent_name=agent_name,
                        tag=tag, limit=limit)
+
+    @app.get("/metrics/gumbel")
+    def metrics_gumbel(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Gumbel: the mean is mu + gamma*beta, not mu.
+
+        The judge never recomputes
+        exp(-exp(-(x - mu) / beta)) or
+        mu + gamma*beta, so "Gumbel distribution
+        with location mu = 2, scale beta = 3, so
+        the mean is 2" passes judging whenever
+        grounded -- 2 is the mode; the right-skewed
+        maximum distribution has median
+        mu + 0.3665 beta = 3.0995, mean 3.7316,
+        variance pi^2 beta^2 / 6 = 14.8044 (not
+        beta^2 = 9), sd pi*beta/sqrt(6) = 3.8476,
+        P(X <= 5) = 0.6922, f(2) = 0.1226. A bare
+        Gumbel(a, b) pair is not parsed (some
+        texts give the scale first) and the
+        minimum (reverse) Gumbel is not
+        distinguished; conditional sentences are
+        not parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return gumbel(store.list_traces(),
+                      agent_name=agent_name,
+                      tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
