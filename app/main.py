@@ -131,6 +131,7 @@ from .lognormal import lognormal
 from .cauchy import cauchy
 from .laplace import laplace
 from .gumbel import gumbel
+from .pareto import pareto
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -225,7 +226,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.144.0",
+        version="1.145.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -297,7 +298,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.144.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.145.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3785,6 +3786,41 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         so the rate is null when none stated.
         """
         return gumbel(store.list_traces(),
+                      agent_name=agent_name,
+                      tag=tag, limit=limit)
+
+    @app.get("/metrics/pareto")
+    def metrics_pareto(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Pareto: mean alpha*x_m/(alpha-1), not x_m.
+
+        The judge never recomputes
+        1 - (x_m / x)^alpha or
+        alpha*x_m/(alpha-1), so "Pareto
+        distribution with scale x_m = 2, shape
+        alpha = 3, so the mean is 2" passes
+        judging whenever grounded -- 2 is the
+        mode/minimum; median x_m * 2^(1/alpha)
+        = 2.5198, mean 3, variance
+        alpha*x_m^2/((alpha-1)^2 (alpha-2)) = 3
+        (not x_m^2 = 4), sd 1.7321,
+        P(X <= 4) = 0.875, f(2) = 1.5. The mean
+        exists only for alpha > 1 and the
+        variance only for alpha > 2. A bare
+        Pareto(a, b) pair is not parsed, because
+        texts disagree on parameter order, and
+        generalised/Lomax forms are not
+        distinguished; conditional sentences are
+        not parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return pareto(store.list_traces(),
                       agent_name=agent_name,
                       tag=tag, limit=limit)
 

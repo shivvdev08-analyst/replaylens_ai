@@ -117,6 +117,7 @@ import {
   type Cauchy,
   type Laplace,
   type Gumbel,
+  type Pareto,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -369,6 +370,8 @@ export default function Home() {
     useState<Laplace | null>(null);
   const [gumbel, setGumbel] =
     useState<Gumbel | null>(null);
+  const [pareto, setPareto] =
+    useState<Pareto | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -396,7 +399,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -521,6 +524,7 @@ export default function Home() {
       api.cauchy(),
       api.laplace(),
       api.gumbel(),
+      api.pareto(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -646,6 +650,7 @@ export default function Home() {
     setCauchy(cauchyM);
     setLaplace(laplaceM);
     setGumbel(gumbelM);
+    setPareto(paretoM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6315,6 +6320,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Gumbel claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Pareto">
+        <h2>Pareto</h2>
+        <p className="hint">
+          The mean is alpha*x_m/(alpha-1), not
+          x_m — Pareto distribution with scale
+          x_m = 2, shape alpha = 3 has mode 2,
+          median 2.5198, mean 3, variance 3, sd
+          1.7321, P(X &lt;= 4) = 0.875, f(2) =
+          1.5; mean exists only for alpha &gt; 1,
+          variance only for alpha &gt; 2.
+          Recomputed from the stated x_m and
+          alpha; conditional claims are skipped.
+        </p>
+        {pareto &&
+        pareto.pareto_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {pareto.pareto_error_rate === null
+                  ? "—"
+                  : `${Math.round(pareto.pareto_error_rate * 100)}% of stated Pareto claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({pareto.total_errors}/{pareto.pareto_claims_checked}{" "}
+                claims) · {pareto.pareto_claims_correct} correct
+              </span>
+            </p>
+            {pareto.worst_steps.length > 0 && (
+              <ul>
+                {pareto.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Pareto claims recorded yet.
           </p>
         )}
       </section>
