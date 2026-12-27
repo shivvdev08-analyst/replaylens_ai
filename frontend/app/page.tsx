@@ -108,6 +108,7 @@ import {
   type Exponential,
   type Uniform,
   type Geometric,
+  type NegativeBinomial,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -342,6 +343,8 @@ export default function Home() {
     useState<Uniform | null>(null);
   const [geometric, setGeometric] =
     useState<Geometric | null>(null);
+  const [negativeBinomial, setNegativeBinomial] =
+    useState<NegativeBinomial | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -369,7 +372,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -485,6 +488,7 @@ export default function Home() {
       api.exponential(),
       api.uniform(),
       api.geometric(),
+      api.negativeBinomial(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -601,6 +605,7 @@ export default function Home() {
     setExponential(exponentialM);
     setUniform(uniformM);
     setGeometric(geometricM);
+    setNegativeBinomial(negativeBinomialM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5815,6 +5820,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated geometric claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Negative binomial">
+        <h2>Negative binomial</h2>
+        <p className="hint">
+          r successes, off by r — negative binomial with
+          r = 3, p = 0.5 gives mean r / p = 6 trials
+          until the 3rd success, not 3, variance
+          r(1 - p) / p^2 = 6, and P(X = 5) = 0.1875.
+          Recomputed from the stated r and p;
+          conditional claims are skipped.
+        </p>
+        {negativeBinomial &&
+        negativeBinomial.negative_binomial_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {negativeBinomial.negative_binomial_error_rate === null
+                  ? "—"
+                  : `${Math.round(negativeBinomial.negative_binomial_error_rate * 100)}% of stated negative binomial claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({negativeBinomial.total_errors}/{negativeBinomial.negative_binomial_claims_checked}{" "}
+                claims) · {negativeBinomial.negative_binomial_claims_correct} correct
+              </span>
+            </p>
+            {negativeBinomial.worst_steps.length > 0 && (
+              <ul>
+                {negativeBinomial.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated negative binomial claims recorded yet.
           </p>
         )}
       </section>
