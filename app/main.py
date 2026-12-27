@@ -127,6 +127,7 @@ from .negative_binomial import negative_binomial
 from .hypergeometric import hypergeometric
 from .beta import beta
 from .gamma import gamma
+from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
@@ -220,7 +221,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.139.0",
+        version="1.140.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -292,7 +293,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.139.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.140.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3626,6 +3627,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return gamma(store.list_traces(),
                      agent_name=agent_name,
                      tag=tag, limit=limit)
+
+    @app.get("/metrics/weibull")
+    def metrics_weibull(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Weibull: characteristic life is not the mean.
+
+        The judge never recomputes
+        lambda * Gamma(1 + 1/k) or
+        1 - exp(-(x/lambda)^k), so "weibull
+        distribution with shape k = 2, scale
+        lambda = 10, so the mean is 10" passes
+        judging whenever grounded -- lambda is
+        the characteristic life, the age by which
+        63.2% have failed; the mean is 8.862,
+        variance 21.46, median 8.326, mode 7.071,
+        P(X <= 5) = 0.2212, hazard h(10) = 0.2.
+        A bare Weibull(a, b) pair is not parsed
+        (argument order varies); conditional
+        sentences are not parsed. Correct claims
+        are counted, so the rate is null when
+        none stated.
+        """
+        return weibull(store.list_traces(),
+                       agent_name=agent_name,
+                       tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

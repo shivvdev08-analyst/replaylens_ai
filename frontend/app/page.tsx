@@ -112,6 +112,7 @@ import {
   type Hypergeometric,
   type Beta,
   type Gamma,
+  type Weibull,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -354,6 +355,8 @@ export default function Home() {
     useState<Beta | null>(null);
   const [gamma, setGamma] =
     useState<Gamma | null>(null);
+  const [weibull, setWeibull] =
+    useState<Weibull | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -381,7 +384,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -501,6 +504,7 @@ export default function Home() {
       api.hypergeometric(),
       api.beta(),
       api.gamma(),
+      api.weibull(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -621,6 +625,7 @@ export default function Home() {
     setHypergeometric(hypergeometricM);
     setBeta(betaM);
     setGamma(gammaM);
+    setWeibull(weibullM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6035,6 +6040,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated gamma claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Weibull">
+        <h2>Weibull</h2>
+        <p className="hint">
+          Characteristic life is not the mean — Weibull
+          distribution with shape k = 2, scale
+          lambda = 10 gives mean
+          lambda * Gamma(1 + 1/k) = 8.862 (lambda = 10
+          is the age by which 63.2% have failed),
+          variance 21.46, median 8.326, mode 7.071,
+          P(X &lt;= 5) = 0.2212, hazard h(10) = 0.2.
+          Recomputed from the stated shape and scale;
+          conditional claims are skipped.
+        </p>
+        {weibull &&
+        weibull.weibull_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {weibull.weibull_error_rate === null
+                  ? "—"
+                  : `${Math.round(weibull.weibull_error_rate * 100)}% of stated Weibull claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({weibull.total_errors}/{weibull.weibull_claims_checked}{" "}
+                claims) · {weibull.weibull_claims_correct} correct
+              </span>
+            </p>
+            {weibull.worst_steps.length > 0 && (
+              <ul>
+                {weibull.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Weibull claims recorded yet.
           </p>
         )}
       </section>

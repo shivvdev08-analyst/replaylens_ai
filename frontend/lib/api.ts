@@ -2655,6 +2655,33 @@ export interface Gamma {
   note: string;
 }
 
+export interface Weibull {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_weibull_claims: number;
+  weibull_claims_checked: number;
+  weibull_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  weibull_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    weibull_claims_checked: number;
+    errors: number;
+    weibull_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    weibull_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -3160,6 +3187,8 @@ export const api = {
     request<Beta>("/metrics/beta?limit=5"),
   gamma: () =>
     request<Gamma>("/metrics/gamma?limit=5"),
+  weibull: () =>
+    request<Weibull>("/metrics/weibull?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
