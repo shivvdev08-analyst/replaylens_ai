@@ -118,6 +118,7 @@ import {
   type Laplace,
   type Gumbel,
   type Pareto,
+  type Rayleigh,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -372,6 +373,8 @@ export default function Home() {
     useState<Gumbel | null>(null);
   const [pareto, setPareto] =
     useState<Pareto | null>(null);
+  const [rayleigh, setRayleigh] =
+    useState<Rayleigh | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -399,7 +402,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -525,6 +528,7 @@ export default function Home() {
       api.laplace(),
       api.gumbel(),
       api.pareto(),
+      api.rayleigh(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -651,6 +655,7 @@ export default function Home() {
     setLaplace(laplaceM);
     setGumbel(gumbelM);
     setPareto(paretoM);
+    setRayleigh(rayleighM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6372,6 +6377,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Pareto claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Rayleigh">
+        <h2>Rayleigh</h2>
+        <p className="hint">
+          The mean is sigma*sqrt(pi/2), not sigma
+          — Rayleigh distribution with scale
+          sigma = 2 has mode 2, median 2.3548,
+          mean 2.5066, variance 1.7168, sd
+          1.3103, P(X &lt;= 2) = 0.3935, f(2) =
+          0.3033; sigma is the mode, not the
+          mean or median. Recomputed from the
+          stated sigma; conditional claims are
+          skipped.
+        </p>
+        {rayleigh &&
+        rayleigh.rayleigh_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {rayleigh.rayleigh_error_rate === null
+                  ? "—"
+                  : `${Math.round(rayleigh.rayleigh_error_rate * 100)}% of stated Rayleigh claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({rayleigh.total_errors}/{rayleigh.rayleigh_claims_checked}{" "}
+                claims) · {rayleigh.rayleigh_claims_correct} correct
+              </span>
+            </p>
+            {rayleigh.worst_steps.length > 0 && (
+              <ul>
+                {rayleigh.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Rayleigh claims recorded yet.
           </p>
         )}
       </section>
