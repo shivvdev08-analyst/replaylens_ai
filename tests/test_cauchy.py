@@ -1,4 +1,4 @@
-"""Cauchy audit (v1.142.0): the mean does not exist."""
+"""Cauchy audit (v1.143.0): the mean does not exist."""
 from fastapi.testclient import TestClient
 
 from app.cauchy import cauchy, extract_cauchy
@@ -157,7 +157,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.142.0"
+            == "1.143.0"
         body = client.get("/metrics/cauchy").json()
         assert "cauchy_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

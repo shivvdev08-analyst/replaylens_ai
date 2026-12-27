@@ -129,6 +129,7 @@ from .beta import beta
 from .gamma import gamma
 from .lognormal import lognormal
 from .cauchy import cauchy
+from .laplace import laplace
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -223,7 +224,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.142.0",
+        version="1.143.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -295,7 +296,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.142.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.143.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3721,6 +3722,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return cauchy(store.list_traces(),
                       agent_name=agent_name,
                       tag=tag, limit=limit)
+
+    @app.get("/metrics/laplace")
+    def metrics_laplace(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Laplace: variance is 2b^2, not b^2.
+
+        The judge never recomputes
+        1 - 0.5 exp(-(x - mu) / b) or 2b^2, so
+        "Laplace distribution with location
+        mu = 2, scale b = 3, so the variance
+        is 9" passes judging whenever grounded --
+        each exponential tail contributes b^2,
+        so variance = 18, sd = b*sqrt(2) =
+        4.2426 (b is the mean absolute
+        deviation), mean = median = mode = mu,
+        P(X <= 5) = 0.8161, f(2) = 0.1667. A bare
+        Laplace(a, b) pair is not parsed (some
+        texts give the scale first); conditional
+        sentences are not parsed. Correct claims
+        are counted, so the rate is null when
+        none stated.
+        """
+        return laplace(store.list_traces(),
+                       agent_name=agent_name,
+                       tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
