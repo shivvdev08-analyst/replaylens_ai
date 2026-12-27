@@ -125,4 +125,4 @@ def test_newest_label_first_and_cleared_label_leaves_queue():
 
 def test_health_version():
     client = _client()
-    assert client.get("/health").json()["version"] == "1.138.0"
+    assert client.get("/health").json()["version"] == "1.139.0"

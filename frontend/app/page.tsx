@@ -111,6 +111,7 @@ import {
   type NegativeBinomial,
   type Hypergeometric,
   type Beta,
+  type Gamma,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -351,6 +352,8 @@ export default function Home() {
     useState<Hypergeometric | null>(null);
   const [beta, setBeta] =
     useState<Beta | null>(null);
+  const [gamma, setGamma] =
+    useState<Gamma | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -378,7 +381,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -497,6 +500,7 @@ export default function Home() {
       api.negativeBinomial(),
       api.hypergeometric(),
       api.beta(),
+      api.gamma(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -616,6 +620,7 @@ export default function Home() {
     setNegativeBinomial(negativeBinomialM);
     setHypergeometric(hypergeometricM);
     setBeta(betaM);
+    setGamma(gammaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5979,6 +5984,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated beta claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Gamma">
+        <h2>Gamma</h2>
+        <p className="hint">
+          Waiting time, shape times scale — gamma
+          distribution with shape k = 2, scale
+          theta = 3 gives mean k * theta = 6 (not
+          k / theta = 0.6667, which treats the scale
+          as a rate), variance 18, mode 3, and
+          P(X &lt;= 6) = 0.594. Recomputed from the
+          stated shape and scale or rate; conditional
+          claims are skipped.
+        </p>
+        {gamma &&
+        gamma.gamma_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {gamma.gamma_error_rate === null
+                  ? "—"
+                  : `${Math.round(gamma.gamma_error_rate * 100)}% of stated gamma claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({gamma.total_errors}/{gamma.gamma_claims_checked}{" "}
+                claims) · {gamma.gamma_claims_correct} correct
+              </span>
+            </p>
+            {gamma.worst_steps.length > 0 && (
+              <ul>
+                {gamma.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated gamma claims recorded yet.
           </p>
         )}
       </section>

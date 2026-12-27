@@ -7,7 +7,7 @@ calls, retrieved documents, model outputs, latency and cost — then judges
 each output step against its retrieved evidence, flags unsupported claims,
 and turns failures into regression tests.
 
-> **Honest status:** v1.138.0 full-stack application, built and runnable locally
+> **Honest status:** v1.139.0 full-stack application, built and runnable locally
 > (FastAPI backend + Next.js/TypeScript frontend in `frontend/`; the
 > original static dashboard is still served at the API root). SQLite persistence
 > by default (standard library; in-memory store for tests), optional
@@ -373,6 +373,10 @@ FastAPI backend (app/main.py)
   │                               variance/sd/median/mode claims
   │                               recomputed: mean alpha/(alpha+beta),
   │                               not alpha/beta; CDF I_x(alpha,beta)
+  ├── Gamma (app/gamma.py)        stated probability/density/mean/
+  │                               variance/sd/median/mode claims
+  │                               recomputed: mean k*theta, not
+  │                               k/theta; CDF incomplete gamma
   ├── Flakiness (app/flakiness.py) same agent+input repeats: verdict
   │                               split, inconsistency, score spread
   ├── Drift (app/drift.py)        current vs previous window pass rate
@@ -2951,6 +2955,41 @@ Beta(alpha, beta) and state alpha and beta with the
 claim; conditional sentences are not parsed.
 The Next.js frontend shows a Beta panel.
 
+**Gamma audit:** waiting time, shape times scale.
+The judge never recomputes k * theta or the
+incomplete gamma — so "gamma distribution with
+shape k = 2, scale theta = 3, so the mean is
+0.6667" passes judging whenever those numbers are
+grounded, even though 0.6667 = k / theta treats
+the scale as a rate and the mean is k * theta = 6
+(the rate form k / lambda, lambda = 1 / theta, is
+the same 6); variance = k * theta^2 = 18 (the
+scale must be squared), mode = (k - 1) * theta
+= 3 (not the mean), P(X <= 6) = 0.594.
+`GET /metrics/gamma` recomputes stated
+tail/point-probability, density, mean, variance,
+standard-deviation, median and mode claims from
+shape and scale (or rate) stated with them, naming
+shape / scale or the scale/mode quoted as the
+mean, the unsquared scale in the variance, the
+density quoted as P(X = x), the exponential
+(shape-1) CDF, and the mean quoted as median/mode;
+the CDF is the regularized lower incomplete gamma
+(series / continued fraction) and the median is
+found by bisection on it. `invalid_configuration`
+covers shape/scale/rate <= 0, scale and rate that
+disagree (rate != 1 / scale), probability outside
+[0, 1] and negative mean/median/mode/variance/
+sd/density. Correct claims are counted, so
+`gamma_error_rate` is `null` — not zero — when none
+was stated. Honest scope: the sentence must say
+"gamma distribution"/"gamma-distributed" and state
+shape plus scale or rate with the claim — a bare
+Gamma(a, b) pair is not parsed, because texts
+disagree on whether b is a scale or a rate;
+conditional sentences are not parsed.
+The Next.js frontend shows a Gamma panel.
+
 **Repeat-run flakiness:** a pass rate over different questions hides
 non-determinism — if the same agent answers the identical input five
 times and judging passes three and flags two, one green run proves
@@ -3553,7 +3592,7 @@ curl "http://127.0.0.1:8000/traces?flag_kind=invented_entity"
 ## Resume bullet (honest)
 
 **ReplayLens AI — AI Agent Observability and Evaluation Platform**
-v1.138.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
+v1.139.0 (local, Docker Compose stack included) | Python, FastAPI, Next.js, TypeScript, SQLite/PostgreSQL, Rule-Based + Optional LLM-as-Judge Evaluation, RAG Evaluation
 
 Built a black-box recorder for AI agents: captures prompts, tool calls,
 retrieved evidence, latency and cost as replayable traces, judges each output

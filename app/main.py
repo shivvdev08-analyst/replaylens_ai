@@ -126,6 +126,7 @@ from .geometric import geometric
 from .negative_binomial import negative_binomial
 from .hypergeometric import hypergeometric
 from .beta import beta
+from .gamma import gamma
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
@@ -219,7 +220,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.138.0",
+        version="1.139.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -291,7 +292,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.138.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.139.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3596,6 +3597,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return beta(store.list_traces(),
                     agent_name=agent_name,
                     tag=tag, limit=limit)
+
+    @app.get("/metrics/gamma")
+    def metrics_gamma(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Gamma: waiting time, shape times scale.
+
+        The judge never recomputes k * theta or
+        the incomplete gamma, so "gamma
+        distribution with shape k = 2, scale
+        theta = 3, so the mean is 0.6667" passes
+        judging whenever grounded -- 0.6667 =
+        k / theta treats the scale as a rate;
+        the mean is k * theta = 6, variance
+        k * theta^2 = 18, mode (k - 1) * theta
+        = 3, P(X <= 6) = 0.594. A bare Gamma(a, b)
+        pair is not parsed (scale/rate ambiguous);
+        conditional sentences are not parsed.
+        Correct claims are counted, so the rate
+        is null when none stated.
+        """
+        return gamma(store.list_traces(),
+                     agent_name=agent_name,
+                     tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
