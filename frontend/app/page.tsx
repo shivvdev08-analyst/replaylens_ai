@@ -113,6 +113,7 @@ import {
   type Beta,
   type Gamma,
   type Weibull,
+  type Lognormal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -357,6 +358,8 @@ export default function Home() {
     useState<Gamma | null>(null);
   const [weibull, setWeibull] =
     useState<Weibull | null>(null);
+  const [lognormal, setLognormal] =
+    useState<Lognormal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -384,7 +387,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -505,6 +508,7 @@ export default function Home() {
       api.beta(),
       api.gamma(),
       api.weibull(),
+      api.lognormal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -626,6 +630,7 @@ export default function Home() {
     setBeta(betaM);
     setGamma(gammaM);
     setWeibull(weibullM);
+    setLognormal(lognormalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6092,6 +6097,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Weibull claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Lognormal">
+        <h2>Lognormal</h2>
+        <p className="hint">
+          Mu is the mean of ln X, not of X — lognormal
+          distribution with mu = 1, sigma = 0.5 gives
+          mean exp(mu + sigma^2/2) = 3.080 (not mu = 1),
+          median exp(mu) = 2.718, mode
+          exp(mu - sigma^2) = 2.117, variance 2.695,
+          P(X &lt;= 4.482) = 0.8414. Recomputed from
+          the stated mu and sigma; conditional claims
+          are skipped.
+        </p>
+        {lognormal &&
+        lognormal.lognormal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {lognormal.lognormal_error_rate === null
+                  ? "—"
+                  : `${Math.round(lognormal.lognormal_error_rate * 100)}% of stated Lognormal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({lognormal.total_errors}/{lognormal.lognormal_claims_checked}{" "}
+                claims) · {lognormal.lognormal_claims_correct} correct
+              </span>
+            </p>
+            {lognormal.worst_steps.length > 0 && (
+              <ul>
+                {lognormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Lognormal claims recorded yet.
           </p>
         )}
       </section>
