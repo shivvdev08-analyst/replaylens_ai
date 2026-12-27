@@ -109,6 +109,7 @@ import {
   type Uniform,
   type Geometric,
   type NegativeBinomial,
+  type Hypergeometric,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -345,6 +346,8 @@ export default function Home() {
     useState<Geometric | null>(null);
   const [negativeBinomial, setNegativeBinomial] =
     useState<NegativeBinomial | null>(null);
+  const [hypergeometric, setHypergeometric] =
+    useState<Hypergeometric | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -372,7 +375,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -489,6 +492,7 @@ export default function Home() {
       api.uniform(),
       api.geometric(),
       api.negativeBinomial(),
+      api.hypergeometric(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -606,6 +610,7 @@ export default function Home() {
     setUniform(uniformM);
     setGeometric(geometricM);
     setNegativeBinomial(negativeBinomialM);
+    setHypergeometric(hypergeometricM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -5869,6 +5874,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated negative binomial claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Hypergeometric">
+        <h2>Hypergeometric</h2>
+        <p className="hint">
+          Without replacement — hypergeometric with
+          N = 20, K = 5, n = 4 gives mean n K / N = 1,
+          variance 0.632 (not the binomial 0.75; the
+          finite population correction shrinks it),
+          and P(X = 1) = 0.4696. Recomputed from the
+          stated N, K and n; conditional claims are
+          skipped.
+        </p>
+        {hypergeometric &&
+        hypergeometric.hypergeometric_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {hypergeometric.hypergeometric_error_rate === null
+                  ? "—"
+                  : `${Math.round(hypergeometric.hypergeometric_error_rate * 100)}% of stated hypergeometric claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({hypergeometric.total_errors}/{hypergeometric.hypergeometric_claims_checked}{" "}
+                claims) · {hypergeometric.hypergeometric_claims_correct} correct
+              </span>
+            </p>
+            {hypergeometric.worst_steps.length > 0 && (
+              <ul>
+                {hypergeometric.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated hypergeometric claims recorded yet.
           </p>
         )}
       </section>

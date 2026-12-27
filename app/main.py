@@ -124,6 +124,7 @@ from .exponential import exponential
 from .uniform import uniform
 from .geometric import geometric
 from .negative_binomial import negative_binomial
+from .hypergeometric import hypergeometric
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
 from .step_failures import step_failures
@@ -217,7 +218,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.136.0",
+        version="1.137.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -289,7 +290,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.136.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.137.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3539,6 +3540,33 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return negative_binomial(store.list_traces(),
                                  agent_name=agent_name,
                                  tag=tag, limit=limit)
+
+    @app.get("/metrics/hypergeometric")
+    def metrics_hypergeometric(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Hypergeometric: without replacement.
+
+        The judge never recomputes C(K, k) C(N - K,
+        n - k) / C(N, n), so "hypergeometric with
+        N = 20, K = 5, n = 4, so the variance is
+        0.75" passes judging whenever grounded --
+        0.75 = n p (1 - p) is the binomial variance;
+        without replacement the finite population
+        correction (N - n) / (N - 1) shrinks it to
+        0.632, mean n K / N = 1, P(X = 1) = 0.4696.
+        Conditional sentences are not parsed. Correct
+        claims are counted, so the rate is null when
+        none stated.
+        """
+        return hypergeometric(store.list_traces(),
+                              agent_name=agent_name,
+                              tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
