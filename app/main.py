@@ -137,6 +137,7 @@ from .student_t import student_t
 from .f_distribution import f_distribution
 from .triangular import triangular
 from .logistic_distribution import logistic_distribution
+from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -231,7 +232,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.150.0",
+        version="1.151.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -303,7 +304,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.150.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.151.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3983,6 +3984,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         the rate is null when none stated.
         """
         return logistic_distribution(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/maxwell-boltzmann")
+    def metrics_maxwell_boltzmann(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Maxwell-Boltzmann: mean 2a*sqrt(2/pi).
+
+        The judge never recomputes 2a*sqrt(2/pi) or
+        the erf CDF, so "Maxwell-Boltzmann
+        distribution with a = 2, so the mean is
+        2" passes judging whenever grounded --
+        mode a*sqrt(2) = 2.8284, median 1.5382a
+        = 3.0763, mean 3.1915, variance
+        a^2(3pi - 8)/pi = 1.8141, sd 1.3469,
+        P(X <= 2) = 0.1987 (not 0.5), f(2) =
+        0.2420; a is only the scale, 3a^2 is
+        E[X^2] and a*sqrt(3) the rms speed. A
+        bare Maxwell(a) is not parsed, because
+        some texts parameterise by temperature/
+        mass; conditional sentences are not
+        parsed. Correct claims are counted, so
+        the rate is null when none stated.
+        """
+        return maxwell_boltzmann(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

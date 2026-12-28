@@ -123,6 +123,7 @@ import {
   type FDistribution,
   type Triangular,
   type LogisticDistribution,
+  type MaxwellBoltzmann,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -387,6 +388,8 @@ export default function Home() {
     useState<Triangular | null>(null);
   const [logisticDistribution, setLogisticDistribution] =
     useState<LogisticDistribution | null>(null);
+  const [maxwellBoltzmann, setMaxwellBoltzmann] =
+    useState<MaxwellBoltzmann | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -414,7 +417,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -545,6 +548,7 @@ export default function Home() {
       api.fDistribution(),
       api.triangular(),
       api.logisticDistribution(),
+      api.maxwellBoltzmann(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -676,6 +680,7 @@ export default function Home() {
     setFDistribution(fDistributionM);
     setTriangular(triangularM);
     setLogisticDistribution(logisticDistributionM);
+    setMaxwellBoltzmann(maxwellBoltzmannM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6654,6 +6659,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated logistic-distribution claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Maxwell-Boltzmann audit">
+        <h2>Maxwell-Boltzmann audit</h2>
+        <p className="hint">
+          Stated Maxwell-Boltzmann claims recomputed from
+          scale a: a = 2 has mode a*sqrt(2) = 2.8284, median
+          1.5382a = 3.0763, mean 2a*sqrt(2/pi) = 3.1915,
+          variance a^2(3pi - 8)/pi = 1.8141, sd 1.3469,
+          P(X &lt;= 2) = 0.1987, f(2) = 0.2420 — a is only
+          the scale, not the mean/median/mode, 3a^2 is
+          E[X^2] and a*sqrt(3) is the rms speed.
+        </p>
+        {maxwellBoltzmann &&
+        maxwellBoltzmann.maxwell_boltzmann_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {maxwellBoltzmann.maxwell_boltzmann_error_rate === null
+                  ? "—"
+                  : `${Math.round(maxwellBoltzmann.maxwell_boltzmann_error_rate * 100)}% of stated maxwell-boltzmann claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({maxwellBoltzmann.total_errors}/{maxwellBoltzmann.maxwell_boltzmann_claims_checked}{" "}
+                claims) · {maxwellBoltzmann.maxwell_boltzmann_claims_correct} correct
+              </span>
+            </p>
+            {maxwellBoltzmann.worst_steps.length > 0 && (
+              <ul>
+                {maxwellBoltzmann.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated maxwell-boltzmann claims recorded yet.
           </p>
         )}
       </section>
