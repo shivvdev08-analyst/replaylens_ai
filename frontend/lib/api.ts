@@ -2871,6 +2871,34 @@ export interface StudentT {
   note: string;
 }
 
+
+export interface FDistribution {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_f_distribution_claims: number;
+  f_distribution_claims_checked: number;
+  f_distribution_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  f_distribution_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    f_distribution_claims_checked: number;
+    errors: number;
+    f_distribution_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    f_distribution_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -3392,6 +3420,8 @@ export const api = {
     request<Rayleigh>("/metrics/rayleigh?limit=5"),
   studentT: () =>
     request<StudentT>("/metrics/student-t?limit=5"),
+  fDistribution: () =>
+    request<FDistribution>("/metrics/f-distribution?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

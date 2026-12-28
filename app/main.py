@@ -134,6 +134,7 @@ from .gumbel import gumbel
 from .pareto import pareto
 from .rayleigh import rayleigh
 from .student_t import student_t
+from .f_distribution import f_distribution
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -228,7 +229,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.147.0",
+        version="1.148.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -300,7 +301,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.147.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.148.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3891,6 +3892,39 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return student_t(store.list_traces(),
                          agent_name=agent_name,
                          tag=tag, limit=limit)
+
+
+    @app.get("/metrics/f-distribution")
+    def metrics_f_distribution(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """F distribution: mean d2/(d2-2), not 1.0.
+
+        The judge never recomputes d2/(d2-2) or
+        the F CDF, so "F distribution with
+        d1 = 5, d2 = 10, so the mean is 1.0"
+        passes judging whenever grounded --
+        mean 1.25, variance 1.3542, sd 1.1637,
+        median 0.9319, mode 0.5, P(X <= 1) =
+        0.5349 (not 0.50; median 1 only when
+        d1 = d2), f(1) = 0.4955, no mass below
+        0. The mean exists only for d2 > 2 and
+        the variance only for d2 > 4. A bare
+        F(5, 10) pair is not parsed, because F
+        also names a test statistic, and
+        noncentral forms are not distinguished;
+        conditional sentences are not parsed.
+        Correct claims are counted, so the rate
+        is null when none stated.
+        """
+        return f_distribution(store.list_traces(),
+                              agent_name=agent_name,
+                              tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(

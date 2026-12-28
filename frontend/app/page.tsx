@@ -120,6 +120,7 @@ import {
   type Pareto,
   type Rayleigh,
   type StudentT,
+  type FDistribution,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -378,6 +379,8 @@ export default function Home() {
     useState<Rayleigh | null>(null);
   const [studentT, setStudentT] =
     useState<StudentT | null>(null);
+  const [fDistribution, setFDistribution] =
+    useState<FDistribution | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -405,7 +408,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -533,6 +536,7 @@ export default function Home() {
       api.pareto(),
       api.rayleigh(),
       api.studentT(),
+      api.fDistribution(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -661,6 +665,7 @@ export default function Home() {
     setPareto(paretoM);
     setRayleigh(rayleighM);
     setStudentT(studentTM);
+    setFDistribution(fDistributionM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6487,6 +6492,60 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Student&apos;s t claims recorded yet.
+          </p>
+        )}
+      </section>
+
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="F distribution">
+        <h2>F distribution</h2>
+        <p className="hint">
+          The mean is d2/(d2-2), not 1.0
+          — F distribution with d1 = 5, d2 = 10
+          has mean 1.25, variance 1.3542,
+          sd 1.1637, median 0.9319, mode 0.5,
+          P(X &lt;= 1) = 0.5349, f(1) = 0.4955;
+          the median is 1 only when d1 = d2, and
+          no mass lies below 0. Mean exists only
+          d2 &gt; 2, variance only d2 &gt; 4.
+          Recomputed from the stated d1 and d2;
+          conditional claims are skipped.
+        </p>
+        {fDistribution &&
+        fDistribution.f_distribution_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {fDistribution.f_distribution_error_rate === null
+                  ? "—"
+                  : `${Math.round(fDistribution.f_distribution_error_rate * 100)}% of stated F-distribution claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({fDistribution.total_errors}/{fDistribution.f_distribution_claims_checked}{" "}
+                claims) · {fDistribution.f_distribution_claims_correct} correct
+              </span>
+            </p>
+            {fDistribution.worst_steps.length > 0 && (
+              <ul>
+                {fDistribution.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated F-distribution claims recorded yet.
           </p>
         )}
       </section>
