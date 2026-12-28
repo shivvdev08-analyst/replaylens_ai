@@ -1,4 +1,4 @@
-"""Gamma audit (v1.151.0): waiting time, shape x scale."""
+"""Gamma audit (v1.152.0): waiting time, shape x scale."""
 from fastapi.testclient import TestClient
 
 from app.gamma import extract_gamma, gamma
@@ -169,7 +169,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.151.0"
+            == "1.152.0"
         body = client.get("/metrics/gamma").json()
         assert "gamma_claims_checked" in body
         assert "wrong_density" in body["by_kind"]
