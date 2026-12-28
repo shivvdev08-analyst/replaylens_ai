@@ -119,6 +119,7 @@ import {
   type Gumbel,
   type Pareto,
   type Rayleigh,
+  type StudentT,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -375,6 +376,8 @@ export default function Home() {
     useState<Pareto | null>(null);
   const [rayleigh, setRayleigh] =
     useState<Rayleigh | null>(null);
+  const [studentT, setStudentT] =
+    useState<StudentT | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -402,7 +405,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -529,6 +532,7 @@ export default function Home() {
       api.gumbel(),
       api.pareto(),
       api.rayleigh(),
+      api.studentT(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -656,6 +660,7 @@ export default function Home() {
     setGumbel(gumbelM);
     setPareto(paretoM);
     setRayleigh(rayleighM);
+    setStudentT(studentTM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6429,6 +6434,59 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Rayleigh claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Student's t">
+        <h2>Student&apos;s t</h2>
+        <p className="hint">
+          The variance is nu/(nu-2), not 1
+          — Student&apos;s t distribution with
+          nu = 5 degrees of freedom has
+          mean/median/mode 0, variance 1.6667,
+          sd 1.2910, P(X &lt;= 1) = 0.8184,
+          f(0) = 0.3796; 1 and 0.8413 are the
+          standard normal. Mean exists only
+          nu &gt; 1, variance only nu &gt; 2.
+          Recomputed from the stated nu;
+          conditional claims are skipped.
+        </p>
+        {studentT &&
+        studentT.student_t_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {studentT.student_t_error_rate === null
+                  ? "—"
+                  : `${Math.round(studentT.student_t_error_rate * 100)}% of stated Student's t claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({studentT.total_errors}/{studentT.student_t_claims_checked}{" "}
+                claims) · {studentT.student_t_claims_correct} correct
+              </span>
+            </p>
+            {studentT.worst_steps.length > 0 && (
+              <ul>
+                {studentT.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Student&apos;s t claims recorded yet.
           </p>
         )}
       </section>

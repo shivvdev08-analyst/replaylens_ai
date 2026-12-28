@@ -133,6 +133,7 @@ from .laplace import laplace
 from .gumbel import gumbel
 from .pareto import pareto
 from .rayleigh import rayleigh
+from .student_t import student_t
 from .weibull import weibull
 from .chi_square import chi_square
 from .prompt_injection import prompt_injection
@@ -227,7 +228,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.146.0",
+        version="1.147.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -299,7 +300,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.146.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.147.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -3858,6 +3859,38 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         return rayleigh(store.list_traces(),
                         agent_name=agent_name,
                         tag=tag, limit=limit)
+
+    @app.get("/metrics/student-t")
+    def metrics_student_t(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Student's t: variance nu/(nu-2), not 1.
+
+        The judge never recomputes nu/(nu-2) or
+        the t CDF, so "Student's t distribution
+        with nu = 5 degrees of freedom, so the
+        variance is 1" passes judging whenever
+        grounded -- 1 is the standard normal
+        variance; mean/median/mode 0, variance
+        1.6667, sd 1.2910, P(X <= 1) = 0.8184
+        (not normal 0.8413), f(0) = 0.3796.
+        The mean exists only for nu > 1 and the
+        variance only for nu > 2 (nu = 1 is
+        Cauchy). A bare t(a) pair is not parsed,
+        because t also names a test statistic,
+        and location/scale forms are not
+        distinguished; conditional sentences are
+        not parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return student_t(store.list_traces(),
+                         agent_name=agent_name,
+                         tag=tag, limit=limit)
 
     @app.get("/metrics/step-repeats")
     def metrics_step_repeats(
