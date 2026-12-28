@@ -122,6 +122,7 @@ import {
   type StudentT,
   type FDistribution,
   type Triangular,
+  type LogisticDistribution,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -384,6 +385,8 @@ export default function Home() {
     useState<FDistribution | null>(null);
   const [triangular, setTriangular] =
     useState<Triangular | null>(null);
+  const [logisticDistribution, setLogisticDistribution] =
+    useState<LogisticDistribution | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -411,7 +414,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -541,6 +544,7 @@ export default function Home() {
       api.studentT(),
       api.fDistribution(),
       api.triangular(),
+      api.logisticDistribution(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -671,6 +675,7 @@ export default function Home() {
     setStudentT(studentTM);
     setFDistribution(fDistributionM);
     setTriangular(triangularM);
+    setLogisticDistribution(logisticDistributionM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6599,6 +6604,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated triangular claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Logistic distribution audit">
+        <h2>Logistic distribution audit</h2>
+        <p className="hint">
+          Stated logistic-distribution claims recomputed from
+          location mu and scale s: mu = 0, s = 1 has mean,
+          median and mode 0, variance pi^2 s^2/3 = 3.2899, sd
+          1.8138, P(X &lt;= 1) = sigmoid(1) = 0.7311, f(0) =
+          0.25 — s is only the scale, not the sd, variance is
+          not s^2 = 1, and 0.8413 is the normal answer.
+          Logistic regression sentences are not parsed.
+        </p>
+        {logisticDistribution &&
+        logisticDistribution.logistic_distribution_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {logisticDistribution.logistic_distribution_error_rate === null
+                  ? "—"
+                  : `${Math.round(logisticDistribution.logistic_distribution_error_rate * 100)}% of stated logistic-distribution claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({logisticDistribution.total_errors}/{logisticDistribution.logistic_distribution_claims_checked}{" "}
+                claims) · {logisticDistribution.logistic_distribution_claims_correct} correct
+              </span>
+            </p>
+            {logisticDistribution.worst_steps.length > 0 && (
+              <ul>
+                {logisticDistribution.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated logistic-distribution claims recorded yet.
           </p>
         )}
       </section>
