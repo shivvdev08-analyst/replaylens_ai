@@ -1,4 +1,4 @@
-"""Laplace audit (v1.148.0): variance is 2b^2."""
+"""Laplace audit (v1.149.0): variance is 2b^2."""
 from fastapi.testclient import TestClient
 
 from app.laplace import extract_laplace, laplace
@@ -152,7 +152,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.148.0"
+            == "1.149.0"
         body = client.get("/metrics/laplace").json()
         assert "laplace_claims_checked" in body
         assert "wrong_variance" in body["by_kind"]

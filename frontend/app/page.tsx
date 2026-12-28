@@ -121,6 +121,7 @@ import {
   type Rayleigh,
   type StudentT,
   type FDistribution,
+  type Triangular,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -381,6 +382,8 @@ export default function Home() {
     useState<StudentT | null>(null);
   const [fDistribution, setFDistribution] =
     useState<FDistribution | null>(null);
+  const [triangular, setTriangular] =
+    useState<Triangular | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -408,7 +411,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -537,6 +540,7 @@ export default function Home() {
       api.rayleigh(),
       api.studentT(),
       api.fDistribution(),
+      api.triangular(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -666,6 +670,7 @@ export default function Home() {
     setRayleigh(rayleighM);
     setStudentT(studentTM);
     setFDistribution(fDistributionM);
+    setTriangular(triangularM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6546,6 +6551,54 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated F-distribution claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Triangular distribution audit">
+        <h2>Triangular distribution audit</h2>
+        <p className="hint">
+          Stated triangular claims recomputed from a, b and mode c:
+          a = 0, b = 10, c = 2 has mean (a+b+c)/3 = 4, variance
+          4.6667, median 3.6754, mode 2, P(X &lt;= 5) = 0.6875,
+          f(2) = 0.2 — 5 is the midpoint, right only when c is
+          the midpoint. No mass outside [a, b].
+        </p>
+        {triangular &&
+        triangular.triangular_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {triangular.triangular_error_rate === null
+                  ? "—"
+                  : `${Math.round(triangular.triangular_error_rate * 100)}% of stated triangular claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({triangular.total_errors}/{triangular.triangular_claims_checked}{" "}
+                claims) · {triangular.triangular_claims_correct} correct
+              </span>
+            </p>
+            {triangular.worst_steps.length > 0 && (
+              <ul>
+                {triangular.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated triangular claims recorded yet.
           </p>
         )}
       </section>
