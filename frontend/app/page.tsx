@@ -125,6 +125,7 @@ import {
   type LogisticDistribution,
   type MaxwellBoltzmann,
   type ChiDistribution,
+  type Nakagami,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -393,6 +394,8 @@ export default function Home() {
     useState<MaxwellBoltzmann | null>(null);
   const [chiDistribution, setChiDistribution] =
     useState<ChiDistribution | null>(null);
+  const [nakagami, setNakagami] =
+    useState<Nakagami | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -420,7 +423,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -553,6 +556,7 @@ export default function Home() {
       api.logisticDistribution(),
       api.maxwellBoltzmann(),
       api.chiDistribution(),
+      api.nakagami(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -686,6 +690,7 @@ export default function Home() {
     setLogisticDistribution(logisticDistributionM);
     setMaxwellBoltzmann(maxwellBoltzmannM);
     setChiDistribution(chiDistributionM);
+    setNakagami(nakagamiM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6765,6 +6770,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated chi claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Nakagami audit">
+        <h2>Nakagami audit</h2>
+        <p className="hint">
+          Stated nakagami claims recomputed from m and omega:
+          m = 2, omega = 9 has mode 2.5981, median 2.7482, mean
+          Gamma(m+1/2)/Gamma(m) * sqrt(omega/m) = 2.8200,
+          variance omega - mean^2 = 1.0478, sd 1.0236,
+          P(X &lt;= 3) = 0.5940, f(3) = 0.3609 — sqrt(omega) = 3
+          is the rms amplitude, not the mean/median/mode, and
+          omega = 9 is E[X^2].
+        </p>
+        {nakagami &&
+        nakagami.nakagami_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {nakagami.nakagami_error_rate === null
+                  ? "—"
+                  : `${Math.round(nakagami.nakagami_error_rate * 100)}% of stated nakagami claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({nakagami.total_errors}/{nakagami.nakagami_claims_checked}{" "}
+                claims) · {nakagami.nakagami_claims_correct} correct
+              </span>
+            </p>
+            {nakagami.worst_steps.length > 0 && (
+              <ul>
+                {nakagami.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated nakagami claims recorded yet.
           </p>
         )}
       </section>
