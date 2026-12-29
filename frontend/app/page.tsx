@@ -131,6 +131,7 @@ import {
   type Levy,
   type Frechet,
   type LogLogistic,
+  type Burr,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -411,6 +412,8 @@ export default function Home() {
     useState<Frechet | null>(null);
   const [logLogistic, setLogLogistic] =
     useState<LogLogistic | null>(null);
+  const [burr, setBurr] =
+    useState<Burr | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -438,7 +441,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -577,6 +580,7 @@ export default function Home() {
       api.levy(),
       api.frechet(),
       api.logLogistic(),
+      api.burr(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -716,6 +720,7 @@ export default function Home() {
     setLevy(levyM);
     setFrechet(frechetM);
     setLogLogistic(logLogisticM);
+    setBurr(burrM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7090,6 +7095,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated log-logistic claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Burr audit">
+        <h2>Burr audit</h2>
+        <p className="hint">
+          Stated Burr claims recomputed from c, k and
+          s: c = 2, k = 2, s = 2 has mode 0.8944,
+          median 1.2872, mean 1.5708, P(X &lt;= 2) =
+          0.75 — the scale s is none of those, and
+          P(X &lt;= s) = 1-2^-k is 0.5 only for
+          k = 1; for k &lt;= 1/c no finite mean
+          exists at all, for k &lt;= 2/c no finite
+          variance.
+        </p>
+        {burr &&
+        burr.burr_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {burr.burr_error_rate === null
+                  ? "—"
+                  : `${Math.round(burr.burr_error_rate * 100)}% of stated Burr claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({burr.total_errors}/{burr.burr_claims_checked}{" "}
+                claims) · {burr.burr_claims_correct} correct
+              </span>
+            </p>
+            {burr.worst_steps.length > 0 && (
+              <ul>
+                {burr.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Burr claims recorded yet.
           </p>
         )}
       </section>

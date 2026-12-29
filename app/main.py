@@ -144,6 +144,7 @@ from .inverse_gaussian import inverse_gaussian
 from .levy import levy
 from .frechet import frechet
 from .log_logistic import log_logistic
+from .burr import burr
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
@@ -239,7 +240,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.158.0",
+        version="1.159.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -311,7 +312,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.158.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.159.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4230,6 +4231,38 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         so the rate is null when none stated.
         """
         return log_logistic(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/burr")
+    def metrics_burr(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Burr: scale s is not mean/median/mode.
+
+        The judge never recomputes the
+        1-(1+(x/s)^c)^-k CDF or asks
+        whether a moment exists, so "burr
+        distribution with c = 2, k = 2 and
+        s = 2, so the mean is 2.0" passes
+        judging whenever grounded -- mode
+        0.8944, median 1.2872, mean
+        1.5708, variance 1.5326,
+        P(X <= 2) = 0.75 (not 0.5 at
+        x = s); for k <= 1/c there is no
+        finite mean, for k <= 2/c no
+        finite variance, and saying so
+        counts correct. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate
+        is null when none stated.
+        """
+        return burr(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
