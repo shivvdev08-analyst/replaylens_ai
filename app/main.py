@@ -140,6 +140,10 @@ from .logistic_distribution import logistic_distribution
 from .chi_distribution import chi_distribution
 from .nakagami import nakagami
 from .rice import rice
+from .inverse_gaussian import inverse_gaussian
+from .levy import levy
+from .frechet import frechet
+from .log_logistic import log_logistic
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
@@ -235,7 +239,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.154.0",
+        version="1.158.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -307,7 +311,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.154.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.158.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4106,6 +4110,126 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         is null when none stated.
         """
         return rice(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/inverse-gaussian")
+    def metrics_inverse_gaussian(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Inverse Gaussian: mu is the mean, not the median.
+
+        The judge never recomputes the two-Phi CDF
+        or mu^3/lambda variance, so "inverse
+        gaussian distribution with mu = 4 and
+        lambda = 16, so the median is 4" passes
+        judging whenever grounded -- mode 2.7720,
+        median 3.5620, mean mu = 4, variance
+        mu^3/lambda = 4, sd 2, P(X <= 4) = 0.5944
+        (not 0.5), f(4) = 0.1995; "inverse" names
+        the reciprocal cumulant relationship, not
+        1/mu. Conditional sentences are not parsed.
+        Correct claims are counted, so the rate
+        is null when none stated.
+        """
+        return inverse_gaussian(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/levy")
+    def metrics_levy(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Levy: no finite mean or variance exists.
+
+        The judge never recomputes the erfc CDF
+        or asks whether a mean exists, so "levy
+        distribution with c = 3, so the mean
+        is 3" passes judging whenever grounded
+        -- mode c/3 = 1, median 2.1981c =
+        6.5943, P(X <= 3) = 0.3173 (not 0.5),
+        f(3) = 0.0807, and any finite mean,
+        variance or sd is wrong because the
+        x^(-3/2) tail diverges; saying the
+        mean is infinite counts correct.
+        Conditional sentences are not parsed.
+        Correct claims are counted, so the rate
+        is null when none stated.
+        """
+        return levy(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/frechet")
+    def metrics_frechet(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Frechet: moments exist only for large alpha.
+
+        The judge never recomputes the
+        exp(-(x/s)^-alpha) CDF or asks whether
+        a moment exists, so "frechet
+        distribution with alpha = 3 and s = 2,
+        so the mean is 2" passes judging
+        whenever grounded -- mode 1.8171,
+        median 2.2599, mean 2.7082, variance
+        3.3812, P(X <= 2) = 0.3679 (not 0.5);
+        for alpha <= 1 there is no finite
+        mean, for alpha <= 2 no finite
+        variance, and saying so counts
+        correct. Conditional sentences are
+        not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return frechet(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/log-logistic")
+    def metrics_log_logistic(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Log-logistic: alpha is the median, not the mean.
+
+        The judge never recomputes the
+        1/(1+(x/alpha)^-beta) CDF or asks
+        whether a moment exists, so
+        "log-logistic distribution with
+        alpha = 2 and beta = 3, so the mean
+        is 2.0" passes judging whenever
+        grounded -- mode 1.5874, median 2,
+        mean 2.4184, variance 3.8249,
+        P(X <= 2) = 0.5 exactly because
+        alpha is the median; for beta <= 1
+        there is no finite mean, for
+        beta <= 2 no finite variance, and
+        saying so counts correct.
+        Conditional sentences are not
+        parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return log_logistic(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

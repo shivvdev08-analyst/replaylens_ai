@@ -3061,6 +3061,114 @@ export interface Rice {
   note: string;
 }
 
+export interface InverseGaussian {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_inverse_gaussian_claims: number;
+  inverse_gaussian_claims_checked: number;
+  inverse_gaussian_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  inverse_gaussian_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    inverse_gaussian_claims_checked: number;
+    errors: number;
+    inverse_gaussian_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    inverse_gaussian_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface Levy {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_levy_claims: number;
+  levy_claims_checked: number;
+  levy_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  levy_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    levy_claims_checked: number;
+    errors: number;
+    levy_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    levy_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface Frechet {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_frechet_claims: number;
+  frechet_claims_checked: number;
+  frechet_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  frechet_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    frechet_claims_checked: number;
+    errors: number;
+    frechet_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    frechet_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface LogLogistic {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_log_logistic_claims: number;
+  log_logistic_claims_checked: number;
+  log_logistic_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  log_logistic_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    log_logistic_claims_checked: number;
+    errors: number;
+    log_logistic_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    log_logistic_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -3601,6 +3709,18 @@ export const api = {
   rice: () =>
     request<Rice>(
       "/metrics/rice?limit=5"),
+  inverseGaussian: () =>
+    request<InverseGaussian>(
+      "/metrics/inverse-gaussian?limit=5"),
+  levy: () =>
+    request<Levy>(
+      "/metrics/levy?limit=5"),
+  frechet: () =>
+    request<Frechet>(
+      "/metrics/frechet?limit=5"),
+  logLogistic: () =>
+    request<LogLogistic>(
+      "/metrics/log-logistic?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

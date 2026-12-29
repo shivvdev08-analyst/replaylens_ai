@@ -127,6 +127,10 @@ import {
   type ChiDistribution,
   type Nakagami,
   type Rice,
+  type InverseGaussian,
+  type Levy,
+  type Frechet,
+  type LogLogistic,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -399,6 +403,14 @@ export default function Home() {
     useState<Nakagami | null>(null);
   const [rice, setRice] =
     useState<Rice | null>(null);
+  const [inverseGaussian, setInverseGaussian] =
+    useState<InverseGaussian | null>(null);
+  const [levy, setLevy] =
+    useState<Levy | null>(null);
+  const [frechet, setFrechet] =
+    useState<Frechet | null>(null);
+  const [logLogistic, setLogLogistic] =
+    useState<LogLogistic | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -426,7 +438,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -561,6 +573,10 @@ export default function Home() {
       api.chiDistribution(),
       api.nakagami(),
       api.rice(),
+      api.inverseGaussian(),
+      api.levy(),
+      api.frechet(),
+      api.logLogistic(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -696,6 +712,10 @@ export default function Home() {
     setChiDistribution(chiDistributionM);
     setNakagami(nakagamiM);
     setRice(riceM);
+    setInverseGaussian(inverseGaussianM);
+    setLevy(levyM);
+    setFrechet(frechetM);
+    setLogLogistic(logLogisticM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -6875,6 +6895,201 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated rice claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Inverse Gaussian audit">
+        <h2>Inverse Gaussian audit</h2>
+        <p className="hint">
+          Stated inverse gaussian claims recomputed from mu and lambda:
+          mu = 4, lambda = 16 has mode 2.7720, median 3.5620, mean
+          mu = 4, variance mu^3/lambda = 4, sd 2,
+          P(X &lt;= 4) = 0.5944, f(4) = 0.1995 — mu is the mean,
+          not the median/mode, and &quot;inverse&quot; does not
+          mean 1/mu.
+        </p>
+        {inverseGaussian &&
+        inverseGaussian.inverse_gaussian_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {inverseGaussian.inverse_gaussian_error_rate === null
+                  ? "—"
+                  : `${Math.round(inverseGaussian.inverse_gaussian_error_rate * 100)}% of stated inverse gaussian claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({inverseGaussian.total_errors}/{inverseGaussian.inverse_gaussian_claims_checked}{" "}
+                claims) · {inverseGaussian.inverse_gaussian_claims_correct} correct
+              </span>
+            </p>
+            {inverseGaussian.worst_steps.length > 0 && (
+              <ul>
+                {inverseGaussian.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated inverse gaussian claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Levy audit">
+        <h2>Levy audit</h2>
+        <p className="hint">
+          Stated Levy claims recomputed from the scale c:
+          c = 3 has mode c/3 = 1, median 2.1981c = 6.5943,
+          P(X &lt;= 3) = 0.3173, f(3) = 0.0807 — and no
+          finite mean or variance at all, because the
+          x^(-3/2) tail is too heavy; c is only the scale.
+        </p>
+        {levy &&
+        levy.levy_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {levy.levy_error_rate === null
+                  ? "—"
+                  : `${Math.round(levy.levy_error_rate * 100)}% of stated levy claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({levy.total_errors}/{levy.levy_claims_checked}{" "}
+                claims) · {levy.levy_claims_correct} correct
+              </span>
+            </p>
+            {levy.worst_steps.length > 0 && (
+              <ul>
+                {levy.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated levy claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Frechet audit">
+        <h2>Frechet audit</h2>
+        <p className="hint">
+          Stated Frechet claims recomputed from alpha and s:
+          alpha = 3, s = 2 has mode 1.8171, median 2.2599,
+          mean 2.7082, P(X &lt;= 2) = 0.3679 — and for
+          alpha &lt;= 1 no finite mean exists at all,
+          for alpha &lt;= 2 no finite variance; s is
+          only the scale.
+        </p>
+        {frechet &&
+        frechet.frechet_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {frechet.frechet_error_rate === null
+                  ? "—"
+                  : `${Math.round(frechet.frechet_error_rate * 100)}% of stated frechet claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({frechet.total_errors}/{frechet.frechet_claims_checked}{" "}
+                claims) · {frechet.frechet_claims_correct} correct
+              </span>
+            </p>
+            {frechet.worst_steps.length > 0 && (
+              <ul>
+                {frechet.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated frechet claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Log-logistic audit">
+        <h2>Log-logistic audit</h2>
+        <p className="hint">
+          Stated log-logistic claims recomputed from alpha
+          and beta: alpha = 2, beta = 3 has mode 1.5874,
+          median 2, mean 2.4184, P(X &lt;= 2) = 0.5 — alpha
+          is exactly the median, not the mean; for
+          beta &lt;= 1 no finite mean exists at all,
+          for beta &lt;= 2 no finite variance.
+        </p>
+        {logLogistic &&
+        logLogistic.log_logistic_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {logLogistic.log_logistic_error_rate === null
+                  ? "—"
+                  : `${Math.round(logLogistic.log_logistic_error_rate * 100)}% of stated log-logistic claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({logLogistic.total_errors}/{logLogistic.log_logistic_claims_checked}{" "}
+                claims) · {logLogistic.log_logistic_claims_correct} correct
+              </span>
+            </p>
+            {logLogistic.worst_steps.length > 0 && (
+              <ul>
+                {logLogistic.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated log-logistic claims recorded yet.
           </p>
         )}
       </section>
