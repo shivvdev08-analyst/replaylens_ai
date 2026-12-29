@@ -132,6 +132,7 @@ import {
   type Frechet,
   type LogLogistic,
   type Burr,
+  type Dagum,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -414,6 +415,8 @@ export default function Home() {
     useState<LogLogistic | null>(null);
   const [burr, setBurr] =
     useState<Burr | null>(null);
+  const [dagum, setDagum] =
+    useState<Dagum | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -441,7 +444,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -581,6 +584,7 @@ export default function Home() {
       api.frechet(),
       api.logLogistic(),
       api.burr(),
+      api.dagum(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -721,6 +725,7 @@ export default function Home() {
     setFrechet(frechetM);
     setLogLogistic(logLogisticM);
     setBurr(burrM);
+    setDagum(dagumM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7146,6 +7151,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Burr claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Dagum audit">
+        <h2>Dagum audit</h2>
+        <p className="hint">
+          Stated Dagum claims recomputed from p, a and
+          b: p = 2, a = 3, b = 2 has mode 2.1544,
+          median 2.6830, mean 3.2245, P(X &lt;= 2) =
+          0.25 — the scale b is none of those, and
+          P(X &lt;= b) = 2^-p is 0.5 only for
+          p = 1; for a &lt;= 1 no finite mean
+          exists at all, for a &lt;= 2 no finite
+          variance.
+        </p>
+        {dagum &&
+        dagum.dagum_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {dagum.dagum_error_rate === null
+                  ? "—"
+                  : `${Math.round(dagum.dagum_error_rate * 100)}% of stated Dagum claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({dagum.total_errors}/{dagum.dagum_claims_checked}{" "}
+                claims) · {dagum.dagum_claims_correct} correct
+              </span>
+            </p>
+            {dagum.worst_steps.length > 0 && (
+              <ul>
+                {dagum.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Dagum claims recorded yet.
           </p>
         )}
       </section>
