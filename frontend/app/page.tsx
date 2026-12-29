@@ -133,6 +133,7 @@ import {
   type LogLogistic,
   type Burr,
   type Dagum,
+  type Kumaraswamy,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -417,6 +418,8 @@ export default function Home() {
     useState<Burr | null>(null);
   const [dagum, setDagum] =
     useState<Dagum | null>(null);
+  const [kumaraswamy, setKumaraswamy] =
+    useState<Kumaraswamy | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -444,7 +447,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -585,6 +588,7 @@ export default function Home() {
       api.logLogistic(),
       api.burr(),
       api.dagum(),
+      api.kumaraswamy(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -726,6 +730,7 @@ export default function Home() {
     setLogLogistic(logLogisticM);
     setBurr(burrM);
     setDagum(dagumM);
+    setKumaraswamy(kumaraswamyM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7202,6 +7207,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Dagum claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Kumaraswamy audit">
+        <h2>Kumaraswamy audit</h2>
+        <p className="hint">
+          Stated Kumaraswamy claims recomputed from a and
+          b: a = 2, b = 3 has mode 0.4472,
+          median 0.4542, mean 0.4571, P(X &lt;= 0.5) =
+          0.5781 — not the Beta mean a/(a+b) = 0.4;
+          it only resembles Beta, and bounded support
+          means an infinite mean/variance claim is
+          always wrong.
+        </p>
+        {kumaraswamy &&
+        kumaraswamy.kumaraswamy_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {kumaraswamy.kumaraswamy_error_rate === null
+                  ? "—"
+                  : `${Math.round(kumaraswamy.kumaraswamy_error_rate * 100)}% of stated Kumaraswamy claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({kumaraswamy.total_errors}/{kumaraswamy.kumaraswamy_claims_checked}{" "}
+                claims) · {kumaraswamy.kumaraswamy_claims_correct} correct
+              </span>
+            </p>
+            {kumaraswamy.worst_steps.length > 0 && (
+              <ul>
+                {kumaraswamy.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Kumaraswamy claims recorded yet.
           </p>
         )}
       </section>
