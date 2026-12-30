@@ -150,6 +150,7 @@ from .kumaraswamy import kumaraswamy
 from .arcsine import arcsine
 from .pert import pert
 from .bernoulli import bernoulli
+from .rademacher import rademacher
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
@@ -245,7 +246,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.164.0",
+        version="1.165.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -317,7 +318,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.164.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.165.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4427,6 +4428,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return bernoulli(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/rademacher")
+    def metrics_rademacher(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Rademacher: variance is 4p(1-p), not p(1-p).
+
+        The judge never recomputes 4p(1-p),
+        so "Rademacher distribution with
+        p = 0.7, so the variance is 0.21"
+        passes judging whenever grounded --
+        0.21 is the Bernoulli variance;
+        mean 0.4, variance 0.84, sd
+        0.9165, median and mode +1,
+        P(X = 1) = 0.7, P(X <= 0) = 0.3;
+        bounded support {-1, +1} means an
+        infinite mean/variance claim is
+        always wrong. Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return rademacher(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

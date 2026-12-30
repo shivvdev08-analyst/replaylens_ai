@@ -137,6 +137,7 @@ import {
   type Arcsine,
   type Pert,
   type Bernoulli,
+  type Rademacher,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -429,6 +430,8 @@ export default function Home() {
     useState<Pert | null>(null);
   const [bernoulli, setBernoulli] =
     useState<Bernoulli | null>(null);
+  const [rademacher, setRademacher] =
+    useState<Rademacher | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -456,7 +459,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -601,6 +604,7 @@ export default function Home() {
       api.arcsine(),
       api.pert(),
       api.bernoulli(),
+      api.rademacher(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -746,6 +750,7 @@ export default function Home() {
     setArcsine(arcsineM);
     setPert(pertM);
     setBernoulli(bernoulliM);
+    setRademacher(rademacherM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7421,6 +7426,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Bernoulli claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Rademacher audit">
+        <h2>Rademacher audit</h2>
+        <p className="hint">
+          Stated Rademacher claims recomputed from p:
+          p = 0.7 has mean 0.4, variance 0.84, sd
+          0.9165, median and mode +1, P(X = 1) = 0.7
+          — not the Bernoulli variance p(1-p) = 0.21
+          or a mean of p; variance 4p(1-p) peaks at
+          1 when p = 0.5.
+        </p>
+        {rademacher &&
+        rademacher.rademacher_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {rademacher.rademacher_error_rate === null
+                  ? "—"
+                  : `${Math.round(rademacher.rademacher_error_rate * 100)}% of stated Rademacher claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({rademacher.total_errors}/{rademacher.rademacher_claims_checked}{" "}
+                claims) · {rademacher.rademacher_claims_correct} correct
+              </span>
+            </p>
+            {rademacher.worst_steps.length > 0 && (
+              <ul>
+                {rademacher.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Rademacher claims recorded yet.
           </p>
         )}
       </section>
