@@ -155,6 +155,7 @@ from .skellam import skellam
 from .discrete_uniform import discrete_uniform
 from .logarithmic import logarithmic
 from .erlang import erlang
+from .half_normal import half_normal
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -251,7 +252,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.170.0",
+        version="1.171.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -323,7 +324,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.170.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.171.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4609,6 +4610,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return erlang(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/half-normal")
+    def metrics_half_normal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Half-normal: folded normal.
+
+        The judge never recomputes
+        sigma*sqrt(2/pi), so "Half-normal
+        distribution with sigma = 2, so the
+        mean is 0" passes judging whenever
+        grounded -- 0 is the unfolded normal
+        mean; mean sigma*sqrt(2/pi)
+        = 1.5958, variance
+        sigma^2*(1 - 2/pi) = 1.4535, median
+        sigma*0.6745 = 1.349, mode 0,
+        P(X <= 2) = 0.6827 via
+        erf(x/(sigma*sqrt(2))), not
+        Phi(1) = 0.8413. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return half_normal(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

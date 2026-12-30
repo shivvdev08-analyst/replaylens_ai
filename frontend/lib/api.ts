@@ -3493,6 +3493,33 @@ export interface Erlang {
   note: string;
 }
 
+export interface HalfNormal {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_half_normal_claims: number;
+  half_normal_claims_checked: number;
+  half_normal_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  half_normal_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    half_normal_claims_checked: number;
+    errors: number;
+    half_normal_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    half_normal_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4081,6 +4108,9 @@ export const api = {
   erlang: () =>
     request<Erlang>(
       "/metrics/erlang?limit=5"),
+  halfNormal: () =>
+    request<HalfNormal>(
+      "/metrics/half-normal?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

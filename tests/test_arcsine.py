@@ -1,4 +1,4 @@
-"""Arcsine audit (v1.170.0): U-shaped, not uniform."""
+"""Arcsine audit (v1.171.0): U-shaped, not uniform."""
 from fastapi.testclient import TestClient
 
 from app.arcsine import arcsine, extract_arcsine
@@ -150,7 +150,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.170.0"
+            == "1.171.0"
         body = client.get("/metrics/arcsine").json()
         assert "arcsine_claims_checked" in body
         assert "wrong_variance" in body["by_kind"]
