@@ -148,6 +148,8 @@ from .burr import burr
 from .dagum import dagum
 from .kumaraswamy import kumaraswamy
 from .arcsine import arcsine
+from .pert import pert
+from .bernoulli import bernoulli
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
@@ -243,7 +245,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.162.0",
+        version="1.164.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -315,7 +317,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.162.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.164.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4363,6 +4365,68 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return arcsine(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/pert")
+    def metrics_pert(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """PERT: the /6 variance is approximate.
+
+        The judge never recomputes the
+        scaled-Beta CDF or asks whether
+        ((b-a)/6)^2 is exact, so "PERT
+        distribution with a = 2, m = 5
+        and b = 14, so the variance is 4"
+        passes judging whenever grounded --
+        4 is the classic approximation;
+        mean 6, mode 5, median 5.7657,
+        exact variance 4.5714, sd 2.1381,
+        P(X <= 6) = 0.5391; bounded
+        support means an infinite
+        mean/variance claim is always
+        wrong. Conditional sentences are
+        not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return pert(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/bernoulli")
+    def metrics_bernoulli(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Bernoulli: variance is p(1-p), not p.
+
+        The judge never recomputes p(1-p),
+        so "Bernoulli distribution with
+        p = 0.3, so the variance is 0.3"
+        passes judging whenever grounded --
+        0.3 is the mean (and Poisson
+        variance); variance 0.21, sd
+        0.4583, median and mode 0,
+        P(X = 1) = 0.3, P(X <= 0) = 0.7;
+        bounded support {0, 1} means an
+        infinite mean/variance claim is
+        always wrong. Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return bernoulli(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

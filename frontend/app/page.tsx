@@ -135,6 +135,8 @@ import {
   type Dagum,
   type Kumaraswamy,
   type Arcsine,
+  type Pert,
+  type Bernoulli,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -423,6 +425,10 @@ export default function Home() {
     useState<Kumaraswamy | null>(null);
   const [arcsine, setArcsine] =
     useState<Arcsine | null>(null);
+  const [pert, setPert] =
+    useState<Pert | null>(null);
+  const [bernoulli, setBernoulli] =
+    useState<Bernoulli | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -450,7 +456,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -593,6 +599,8 @@ export default function Home() {
       api.dagum(),
       api.kumaraswamy(),
       api.arcsine(),
+      api.pert(),
+      api.bernoulli(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -736,6 +744,8 @@ export default function Home() {
     setDagum(dagumM);
     setKumaraswamy(kumaraswamyM);
     setArcsine(arcsineM);
+    setPert(pertM);
+    setBernoulli(bernoulliM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7311,6 +7321,106 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Arcsine claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="PERT audit">
+        <h2>PERT audit</h2>
+        <p className="hint">
+          Stated PERT claims recomputed from a, m
+          and b: a = 2, m = 5, b = 14 has mean 6,
+          mode 5, median 5.7657, exact variance
+          4.5714, P(X &lt;= 6) = 0.5391 — not the
+          triangular mean 7 or the classic
+          approximate variance ((b-a)/6)^2 = 4;
+          PERT is a scaled Beta, so the /6 rule
+          understates the spread.
+        </p>
+        {pert &&
+        pert.pert_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {pert.pert_error_rate === null
+                  ? "—"
+                  : `${Math.round(pert.pert_error_rate * 100)}% of stated PERT claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({pert.total_errors}/{pert.pert_claims_checked}{" "}
+                claims) · {pert.pert_claims_correct} correct
+              </span>
+            </p>
+            {pert.worst_steps.length > 0 && (
+              <ul>
+                {pert.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated PERT claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Bernoulli audit">
+        <h2>Bernoulli audit</h2>
+        <p className="hint">
+          Stated Bernoulli claims recomputed from p:
+          p = 0.3 has mean 0.3, variance 0.21, sd
+          0.4583, median and mode 0, P(X = 1) = 0.3
+          — not a variance of p (the Poisson
+          variance) or a median at p; variance
+          p(1-p) peaks at 0.25 when p = 0.5.
+        </p>
+        {bernoulli &&
+        bernoulli.bernoulli_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {bernoulli.bernoulli_error_rate === null
+                  ? "—"
+                  : `${Math.round(bernoulli.bernoulli_error_rate * 100)}% of stated Bernoulli claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({bernoulli.total_errors}/{bernoulli.bernoulli_claims_checked}{" "}
+                claims) · {bernoulli.bernoulli_claims_correct} correct
+              </span>
+            </p>
+            {bernoulli.worst_steps.length > 0 && (
+              <ul>
+                {bernoulli.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Bernoulli claims recorded yet.
           </p>
         )}
       </section>

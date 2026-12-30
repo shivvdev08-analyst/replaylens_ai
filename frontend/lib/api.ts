@@ -3277,6 +3277,60 @@ export interface Arcsine {
   note: string;
 }
 
+export interface Pert {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_pert_claims: number;
+  pert_claims_checked: number;
+  pert_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  pert_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    pert_claims_checked: number;
+    errors: number;
+    pert_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    pert_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface Bernoulli {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_bernoulli_claims: number;
+  bernoulli_claims_checked: number;
+  bernoulli_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  bernoulli_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    bernoulli_claims_checked: number;
+    errors: number;
+    bernoulli_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    bernoulli_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -3841,6 +3895,12 @@ export const api = {
   arcsine: () =>
     request<Arcsine>(
       "/metrics/arcsine?limit=5"),
+  pert: () =>
+    request<Pert>(
+      "/metrics/pert?limit=5"),
+  bernoulli: () =>
+    request<Bernoulli>(
+      "/metrics/bernoulli?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
