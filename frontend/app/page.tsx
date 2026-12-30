@@ -144,6 +144,7 @@ import {
   type Logarithmic,
   type Erlang,
   type HalfNormal,
+  type HalfLogistic,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -450,6 +451,8 @@ export default function Home() {
     useState<Erlang | null>(null);
   const [halfNormal, setHalfNormal] =
     useState<HalfNormal | null>(null);
+  const [halfLogistic, setHalfLogistic] =
+    useState<HalfLogistic | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -477,7 +480,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -629,6 +632,7 @@ export default function Home() {
       api.logarithmic(),
       api.erlang(),
       api.halfNormal(),
+      api.halfLogistic(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -781,6 +785,7 @@ export default function Home() {
     setLogarithmic(logarithmicM);
     setErlang(erlangM);
     setHalfNormal(halfNormalM);
+    setHalfLogistic(halfLogisticM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7803,6 +7808,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated half-normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Half-logistic audit">
+        <h2>Half-logistic audit</h2>
+        <p className="hint">
+          Stated half-logistic claims recomputed from
+          scale s: a folded logistic X = |Logistic(0, s)|
+          with s = 2 has mean 2 s ln 2 = 2.7726,
+          variance s^2*(pi^2/3 - 4 ln^2 2) = 5.4722,
+          median s ln 3 = 2.1972, mode 0,
+          P(X &lt;= 2) = tanh(0.5) = 0.4621 — not the
+          unfolded logistic mean 0, variance
+          pi^2 s^2/3 = 13.1595 or sigmoid(1) = 0.7311.
+        </p>
+        {halfLogistic &&
+        halfLogistic.half_logistic_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {halfLogistic.half_logistic_error_rate === null
+                  ? "—"
+                  : `${Math.round(halfLogistic.half_logistic_error_rate * 100)}% of stated half-logistic claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({halfLogistic.total_errors}/{halfLogistic.half_logistic_claims_checked}{" "}
+                claims) · {halfLogistic.half_logistic_claims_correct} correct
+              </span>
+            </p>
+            {halfLogistic.worst_steps.length > 0 && (
+              <ul>
+                {halfLogistic.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated half-logistic claims recorded yet.
           </p>
         )}
       </section>
