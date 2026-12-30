@@ -139,6 +139,7 @@ import {
   type Bernoulli,
   type Rademacher,
   type Skellam,
+  type DiscreteUniform,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -435,6 +436,8 @@ export default function Home() {
     useState<Rademacher | null>(null);
   const [skellam, setSkellam] =
     useState<Skellam | null>(null);
+  const [discreteUniform, setDiscreteUniform] =
+    useState<DiscreteUniform | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -462,7 +465,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -609,6 +612,7 @@ export default function Home() {
       api.bernoulli(),
       api.rademacher(),
       api.skellam(),
+      api.discreteUniform(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -756,6 +760,7 @@ export default function Home() {
     setBernoulli(bernoulliM);
     setRademacher(rademacherM);
     setSkellam(skellamM);
+    setDiscreteUniform(discreteUniformM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7529,6 +7534,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Skellam claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Discrete uniform audit">
+        <h2>Discrete uniform audit</h2>
+        <p className="hint">
+          Stated discrete uniform claims recomputed
+          from a and b: a = 1, b = 6 (a fair die)
+          has mean 3.5, variance 2.9167, sd 1.7078,
+          any median in [3, 4], every support value
+          a mode, P(X = 6) = 0.1667 — n = b - a + 1
+          values, not the continuous uniform
+          variance (b - a)^2/12 = 2.0833.
+        </p>
+        {discreteUniform &&
+        discreteUniform.discrete_uniform_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {discreteUniform.discrete_uniform_error_rate === null
+                  ? "—"
+                  : `${Math.round(discreteUniform.discrete_uniform_error_rate * 100)}% of stated discrete uniform claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({discreteUniform.total_errors}/{discreteUniform.discrete_uniform_claims_checked}{" "}
+                claims) · {discreteUniform.discrete_uniform_claims_correct} correct
+              </span>
+            </p>
+            {discreteUniform.worst_steps.length > 0 && (
+              <ul>
+                {discreteUniform.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated discrete uniform claims recorded yet.
           </p>
         )}
       </section>

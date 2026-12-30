@@ -152,6 +152,7 @@ from .pert import pert
 from .bernoulli import bernoulli
 from .rademacher import rademacher
 from .skellam import skellam
+from .discrete_uniform import discrete_uniform
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
 from .chi_square import chi_square
@@ -247,7 +248,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.166.0",
+        version="1.167.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -319,7 +320,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.166.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.167.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4488,6 +4489,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return skellam(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/discrete-uniform")
+    def metrics_discrete_uniform(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Discrete uniform: n = b - a + 1 values.
+
+        The judge never recomputes
+        (n^2 - 1)/12, so "discrete uniform
+        distribution with a = 1 and b = 6,
+        so the variance is 2.0833" passes
+        judging whenever grounded -- 2.0833
+        is the continuous uniform variance;
+        variance 2.9167, sd 1.7078, mean 3.5,
+        any median in [3, 4], every support
+        value a mode, P(X = 6) = 0.1667;
+        bounded support, so an infinite
+        mean/variance claim is always wrong.
+        Conditional sentences are not
+        parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return discrete_uniform(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
