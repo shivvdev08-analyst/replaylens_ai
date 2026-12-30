@@ -1,4 +1,4 @@
-"""Skellam audit (v1.168.0): variance adds."""
+"""Skellam audit (v1.169.0): variance adds."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -152,7 +152,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.168.0"
+            == "1.169.0"
         body = client.get("/metrics/skellam").json()
         assert "skellam_claims_checked" in body
         assert "wrong_variance" in body["by_kind"]

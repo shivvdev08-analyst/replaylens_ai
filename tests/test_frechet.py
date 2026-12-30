@@ -1,4 +1,4 @@
-"""Frechet audit (v1.168.0): moments need large alpha."""
+"""Frechet audit (v1.169.0): moments need large alpha."""
 from fastapi.testclient import TestClient
 
 from app.frechet import extract_frechet, frechet
@@ -153,7 +153,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.168.0"
+            == "1.169.0"
         body = client.get("/metrics/frechet").json()
         assert "frechet_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]
