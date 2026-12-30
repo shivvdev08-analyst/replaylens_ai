@@ -142,6 +142,7 @@ import {
   type DiscreteUniform,
   type Zipf,
   type Logarithmic,
+  type Erlang,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -444,6 +445,8 @@ export default function Home() {
     useState<Zipf | null>(null);
   const [logarithmic, setLogarithmic] =
     useState<Logarithmic | null>(null);
+  const [erlang, setErlang] =
+    useState<Erlang | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -471,7 +474,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -621,6 +624,7 @@ export default function Home() {
       api.discreteUniform(),
       api.zipf(),
       api.logarithmic(),
+      api.erlang(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -771,6 +775,7 @@ export default function Home() {
     setDiscreteUniform(discreteUniformM);
     setZipf(zipfM);
     setLogarithmic(logarithmicM);
+    setErlang(erlangM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7691,6 +7696,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated logarithmic claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Erlang audit">
+        <h2>Erlang audit</h2>
+        <p className="hint">
+          Stated Erlang claims recomputed from k and
+          lambda: k = 4, lambda = 2 (wait for 4 events
+          at rate 2) has mean k/lambda = 2, variance
+          k/lambda^2 = 1, median about 1.836, mode
+          (k - 1)/lambda = 1.5, P(X &lt;= 2) = 0.5665 —
+          not the single-stage exponential mean
+          1/lambda = 0.5 or mode 0.
+        </p>
+        {erlang &&
+        erlang.erlang_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {erlang.erlang_error_rate === null
+                  ? "—"
+                  : `${Math.round(erlang.erlang_error_rate * 100)}% of stated Erlang claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({erlang.total_errors}/{erlang.erlang_claims_checked}{" "}
+                claims) · {erlang.erlang_claims_correct} correct
+              </span>
+            </p>
+            {erlang.worst_steps.length > 0 && (
+              <ul>
+                {erlang.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Erlang claims recorded yet.
           </p>
         )}
       </section>
