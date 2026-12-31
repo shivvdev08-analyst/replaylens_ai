@@ -1,4 +1,4 @@
-"""Logarithmic audit (v1.175.0): multiply by c."""
+"""Logarithmic audit (v1.176.0): multiply by c."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -157,7 +157,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.175.0"
+            == "1.176.0"
         body = client.get("/metrics/logarithmic").json()
         assert "logarithmic_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

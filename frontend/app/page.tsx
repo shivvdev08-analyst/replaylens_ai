@@ -148,6 +148,7 @@ import {
   type HalfCauchy,
   type FoldedNormal,
   type TruncatedNormal,
+  type CensoredNormal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -462,6 +463,8 @@ export default function Home() {
     useState<FoldedNormal | null>(null);
   const [truncatedNormal, setTruncatedNormal] =
     useState<TruncatedNormal | null>(null);
+  const [censoredNormal, setCensoredNormal] =
+    useState<CensoredNormal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -489,7 +492,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -645,6 +648,7 @@ export default function Home() {
       api.halfCauchy(),
       api.foldedNormal(),
       api.truncatedNormal(),
+      api.censoredNormal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -801,6 +805,7 @@ export default function Home() {
     setHalfCauchy(halfCauchyM);
     setFoldedNormal(foldedNormalM);
     setTruncatedNormal(truncatedNormalM);
+    setCensoredNormal(censoredNormalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8021,6 +8026,56 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated truncated normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Censored normal audit">
+        <h2>Censored normal audit</h2>
+        <p className="hint">
+          Stated censored normal claims recomputed from
+          mu, sigma and the bounds [a, b]: clamping
+          N(mu, sigma^2) to [0, 4] with mu = 1, sigma = 2
+          piles P(X = 0) = 0.3085 onto the lower bound,
+          mean 1.3370, variance 1.8136, median 1 and
+          P(X &lt;= 2) = 0.6915 — not the uncensored
+          mu = 1 or the truncated mean 1.7125.
+        </p>
+        {censoredNormal &&
+        censoredNormal.censored_normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {censoredNormal.censored_normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(censoredNormal.censored_normal_error_rate * 100)}% of stated censored normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({censoredNormal.total_errors}/{censoredNormal.censored_normal_claims_checked}{" "}
+                claims) · {censoredNormal.censored_normal_claims_correct} correct
+              </span>
+            </p>
+            {censoredNormal.worst_steps.length > 0 && (
+              <ul>
+                {censoredNormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated censored normal claims recorded yet.
           </p>
         )}
       </section>

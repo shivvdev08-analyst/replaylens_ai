@@ -3628,6 +3628,33 @@ export interface TruncatedNormal {
   note: string;
 }
 
+export interface CensoredNormal {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_censored_normal_claims: number;
+  censored_normal_claims_checked: number;
+  censored_normal_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  censored_normal_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    censored_normal_claims_checked: number;
+    errors: number;
+    censored_normal_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    censored_normal_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4231,6 +4258,9 @@ export const api = {
   truncatedNormal: () =>
     request<TruncatedNormal>(
       "/metrics/truncated-normal?limit=5"),
+  censoredNormal: () =>
+    request<CensoredNormal>(
+      "/metrics/censored-normal?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),
