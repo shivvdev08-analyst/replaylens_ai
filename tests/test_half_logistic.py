@@ -1,4 +1,4 @@
-"""Half-logistic audit (v1.174.0): folded logistic."""
+"""Half-logistic audit (v1.175.0): folded logistic."""
 from fastapi.testclient import TestClient
 
 from app.half_logistic import extract_half_logistic, half_logistic
@@ -165,7 +165,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.174.0"
+            == "1.175.0"
         body = client.get("/metrics/half-logistic").json()
         assert "half_logistic_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

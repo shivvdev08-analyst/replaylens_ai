@@ -159,6 +159,7 @@ from .half_normal import half_normal
 from .half_logistic import half_logistic
 from .half_cauchy import half_cauchy
 from .folded_normal import folded_normal
+from .truncated_normal import truncated_normal
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -255,7 +256,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.174.0",
+        version="1.175.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -327,7 +328,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.174.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.175.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4730,6 +4731,35 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return folded_normal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/truncated-normal")
+    def metrics_truncated_normal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Truncated normal: N(mu, sigma^2) on [a, b].
+
+        The judge never renormalises by
+        Z = Phi(beta) - Phi(alpha), so
+        "Truncated normal distribution with
+        mu = 1 and sigma = 2 on [0, 4], so
+        the mean is 1" passes judging
+        whenever grounded -- 1 is the
+        untruncated normal mean; mean
+        1.7125, variance 1.1210, median
+        1.6155, mode 1, P(X <= 2) = 0.6130,
+        not Phi(0.5) = 0.6915. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return truncated_normal(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
