@@ -3709,6 +3709,33 @@ export interface SkewNormal {
   note: string;
 }
 
+export interface TwoPieceNormal {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_two_piece_normal_claims: number;
+  two_piece_normal_claims_checked: number;
+  two_piece_normal_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  two_piece_normal_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    two_piece_normal_claims_checked: number;
+    errors: number;
+    two_piece_normal_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    two_piece_normal_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4321,6 +4348,9 @@ export const api = {
   skewNormal: () =>
     request<SkewNormal>(
       "/metrics/skew-normal?limit=5"),
+  twoPieceNormal: () =>
+    request<TwoPieceNormal>(
+      "/metrics/two-piece-normal?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

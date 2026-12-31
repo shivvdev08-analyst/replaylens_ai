@@ -151,6 +151,7 @@ import {
   type CensoredNormal,
   type RectifiedNormal,
   type SkewNormal,
+  type TwoPieceNormal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -471,6 +472,8 @@ export default function Home() {
     useState<RectifiedNormal | null>(null);
   const [skewNormal, setSkewNormal] =
     useState<SkewNormal | null>(null);
+  const [twoPieceNormal, setTwoPieceNormal] =
+    useState<TwoPieceNormal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -498,7 +501,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -657,6 +660,7 @@ export default function Home() {
       api.censoredNormal(),
       api.rectifiedNormal(),
       api.skewNormal(),
+      api.twoPieceNormal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -816,6 +820,7 @@ export default function Home() {
     setCensoredNormal(censoredNormalM);
     setRectifiedNormal(rectifiedNormalM);
     setSkewNormal(skewNormalM);
+    setTwoPieceNormal(twoPieceNormalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8187,6 +8192,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated skew normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Two-piece normal audit">
+        <h2>Two-piece normal audit</h2>
+        <p className="hint">
+          Stated two-piece (split) normal claims
+          recomputed from mu, sigma_left and
+          sigma_right: mu = 1, sigma_left = 1,
+          sigma_right = 3 has mean 2.5958, variance
+          4.4535, sd 2.1103, median 2.2922, mode 1
+          and P(X &lt;= 1) = 0.25 — mu is only the
+          join (the mode), mass splits 1:3, not the
+          averaged-scale variance 4 or 0.5.
+        </p>
+        {twoPieceNormal &&
+        twoPieceNormal.two_piece_normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {twoPieceNormal.two_piece_normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(twoPieceNormal.two_piece_normal_error_rate * 100)}% of stated two-piece normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({twoPieceNormal.total_errors}/{twoPieceNormal.two_piece_normal_claims_checked}{" "}
+                claims) · {twoPieceNormal.two_piece_normal_claims_correct} correct
+              </span>
+            </p>
+            {twoPieceNormal.worst_steps.length > 0 && (
+              <ul>
+                {twoPieceNormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated two-piece normal claims recorded yet.
           </p>
         )}
       </section>

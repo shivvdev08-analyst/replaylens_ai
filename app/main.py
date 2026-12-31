@@ -163,6 +163,7 @@ from .truncated_normal import truncated_normal
 from .censored_normal import censored_normal
 from .rectified_normal import rectified_normal
 from .skew_normal import skew_normal
+from .two_piece_normal import two_piece_normal
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -259,7 +260,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.178.0",
+        version="1.179.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -331,7 +332,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.178.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.179.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4853,6 +4854,36 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return skew_normal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/two-piece-normal")
+    def metrics_two_piece_normal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Two-piece normal: mu is the mode, not the mean.
+
+        The judge never splits mass by the
+        scales, so "Two-piece normal
+        distribution with mu = 1, sigma_left
+        = 1 and sigma_right = 3, so the mean
+        is 1" passes judging whenever
+        grounded -- 1 is only the join;
+        mean 2.5958, variance 4.4535, sd
+        2.1103, median 2.2922, mode 1,
+        P(X <= 1) = 0.25, not the
+        averaged-scale variance 4,
+        sigma_right^2 = 9 or 0.5.
+        Conditional sentences are not
+        parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return two_piece_normal(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

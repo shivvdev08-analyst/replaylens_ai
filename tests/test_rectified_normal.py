@@ -1,4 +1,4 @@
-"""Rectified normal audit (v1.178.0): clamp at 0, not fold."""
+"""Rectified normal audit (v1.179.0): clamp at 0, not fold."""
 from fastapi.testclient import TestClient
 
 from app.rectified_normal import (
@@ -174,7 +174,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.178.0"
+            == "1.179.0"
         body = client.get(
             "/metrics/rectified-normal").json()
         assert "rectified_normal_claims_checked" in body
