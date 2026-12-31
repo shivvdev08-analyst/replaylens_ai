@@ -162,6 +162,7 @@ from .folded_normal import folded_normal
 from .truncated_normal import truncated_normal
 from .censored_normal import censored_normal
 from .rectified_normal import rectified_normal
+from .skew_normal import skew_normal
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -258,7 +259,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.177.0",
+        version="1.178.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -330,7 +331,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.177.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.178.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4820,6 +4821,38 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return rectified_normal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/skew-normal")
+    def metrics_skew_normal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Skew-normal: xi is not the mean.
+
+        The judge never shifts the location
+        by the shape, so "Skew-normal
+        distribution with xi = 1, omega = 2
+        and alpha = 4, so the mean is 1"
+        passes judging whenever grounded --
+        1 is only the location xi; mean
+        2.5481, variance 1.6033, sd 1.2662,
+        skewness 0.7844, P(X <= 1) = 0.0780,
+        not omega^2 = 4, alpha = 4 or the
+        plain normal 0.5. The CDF is
+        integrated numerically (no elementary
+        form); median/mode claims are not
+        checked. Conditional sentences are
+        not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return skew_normal(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

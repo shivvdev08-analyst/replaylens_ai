@@ -150,6 +150,7 @@ import {
   type TruncatedNormal,
   type CensoredNormal,
   type RectifiedNormal,
+  type SkewNormal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -468,6 +469,8 @@ export default function Home() {
     useState<CensoredNormal | null>(null);
   const [rectifiedNormal, setRectifiedNormal] =
     useState<RectifiedNormal | null>(null);
+  const [skewNormal, setSkewNormal] =
+    useState<SkewNormal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -495,7 +498,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -653,6 +656,7 @@ export default function Home() {
       api.truncatedNormal(),
       api.censoredNormal(),
       api.rectifiedNormal(),
+      api.skewNormal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -811,6 +815,7 @@ export default function Home() {
     setTruncatedNormal(truncatedNormalM);
     setCensoredNormal(censoredNormalM);
     setRectifiedNormal(rectifiedNormalM);
+    setSkewNormal(skewNormalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8131,6 +8136,57 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated rectified normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Skew normal audit">
+        <h2>Skew normal audit</h2>
+        <p className="hint">
+          Stated skew-normal claims recomputed from
+          xi, omega and alpha: xi = 1, omega = 2,
+          alpha = 4 has mean 2.5481, variance 1.6033,
+          sd 1.2662, skewness 0.7844 and
+          P(X &lt;= 1) = 0.0780 — not the location
+          xi = 1, omega squared = 4, alpha = 4 or
+          the plain normal 0.5. Median/mode claims
+          are not checked (no closed form).
+        </p>
+        {skewNormal &&
+        skewNormal.skew_normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {skewNormal.skew_normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(skewNormal.skew_normal_error_rate * 100)}% of stated skew normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({skewNormal.total_errors}/{skewNormal.skew_normal_claims_checked}{" "}
+                claims) · {skewNormal.skew_normal_claims_correct} correct
+              </span>
+            </p>
+            {skewNormal.worst_steps.length > 0 && (
+              <ul>
+                {skewNormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated skew normal claims recorded yet.
           </p>
         )}
       </section>
