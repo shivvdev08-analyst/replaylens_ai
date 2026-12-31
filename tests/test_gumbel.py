@@ -1,4 +1,4 @@
-"""Gumbel audit (v1.173.0): mean is mu+gamma*beta."""
+"""Gumbel audit (v1.174.0): mean is mu+gamma*beta."""
 from fastapi.testclient import TestClient
 
 from app.gumbel import extract_gumbel, gumbel
@@ -160,7 +160,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.173.0"
+            == "1.174.0"
         body = client.get("/metrics/gumbel").json()
         assert "gumbel_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

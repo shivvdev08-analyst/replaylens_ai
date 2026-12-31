@@ -1,4 +1,4 @@
-"""Beta audit (v1.173.0): a proportion on [0, 1]."""
+"""Beta audit (v1.174.0): a proportion on [0, 1]."""
 from fastapi.testclient import TestClient
 
 from app.beta import beta, extract_beta
@@ -150,7 +150,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.173.0"
+            == "1.174.0"
         body = client.get("/metrics/beta").json()
         assert "beta_claims_checked" in body
         assert "wrong_density" in body["by_kind"]

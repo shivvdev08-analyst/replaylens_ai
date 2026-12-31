@@ -146,6 +146,7 @@ import {
   type HalfNormal,
   type HalfLogistic,
   type HalfCauchy,
+  type FoldedNormal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -456,6 +457,8 @@ export default function Home() {
     useState<HalfLogistic | null>(null);
   const [halfCauchy, setHalfCauchy] =
     useState<HalfCauchy | null>(null);
+  const [foldedNormal, setFoldedNormal] =
+    useState<FoldedNormal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -483,7 +486,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -637,6 +640,7 @@ export default function Home() {
       api.halfNormal(),
       api.halfLogistic(),
       api.halfCauchy(),
+      api.foldedNormal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -791,6 +795,7 @@ export default function Home() {
     setHalfNormal(halfNormalM);
     setHalfLogistic(halfLogisticM);
     setHalfCauchy(halfCauchyM);
+    setFoldedNormal(foldedNormalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -7913,6 +7918,55 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated half-Cauchy claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Folded normal audit">
+        <h2>Folded normal audit</h2>
+        <p className="hint">
+          Stated folded normal claims recomputed from
+          mu and sigma: X = |N(mu, sigma^2)| with
+          mu = 1, sigma = 2 has mean 1.7912, variance
+          1.7917, median 1.5245, mode 0 and
+          P(X &lt;= 2) = 0.6247 — not the unfolded
+          mu = 1, sigma^2 = 4 or Phi(0.5) = 0.6915.
+        </p>
+        {foldedNormal &&
+        foldedNormal.folded_normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {foldedNormal.folded_normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(foldedNormal.folded_normal_error_rate * 100)}% of stated folded normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({foldedNormal.total_errors}/{foldedNormal.folded_normal_claims_checked}{" "}
+                claims) · {foldedNormal.folded_normal_claims_correct} correct
+              </span>
+            </p>
+            {foldedNormal.worst_steps.length > 0 && (
+              <ul>
+                {foldedNormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated folded normal claims recorded yet.
           </p>
         )}
       </section>
