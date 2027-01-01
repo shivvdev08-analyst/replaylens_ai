@@ -1,4 +1,4 @@
-"""Erlang audit (v1.185.0): k stages add."""
+"""Erlang audit (v1.186.0): k stages add."""
 from fastapi.testclient import TestClient
 
 from app.erlang import erlang, extract_erlang
@@ -167,7 +167,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.185.0"
+            == "1.186.0"
         body = client.get("/metrics/erlang").json()
         assert "erlang_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

@@ -158,6 +158,7 @@ import {
   type InverseGamma,
   type GeneralizedPareto,
   type Lindley,
+  type Gompertz,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -492,6 +493,8 @@ export default function Home() {
     useState<GeneralizedPareto | null>(null);
   const [lindley, setLindley] =
     useState<Lindley | null>(null);
+  const [gompertz, setGompertz] =
+    useState<Gompertz | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -519,7 +522,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -685,6 +688,7 @@ export default function Home() {
       api.inverseGamma(),
       api.generalizedPareto(),
       api.lindley(),
+      api.gompertz(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -851,6 +855,7 @@ export default function Home() {
     setInverseGamma(inverseGammaM);
     setGeneralizedPareto(generalizedParetoM);
     setLindley(lindleyM);
+    setGompertz(gompertzM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8592,6 +8597,61 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Lindley claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Gompertz audit">
+        <h2>Gompertz audit</h2>
+        <p className="hint">
+          Stated Gompertz claims recomputed from
+          shape a and rate b (density
+          b*exp(a*x)*exp(-(b/a)*(exp(a*x)-1))):
+          shape a = 1, rate b = 0.5 has mean
+          0.9229, median 0.8697, mode 0.6931,
+          variance 0.3296, sd 0.5741, skewness
+          0.4342, P(X &lt;= 1) = 0.5765 and
+          P(X &gt; 1) = 0.4235 — the hazard
+          b*exp(a*x) grows with x, not 1/b = 2
+          as the mean or sd, 1/b^2 = 4 as the
+          variance, ln2/b = 1.3863 as the
+          median, 0 as the mode or 2 as the
+          skewness.
+        </p>
+        {gompertz && gompertz.gompertz_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {gompertz.gompertz_error_rate === null
+                  ? "—"
+                  : `${Math.round(gompertz.gompertz_error_rate * 100)}% of stated Gompertz claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({gompertz.total_errors}/{gompertz.gompertz_claims_checked}{" "}
+                claims) · {gompertz.gompertz_claims_correct} correct
+              </span>
+            </p>
+            {gompertz.worst_steps.length > 0 && (
+              <ul>
+                {gompertz.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Gompertz claims recorded yet.
           </p>
         )}
       </section>

@@ -170,6 +170,7 @@ from .birnbaum_saunders import birnbaum_saunders
 from .inverse_gamma import inverse_gamma
 from .generalized_pareto import generalized_pareto
 from .lindley import lindley
+from .gompertz import gompertz
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -266,7 +267,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.185.0",
+        version="1.186.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -338,7 +339,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.185.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.186.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5080,6 +5081,43 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return lindley(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/gompertz")
+    def metrics_gompertz(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Gompertz: hazard grows, not constant.
+
+        Parameterization: shape a > 0, rate
+        b > 0, density
+        b*exp(a*x)*exp(-(b/a)*(exp(a*x)-1)),
+        CDF 1 - exp(-(b/a)*(exp(a*x)-1)),
+        x >= 0. The judge never applies the
+        Gompertz CDF, so "Gompertz
+        distribution with shape a = 1 and
+        rate b = 0.5, so the mean is 2"
+        passes judging whenever grounded --
+        2 is only 1/b, the exponential mean;
+        mean 0.9229, median 0.8697, mode
+        0.6931, variance 0.3296, sd 0.5741,
+        skewness 0.4342, P(X <= 1) = 0.5765,
+        P(X > 1) = 0.4235, not 1/b^2 = 4 as
+        the variance, ln2/b = 1.3863 as the
+        median, 0 as the mode, 2 as the
+        skewness, or the exponential(rate b)
+        CDF (only the a -> 0 limit).
+        Conditional sentences are not
+        parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return gompertz(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
