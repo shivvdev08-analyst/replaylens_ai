@@ -172,6 +172,7 @@ from .generalized_pareto import generalized_pareto
 from .lindley import lindley
 from .gompertz import gompertz
 from .inverse_weibull import inverse_weibull
+from .lomax import lomax
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -268,7 +269,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.187.0",
+        version="1.188.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -340,7 +341,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.187.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.188.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5157,6 +5158,41 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return inverse_weibull(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/lomax")
+    def metrics_lomax(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Lomax: Pareto type II, shifted to zero.
+
+        Parameterization: shape alpha > 0, scale
+        lambda > 0, density
+        (alpha/lambda)*(1+x/lambda)^-(alpha+1),
+        CDF 1 - (lambda/(lambda+x))^alpha,
+        x >= 0. The judge never applies the
+        Lomax CDF, so "Lomax distribution with
+        shape alpha = 4 and scale lambda = 2,
+        so the mean is 2.6667" passes judging
+        whenever grounded -- 2.6667 is only
+        the plain Pareto mean; Lomax mean
+        0.6667, median 0.3784, mode 0,
+        P(X <= 2) = 0.9375, P(X > 2) = 0.0625,
+        not the Pareto median 2.3784 or mode
+        2, and no finite variance at
+        alpha <= 2, mean at alpha <= 1 or
+        skewness at alpha <= 3. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return lomax(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
