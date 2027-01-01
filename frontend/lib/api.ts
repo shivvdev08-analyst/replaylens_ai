@@ -3736,6 +3736,60 @@ export interface TwoPieceNormal {
   note: string;
 }
 
+export interface GeneralizedNormal {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_generalized_normal_claims: number;
+  generalized_normal_claims_checked: number;
+  generalized_normal_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  generalized_normal_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    generalized_normal_claims_checked: number;
+    errors: number;
+    generalized_normal_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    generalized_normal_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface AsymmetricLaplace {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_asymmetric_laplace_claims: number;
+  asymmetric_laplace_claims_checked: number;
+  asymmetric_laplace_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  asymmetric_laplace_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    asymmetric_laplace_claims_checked: number;
+    errors: number;
+    asymmetric_laplace_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    asymmetric_laplace_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4351,6 +4405,12 @@ export const api = {
   twoPieceNormal: () =>
     request<TwoPieceNormal>(
       "/metrics/two-piece-normal?limit=5"),
+  generalizedNormal: () =>
+    request<GeneralizedNormal>(
+      "/metrics/generalized-normal?limit=5"),
+  asymmetricLaplace: () =>
+    request<AsymmetricLaplace>(
+      "/metrics/asymmetric-laplace?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

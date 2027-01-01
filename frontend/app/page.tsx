@@ -152,6 +152,8 @@ import {
   type RectifiedNormal,
   type SkewNormal,
   type TwoPieceNormal,
+  type GeneralizedNormal,
+  type AsymmetricLaplace,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -474,6 +476,10 @@ export default function Home() {
     useState<SkewNormal | null>(null);
   const [twoPieceNormal, setTwoPieceNormal] =
     useState<TwoPieceNormal | null>(null);
+  const [generalizedNormal, setGeneralizedNormal] =
+    useState<GeneralizedNormal | null>(null);
+  const [asymmetricLaplace, setAsymmetricLaplace] =
+    useState<AsymmetricLaplace | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -501,7 +507,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -661,6 +667,8 @@ export default function Home() {
       api.rectifiedNormal(),
       api.skewNormal(),
       api.twoPieceNormal(),
+      api.generalizedNormal(),
+      api.asymmetricLaplace(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -821,6 +829,8 @@ export default function Home() {
     setRectifiedNormal(rectifiedNormalM);
     setSkewNormal(skewNormalM);
     setTwoPieceNormal(twoPieceNormalM);
+    setGeneralizedNormal(generalizedNormalM);
+    setAsymmetricLaplace(asymmetricLaplaceM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8243,6 +8253,112 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated two-piece normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Generalized normal audit">
+        <h2>Generalized normal audit</h2>
+        <p className="hint">
+          Stated generalized normal (exponential
+          power) claims recomputed from mu, alpha
+          and beta: mu = 1, alpha = 2, beta = 4
+          has mean/median/mode 1, variance 1.3520,
+          sd 1.1627 and P(X &lt;= 3) = 0.9660 —
+          alpha is only a scale, not alpha^2 = 4
+          as the variance or alpha = 2 as the sd
+          (beta = 1 is Laplace, beta = 2 is normal
+          with sigma = alpha/sqrt(2)).
+        </p>
+        {generalizedNormal &&
+        generalizedNormal.generalized_normal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {generalizedNormal.generalized_normal_error_rate === null
+                  ? "—"
+                  : `${Math.round(generalizedNormal.generalized_normal_error_rate * 100)}% of stated generalized normal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({generalizedNormal.total_errors}/{generalizedNormal.generalized_normal_claims_checked}{" "}
+                claims) · {generalizedNormal.generalized_normal_claims_correct} correct
+              </span>
+            </p>
+            {generalizedNormal.worst_steps.length > 0 && (
+              <ul>
+                {generalizedNormal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated generalized normal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Asymmetric Laplace audit">
+        <h2>Asymmetric Laplace audit</h2>
+        <p className="hint">
+          Stated asymmetric Laplace claims
+          recomputed from mu, sigma and kappa:
+          mu = 1, sigma = 2, kappa = 2 has mean
+          -1.1213, median -0.3294, mode 1,
+          variance 8.5, sd 2.9155, P(X &lt;= 1) =
+          0.8 and P(X &lt;= 3) = 0.9882 — mu is
+          the mode, not the mean or median, not
+          sigma^2 = 4 as the variance, sigma = 2
+          as the sd or the symmetric 0.5 split
+          (kappa = 1 is the symmetric Laplace
+          with b = sigma/sqrt(2)).
+        </p>
+        {asymmetricLaplace &&
+        asymmetricLaplace.asymmetric_laplace_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {asymmetricLaplace.asymmetric_laplace_error_rate === null
+                  ? "—"
+                  : `${Math.round(asymmetricLaplace.asymmetric_laplace_error_rate * 100)}% of stated asymmetric Laplace claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({asymmetricLaplace.total_errors}/{asymmetricLaplace.asymmetric_laplace_claims_checked}{" "}
+                claims) · {asymmetricLaplace.asymmetric_laplace_claims_correct} correct
+              </span>
+            </p>
+            {asymmetricLaplace.worst_steps.length > 0 && (
+              <ul>
+                {asymmetricLaplace.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated asymmetric Laplace claims recorded yet.
           </p>
         )}
       </section>

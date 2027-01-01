@@ -164,6 +164,8 @@ from .censored_normal import censored_normal
 from .rectified_normal import rectified_normal
 from .skew_normal import skew_normal
 from .two_piece_normal import two_piece_normal
+from .generalized_normal import generalized_normal
+from .asymmetric_laplace import asymmetric_laplace
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -260,7 +262,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.179.0",
+        version="1.181.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -332,7 +334,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.179.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.181.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -4884,6 +4886,69 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         so the rate is null when none stated.
         """
         return two_piece_normal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/generalized-normal")
+    def metrics_generalized_normal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Generalized normal: alpha is not the sd.
+
+        The judge never applies the Gamma
+        factor, so "Generalized normal
+        distribution with mu = 1, alpha = 2
+        and beta = 4, so the variance is 4"
+        passes judging whenever grounded --
+        4 is only alpha^2; mean/median/mode
+        1, variance 1.3520, sd 1.1627,
+        P(X <= 3) = 0.9660, not the
+        plain-normal alpha^2/2 = 2, the
+        Laplace 2*alpha^2 = 8 or alpha as
+        the sd. beta = 1 is Laplace,
+        beta = 2 is normal with sigma =
+        alpha/sqrt(2). Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return generalized_normal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/asymmetric-laplace")
+    def metrics_asymmetric_laplace(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Asymmetric Laplace: mu is the mode.
+
+        The judge never applies the kappa tilt,
+        so "Asymmetric Laplace distribution
+        with mu = 1, sigma = 2 and kappa = 2,
+        so the mean is 1" passes judging
+        whenever grounded -- 1 is only mu, the
+        mode; mean -1.1213, median -0.3294,
+        variance 8.5, sd 2.9155, P(X <= 1) =
+        0.8, P(X <= 3) = 0.9882, not sigma^2
+        = 4 as the variance, sigma as the sd
+        or the symmetric 0.5 split. kappa = 1
+        is the symmetric Laplace with b =
+        sigma/sqrt(2). Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return asymmetric_laplace(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
