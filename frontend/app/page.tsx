@@ -156,6 +156,7 @@ import {
   type AsymmetricLaplace,
   type BirnbaumSaunders,
   type InverseGamma,
+  type GeneralizedPareto,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -486,6 +487,8 @@ export default function Home() {
     useState<BirnbaumSaunders | null>(null);
   const [inverseGamma, setInverseGamma] =
     useState<InverseGamma | null>(null);
+  const [generalizedPareto, setGeneralizedPareto] =
+    useState<GeneralizedPareto | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -513,7 +516,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -677,6 +680,7 @@ export default function Home() {
       api.asymmetricLaplace(),
       api.birnbaumSaunders(),
       api.inverseGamma(),
+      api.generalizedPareto(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -841,6 +845,7 @@ export default function Home() {
     setAsymmetricLaplace(asymmetricLaplaceM);
     setBirnbaumSaunders(birnbaumSaundersM);
     setInverseGamma(inverseGammaM);
+    setGeneralizedPareto(generalizedParetoM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8476,6 +8481,60 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Inverse-gamma claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Generalized Pareto audit">
+        <h2>Generalized Pareto audit</h2>
+        <p className="hint">
+          Stated generalized Pareto claims
+          recomputed from xi and sigma:
+          xi = 0.25, sigma = 2 has mean 2.6667,
+          median 1.5137, mode 0, variance
+          14.2222, sd 3.7712, skewness 7.0711,
+          P(X &lt;= 2) = 0.5904 and P(X &gt; 2) =
+          0.4096 — moments exist only for small
+          enough xi, not sigma = 2 as the mean
+          or sd, sigma^2 = 4 as the variance,
+          sigma*ln2 = 1.3863 as the median or 2
+          as the skewness.
+        </p>
+        {generalizedPareto &&
+        generalizedPareto.generalized_pareto_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {generalizedPareto.generalized_pareto_error_rate === null
+                  ? "—"
+                  : `${Math.round(generalizedPareto.generalized_pareto_error_rate * 100)}% of stated Generalized Pareto claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({generalizedPareto.total_errors}/{generalizedPareto.generalized_pareto_claims_checked}{" "}
+                claims) · {generalizedPareto.generalized_pareto_claims_correct} correct
+              </span>
+            </p>
+            {generalizedPareto.worst_steps.length > 0 && (
+              <ul>
+                {generalizedPareto.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Generalized Pareto claims recorded yet.
           </p>
         )}
       </section>

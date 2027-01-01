@@ -168,6 +168,7 @@ from .generalized_normal import generalized_normal
 from .asymmetric_laplace import asymmetric_laplace
 from .birnbaum_saunders import birnbaum_saunders
 from .inverse_gamma import inverse_gamma
+from .generalized_pareto import generalized_pareto
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -264,7 +265,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.183.0",
+        version="1.184.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -336,7 +337,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.183.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.184.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5013,6 +5014,40 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         is null when none stated.
         """
         return inverse_gamma(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/generalized-pareto")
+    def metrics_generalized_pareto(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Generalized Pareto: xi sets the tail.
+
+        The judge never applies the generalized
+        Pareto CDF, so "generalized Pareto
+        distribution with xi = 0.25 and
+        sigma = 2, so the mean is 2" passes
+        judging whenever grounded -- 2 is only
+        sigma, the exponential mean; mean
+        2.6667, median 1.5137, mode 0, variance
+        14.2222, sd 3.7712, skewness 7.0711,
+        P(X <= 2) = 0.5904, P(X > 2) = 0.4096,
+        not sigma^2 = 4 as the variance,
+        sigma*ln2 = 1.3863 as the median, 2 as
+        the skewness, the plain Pareto or
+        exponential CDF or a finite mean at
+        xi >= 1, variance/sd at xi >= 1/2 or
+        skewness at xi >= 1/3. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return generalized_pareto(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
