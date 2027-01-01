@@ -169,6 +169,7 @@ from .asymmetric_laplace import asymmetric_laplace
 from .birnbaum_saunders import birnbaum_saunders
 from .inverse_gamma import inverse_gamma
 from .generalized_pareto import generalized_pareto
+from .lindley import lindley
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -265,7 +266,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.184.0",
+        version="1.185.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -337,7 +338,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.184.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.185.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5048,6 +5049,37 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return generalized_pareto(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/lindley")
+    def metrics_lindley(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Lindley: not just an exponential.
+
+        The judge never applies the Lindley CDF,
+        so "Lindley distribution with theta = 2,
+        so the mean is 0.5" passes judging
+        whenever grounded -- 0.5 is only
+        1/theta, the exponential mean; mean
+        0.6667, median 0.4872, mode 0, variance
+        0.3889, sd 0.6236, skewness 1.7563,
+        P(X <= 1) = 0.7744, P(X > 1) = 0.2256,
+        not 1/theta^2 = 0.25 as the variance,
+        ln2/theta = 0.3466 as the median, 2 as
+        the skewness, or the exponential or
+        Gamma(2, theta) CDF. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return lindley(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

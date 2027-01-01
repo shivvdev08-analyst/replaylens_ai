@@ -157,6 +157,7 @@ import {
   type BirnbaumSaunders,
   type InverseGamma,
   type GeneralizedPareto,
+  type Lindley,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -489,6 +490,8 @@ export default function Home() {
     useState<InverseGamma | null>(null);
   const [generalizedPareto, setGeneralizedPareto] =
     useState<GeneralizedPareto | null>(null);
+  const [lindley, setLindley] =
+    useState<Lindley | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -516,7 +519,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -681,6 +684,7 @@ export default function Home() {
       api.birnbaumSaunders(),
       api.inverseGamma(),
       api.generalizedPareto(),
+      api.lindley(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -846,6 +850,7 @@ export default function Home() {
     setBirnbaumSaunders(birnbaumSaundersM);
     setInverseGamma(inverseGammaM);
     setGeneralizedPareto(generalizedParetoM);
+    setLindley(lindleyM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8535,6 +8540,58 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Generalized Pareto claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Lindley audit">
+        <h2>Lindley audit</h2>
+        <p className="hint">
+          Stated Lindley claims recomputed from
+          theta: theta = 2 has mean 0.6667,
+          median 0.4872, mode 0, variance
+          0.3889, sd 0.6236, skewness 1.7563,
+          P(X &lt;= 1) = 0.7744 and P(X &gt; 1) =
+          0.2256 — a mixture of exponential and
+          Gamma(2, theta), not 1/theta = 0.5 as
+          the mean or sd, 1/theta^2 = 0.25 as
+          the variance, ln2/theta = 0.3466 as
+          the median or 2 as the skewness.
+        </p>
+        {lindley && lindley.lindley_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {lindley.lindley_error_rate === null
+                  ? "—"
+                  : `${Math.round(lindley.lindley_error_rate * 100)}% of stated Lindley claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({lindley.total_errors}/{lindley.lindley_claims_checked}{" "}
+                claims) · {lindley.lindley_claims_correct} correct
+              </span>
+            </p>
+            {lindley.worst_steps.length > 0 && (
+              <ul>
+                {lindley.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Lindley claims recorded yet.
           </p>
         )}
       </section>
