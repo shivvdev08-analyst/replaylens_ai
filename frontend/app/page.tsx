@@ -154,6 +154,8 @@ import {
   type TwoPieceNormal,
   type GeneralizedNormal,
   type AsymmetricLaplace,
+  type BirnbaumSaunders,
+  type InverseGamma,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -480,6 +482,10 @@ export default function Home() {
     useState<GeneralizedNormal | null>(null);
   const [asymmetricLaplace, setAsymmetricLaplace] =
     useState<AsymmetricLaplace | null>(null);
+  const [birnbaumSaunders, setBirnbaumSaunders] =
+    useState<BirnbaumSaunders | null>(null);
+  const [inverseGamma, setInverseGamma] =
+    useState<InverseGamma | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -507,7 +513,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -669,6 +675,8 @@ export default function Home() {
       api.twoPieceNormal(),
       api.generalizedNormal(),
       api.asymmetricLaplace(),
+      api.birnbaumSaunders(),
+      api.inverseGamma(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -831,6 +839,8 @@ export default function Home() {
     setTwoPieceNormal(twoPieceNormalM);
     setGeneralizedNormal(generalizedNormalM);
     setAsymmetricLaplace(asymmetricLaplaceM);
+    setBirnbaumSaunders(birnbaumSaundersM);
+    setInverseGamma(inverseGammaM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8359,6 +8369,113 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated asymmetric Laplace claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Birnbaum-Saunders audit">
+        <h2>Birnbaum-Saunders audit</h2>
+        <p className="hint">
+          Stated Birnbaum-Saunders claims
+          recomputed from alpha and beta:
+          alpha = 0.5, beta = 2 has mean 2.25,
+          median 2, mode 1.5370, variance
+          1.3125, sd 1.1456, skewness 1.4548,
+          P(X &lt;= 2) = 0.5 and P(X &lt;= 4) =
+          0.9214 — beta is the median, not the
+          mean or mode, not (alpha*beta)^2 = 1
+          as the variance, alpha*beta = 1 as
+          the sd or alpha as the skewness.
+        </p>
+        {birnbaumSaunders &&
+        birnbaumSaunders.birnbaum_saunders_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {birnbaumSaunders.birnbaum_saunders_error_rate === null
+                  ? "—"
+                  : `${Math.round(birnbaumSaunders.birnbaum_saunders_error_rate * 100)}% of stated Birnbaum-Saunders claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({birnbaumSaunders.total_errors}/{birnbaumSaunders.birnbaum_saunders_claims_checked}{" "}
+                claims) · {birnbaumSaunders.birnbaum_saunders_claims_correct} correct
+              </span>
+            </p>
+            {birnbaumSaunders.worst_steps.length > 0 && (
+              <ul>
+                {birnbaumSaunders.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Birnbaum-Saunders claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Inverse-gamma audit">
+        <h2>Inverse-gamma audit</h2>
+        <p className="hint">
+          Stated inverse-gamma claims
+          recomputed from alpha and beta:
+          alpha = 5, beta = 4 has mean 1,
+          median 0.8564, mode 0.6667, variance
+          0.3333, sd 0.5774, skewness 3.4641,
+          P(X &lt;= 1) = 0.6288 and P(X &lt;= 4) =
+          0.9963 — moments exist only for large
+          enough alpha, not beta/alpha = 0.8 as
+          the mean or sd, (beta/alpha)^2 = 0.64
+          as the variance or alpha as the
+          skewness.
+        </p>
+        {inverseGamma &&
+        inverseGamma.inverse_gamma_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {inverseGamma.inverse_gamma_error_rate === null
+                  ? "—"
+                  : `${Math.round(inverseGamma.inverse_gamma_error_rate * 100)}% of stated Inverse-gamma claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({inverseGamma.total_errors}/{inverseGamma.inverse_gamma_claims_checked}{" "}
+                claims) · {inverseGamma.inverse_gamma_claims_correct} correct
+              </span>
+            </p>
+            {inverseGamma.worst_steps.length > 0 && (
+              <ul>
+                {inverseGamma.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Inverse-gamma claims recorded yet.
           </p>
         )}
       </section>

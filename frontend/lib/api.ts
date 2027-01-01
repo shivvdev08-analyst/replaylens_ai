@@ -3790,6 +3790,60 @@ export interface AsymmetricLaplace {
   note: string;
 }
 
+export interface BirnbaumSaunders {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_birnbaum_saunders_claims: number;
+  birnbaum_saunders_claims_checked: number;
+  birnbaum_saunders_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  birnbaum_saunders_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    birnbaum_saunders_claims_checked: number;
+    errors: number;
+    birnbaum_saunders_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    birnbaum_saunders_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface InverseGamma {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_inverse_gamma_claims: number;
+  inverse_gamma_claims_checked: number;
+  inverse_gamma_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  inverse_gamma_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    inverse_gamma_claims_checked: number;
+    errors: number;
+    inverse_gamma_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    inverse_gamma_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4411,6 +4465,12 @@ export const api = {
   asymmetricLaplace: () =>
     request<AsymmetricLaplace>(
       "/metrics/asymmetric-laplace?limit=5"),
+  birnbaumSaunders: () =>
+    request<BirnbaumSaunders>(
+      "/metrics/birnbaum-saunders?limit=5"),
+  inverseGamma: () =>
+    request<InverseGamma>(
+      "/metrics/inverse-gamma?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

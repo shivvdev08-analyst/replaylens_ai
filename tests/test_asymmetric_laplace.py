@@ -1,4 +1,4 @@
-"""Asymmetric Laplace audit (v1.181.0): mu is the mode."""
+"""Asymmetric Laplace audit (v1.183.0): mu is the mode."""
 from fastapi.testclient import TestClient
 
 from app.asymmetric_laplace import (
@@ -188,7 +188,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.181.0"
+            == "1.183.0"
         body = client.get(
             "/metrics/asymmetric-laplace").json()
         assert "asymmetric_laplace_claims_checked" in body
