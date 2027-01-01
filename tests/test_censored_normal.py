@@ -1,4 +1,4 @@
-"""Censored normal audit (v1.188.0): clamp, not discard."""
+"""Censored normal audit (v1.189.0): clamp, not discard."""
 from fastapi.testclient import TestClient
 
 from app.censored_normal import (
@@ -171,7 +171,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.188.0"
+            == "1.189.0"
         body = client.get(
             "/metrics/censored-normal").json()
         assert "censored_normal_claims_checked" in body

@@ -65,6 +65,7 @@ _APPROX = r"(?:about|approximately|approx\.?|around|roughly)?\s*"
 _SKIP_RE = re.compile(
     r"memoryless|given\s+that|conditional", re.IGNORECASE)
 _NAME_RE = re.compile(
+    r"(?<!inverse )(?<!inverse-)"
     r"rayleigh[-\s]*(?:distribution|distributed)",
     re.IGNORECASE)
 _SIGMA_RES = (

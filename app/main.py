@@ -173,6 +173,7 @@ from .lindley import lindley
 from .gompertz import gompertz
 from .inverse_weibull import inverse_weibull
 from .lomax import lomax
+from .inverse_rayleigh import inverse_rayleigh
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -269,7 +270,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.188.0",
+        version="1.189.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -341,7 +342,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.188.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.189.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5193,6 +5194,39 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return lomax(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/inverse-rayleigh")
+    def metrics_inverse_rayleigh(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Inverse Rayleigh: reciprocal, heavy tail.
+
+        Parameterization: scale sigma > 0,
+        density (2 sigma^2/x^3) exp(-sigma^2/x^2),
+        CDF exp(-sigma^2/x^2), x > 0. The judge
+        never applies that CDF, so "Inverse
+        Rayleigh distribution with scale
+        sigma = 1, so the mean is 1.2533" passes
+        judging whenever grounded -- 1.2533 is
+        only the plain Rayleigh mean; inverse
+        Rayleigh mean 1.7725, median 1.2011,
+        mode 0.8165, P(X <= 2) = 0.7788,
+        P(X > 2) = 0.2212, not the Rayleigh
+        median 1.1774, mode 1 or CDF 0.8647,
+        and no finite variance, sd or skewness
+        at any sigma (E[X^2] diverges).
+        Conditional sentences are not parsed.
+        Correct claims are counted, so the rate
+        is null when none stated.
+        """
+        return inverse_rayleigh(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
