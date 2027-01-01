@@ -171,6 +171,7 @@ from .inverse_gamma import inverse_gamma
 from .generalized_pareto import generalized_pareto
 from .lindley import lindley
 from .gompertz import gompertz
+from .inverse_weibull import inverse_weibull
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -267,7 +268,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.186.0",
+        version="1.187.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -339,7 +340,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.186.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.187.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5118,6 +5119,44 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         so the rate is null when none stated.
         """
         return gompertz(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/inverse-weibull")
+    def metrics_inverse_weibull(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Inverse Weibull: not the plain Weibull.
+
+        Parameterization: shape c > 0, scale
+        lambda > 0, density
+        (c/lambda)*(lambda/x)^(c+1)*
+        exp(-(lambda/x)^c), CDF
+        1 - exp(-(lambda/x)^c), x > 0. The
+        judge never applies the inverse
+        Weibull CDF, so "Inverse Weibull
+        distribution with shape c = 2 and
+        scale lambda = 1, so the mean is
+        0.8862" passes judging whenever
+        grounded -- 0.8862 is only the plain
+        Weibull mean Gamma(1.5); mean
+        Gamma(0.5) = 1.7725, median 1.2011,
+        mode 0.8165, P(X <= 2) = 0.2212,
+        P(X > 2) = 0.7788, not the Weibull
+        median 0.8326, mode 0.7071 or CDF
+        0.9817, and no finite variance at
+        c = 2, mean at c <= 1 or skewness
+        at c <= 3. Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return inverse_weibull(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

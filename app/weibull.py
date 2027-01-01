@@ -41,7 +41,9 @@ say "weibull distribution"/"weibull-distributed"
 and state shape plus scale with the claim -- a
 bare Weibull(a, b) pair is not parsed, because
 texts disagree on which argument is the shape;
-conditional sentences are not parsed. "About"
+inverse Weibull sentences (the separate
+inverse-Weibull audit) and conditional
+sentences are not parsed. "About"
 widens tolerance to 5%.
 """
 from __future__ import annotations
@@ -68,6 +70,7 @@ _APPROX = r"(?:about|approximately|approx\.?|around|roughly)?\s*"
 _SKIP_RE = re.compile(
     r"memoryless|given\s+that|conditional", re.IGNORECASE)
 _NAME_RE = re.compile(
+    r"(?<!inverse )(?<!inverse-)"
     r"weibull\s*(?:distribution|distributed)",
     re.IGNORECASE)
 _SHAPE_RES = (

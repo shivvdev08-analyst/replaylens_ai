@@ -159,6 +159,7 @@ import {
   type GeneralizedPareto,
   type Lindley,
   type Gompertz,
+  type InverseWeibull,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -495,6 +496,8 @@ export default function Home() {
     useState<Lindley | null>(null);
   const [gompertz, setGompertz] =
     useState<Gompertz | null>(null);
+  const [inverseWeibull, setInverseWeibull] =
+    useState<InverseWeibull | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -522,7 +525,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -689,6 +692,7 @@ export default function Home() {
       api.generalizedPareto(),
       api.lindley(),
       api.gompertz(),
+      api.inverseWeibull(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -856,6 +860,7 @@ export default function Home() {
     setGeneralizedPareto(generalizedParetoM);
     setLindley(lindleyM);
     setGompertz(gompertzM);
+    setInverseWeibull(inverseWeibullM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8652,6 +8657,59 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Gompertz claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Inverse Weibull audit">
+        <h2>Inverse Weibull audit</h2>
+        <p className="hint">
+          Stated inverse Weibull claims recomputed
+          from shape c and scale lambda (CDF
+          1 - exp(-(lambda/x)^c)): shape c = 2,
+          scale lambda = 1 has mean 1.7725,
+          median 1.2011, mode 0.8165,
+          P(X &lt;= 2) = 0.2212 and
+          P(X &gt; 2) = 0.7788 — not the plain
+          Weibull mean 0.8862, median 0.8326,
+          mode 0.7071 or CDF 0.9817, and no
+          finite variance at c = 2, mean at
+          c &lt;= 1 or skewness at c &lt;= 3.
+        </p>
+        {inverseWeibull && inverseWeibull.inverse_weibull_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {inverseWeibull.inverse_weibull_error_rate === null
+                  ? "—"
+                  : `${Math.round(inverseWeibull.inverse_weibull_error_rate * 100)}% of stated inverse Weibull claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({inverseWeibull.total_errors}/{inverseWeibull.inverse_weibull_claims_checked}{" "}
+                claims) · {inverseWeibull.inverse_weibull_claims_correct} correct
+              </span>
+            </p>
+            {inverseWeibull.worst_steps.length > 0 && (
+              <ul>
+                {inverseWeibull.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated inverse Weibull claims recorded yet.
           </p>
         )}
       </section>

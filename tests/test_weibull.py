@@ -1,4 +1,4 @@
-"""Weibull audit (v1.186.0): characteristic life != mean."""
+"""Weibull audit (v1.187.0): characteristic life != mean."""
 from fastapi.testclient import TestClient
 
 from app.judge import RuleBasedJudge
@@ -144,6 +144,16 @@ def test_invalid_and_unrelated():
         "Weibull distribution with shape k = 2, "
         "scale lambda = 10 given that it rained, "
         "mean = 10.") == []
+    # Inverse Weibull is a different distribution
+    # (its own audit); not claimed here even with
+    # shape k wording this audit would parse.
+    assert _kinds(
+        "Inverse Weibull distribution with "
+        "shape k = 2, scale lambda = 1, "
+        "mean = 1.7725.") == []
+    assert _kinds(
+        "Inverse-Weibull distribution with "
+        "shape = 2, scale = 1, mean = 1.7725.") == []
 
 
 def test_aggregate_and_endpoint(tmp_path):
@@ -168,7 +178,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.186.0"
+            == "1.187.0"
         body = client.get("/metrics/weibull").json()
         assert "weibull_claims_checked" in body
         assert "wrong_hazard" in body["by_kind"]
