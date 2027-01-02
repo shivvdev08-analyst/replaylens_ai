@@ -174,6 +174,7 @@ from .gompertz import gompertz
 from .inverse_weibull import inverse_weibull
 from .lomax import lomax
 from .inverse_rayleigh import inverse_rayleigh
+from .half_t import half_t
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -270,7 +271,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
             "in-memory storage, rule-based judge by default, optional "
             "LLM judge."
         ),
-        version="1.189.0",
+        version="1.190.0",
     )
     resolved_key = resolve_api_key() if api_key is None else (api_key or None)
     redaction_on = resolve_redaction() if redaction is None else redaction
@@ -342,7 +343,7 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
 
     @app.get("/health")
     def health() -> dict:
-        body = {"ok": True, "service": "replaylens-ai", "version": "1.189.0",
+        body = {"ok": True, "service": "replaylens-ai", "version": "1.190.0",
                 "judge": judge.name, "store": store.name,
                 "auth": "api-key" if resolved_key else "disabled",
                 "redaction": "enabled" if redaction_on else "disabled",
@@ -5227,6 +5228,42 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         is null when none stated.
         """
         return inverse_rayleigh(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/half-t")
+    def metrics_half_t(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Half-t: folded Student's t, X = sigma*|T_nu|.
+
+        Parameterization: degrees of freedom
+        nu > 0, scale sigma > 0, density
+        2*t_pdf(x/sigma; nu)/sigma, CDF
+        2*T_nu(x/sigma) - 1, x >= 0. The judge
+        never applies that CDF, so "Half-t
+        distribution with degrees of freedom
+        nu = 3 and scale sigma = 1, so the
+        mean is 0.7979" passes judging
+        whenever grounded -- 0.7979 is only
+        the half-normal mean; half-t mean
+        1.1027, variance 1.7841, sd 1.3357,
+        median 0.7649, mode 0,
+        P(X <= 1) = 0.6090, P(X > 1) = 0.3910,
+        not the plain Student's t mean/median
+        0 or CDF 0.8045, and no finite mean
+        at nu <= 1, variance/sd at nu <= 2 or
+        skewness at nu <= 3. Conditional
+        sentences are not parsed. Correct
+        claims are counted, so the rate is
+        null when none stated.
+        """
+        return half_t(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 

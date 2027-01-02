@@ -1,4 +1,4 @@
-"""Generalized Pareto audit (v1.189.0): xi sets the tail."""
+"""Generalized Pareto audit (v1.190.0): xi sets the tail."""
 from fastapi.testclient import TestClient
 
 from app.generalized_pareto import (
@@ -231,7 +231,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.189.0"
+            == "1.190.0"
         body = client.get(
             "/metrics/generalized-pareto").json()
         assert "generalized_pareto_claims_checked" in body

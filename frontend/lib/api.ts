@@ -3979,6 +3979,60 @@ export interface Lomax {
   note: string;
 }
 
+export interface InverseRayleigh {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_inverse_rayleigh_claims: number;
+  inverse_rayleigh_claims_checked: number;
+  inverse_rayleigh_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  inverse_rayleigh_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    inverse_rayleigh_claims_checked: number;
+    errors: number;
+    inverse_rayleigh_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    inverse_rayleigh_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
+export interface HalfT {
+  verdict: string;
+  total_traces: number; traces_with_errors: number;
+  steps_checked: number;
+  steps_with_half_t_claims: number;
+  half_t_claims_checked: number;
+  half_t_claims_correct: number;
+  steps_with_errors: number; total_errors: number;
+  half_t_error_rate: number | null;
+  by_kind: Record<string, number>;
+  by_agent: { agent_name: string; steps_checked: number;
+    steps_with_errors: number;
+    half_t_claims_checked: number;
+    errors: number;
+    half_t_error_rate: number | null }[];
+  worst_steps: { trace_id: string; step_id: string;
+    agent_name: string;
+    input_preview: string; output_preview: string;
+    evidence_chunks: number;
+    half_t_claims_checked: number;
+    error_count: number; kinds: string[];
+    judge_passed: boolean | null;
+    examples: { kind: string; claim: string;
+      detail: string }[] }[];
+  note: string;
+}
+
 export interface Sequences {
   verdict: string;
   total_traces: number; traces_with_errors: number;
@@ -4617,6 +4671,11 @@ export const api = {
     request<InverseWeibull>("/metrics/inverse-weibull?limit=5"),
   lomax: () =>
     request<Lomax>("/metrics/lomax?limit=5"),
+  inverseRayleigh: () =>
+    request<InverseRayleigh>(
+      "/metrics/inverse-rayleigh?limit=5"),
+  halfT: () =>
+    request<HalfT>("/metrics/half-t?limit=5"),
   flakiness: () => request<Flakiness>("/metrics/flakiness?limit=5"),
   judgeDisagreements: () =>
     request<JudgeDisagreements>("/judge/disagreements?limit=5"),

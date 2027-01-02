@@ -161,6 +161,8 @@ import {
   type Gompertz,
   type InverseWeibull,
   type Lomax,
+  type InverseRayleigh,
+  type HalfT,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -501,6 +503,10 @@ export default function Home() {
     useState<InverseWeibull | null>(null);
   const [lomax, setLomax] =
     useState<Lomax | null>(null);
+  const [inverseRayleigh, setInverseRayleigh] =
+    useState<InverseRayleigh | null>(null);
+  const [halfT, setHalfT] =
+    useState<HalfT | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -528,7 +534,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -697,6 +703,8 @@ export default function Home() {
       api.gompertz(),
       api.inverseWeibull(),
       api.lomax(),
+      api.inverseRayleigh(),
+      api.halfT(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -866,6 +874,8 @@ export default function Home() {
     setGompertz(gompertzM);
     setInverseWeibull(inverseWeibullM);
     setLomax(lomaxM);
+    setInverseRayleigh(inverseRayleighM);
+    setHalfT(halfTM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8769,6 +8779,114 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Lomax claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Inverse Rayleigh audit">
+        <h2>Inverse Rayleigh audit</h2>
+        <p className="hint">
+          Stated inverse Rayleigh claims
+          recomputed from scale sigma (CDF
+          exp(-sigma^2/x^2)): scale sigma = 1
+          has mean 1.7725, median 1.2011, mode
+          0.8165, P(X &lt;= 2) = 0.7788 and
+          P(X &gt; 2) = 0.2212 — not the plain
+          Rayleigh mean 1.2533, median 1.1774,
+          mode 1 or CDF 0.8647, and no finite
+          variance, sd or skewness at any
+          sigma (E[X^2] diverges).
+        </p>
+        {inverseRayleigh && inverseRayleigh.inverse_rayleigh_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {inverseRayleigh.inverse_rayleigh_error_rate === null
+                  ? "—"
+                  : `${Math.round(inverseRayleigh.inverse_rayleigh_error_rate * 100)}% of stated Inverse Rayleigh claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({inverseRayleigh.total_errors}/{inverseRayleigh.inverse_rayleigh_claims_checked}{" "}
+                claims) · {inverseRayleigh.inverse_rayleigh_claims_correct} correct
+              </span>
+            </p>
+            {inverseRayleigh.worst_steps.length > 0 && (
+              <ul>
+                {inverseRayleigh.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Inverse Rayleigh claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Half-t audit">
+        <h2>Half-t audit</h2>
+        <p className="hint">
+          Stated half-t claims recomputed from
+          degrees of freedom nu and scale sigma
+          (CDF 2*T_nu(x/sigma) - 1): nu = 3,
+          sigma = 1 has mean 1.1027, variance
+          1.7841, sd 1.3357, median 0.7649,
+          mode 0, P(X &lt;= 1) = 0.6090 and
+          P(X &gt; 1) = 0.3910 — not the plain
+          Student&apos;s t mean/median 0 or CDF
+          0.8045, not the half-normal mean
+          0.7979, median 0.6745, variance
+          0.3634, sd 0.6028 or CDF 0.6827, and
+          no finite mean at nu &lt;= 1,
+          variance/sd at nu &lt;= 2 or skewness
+          at nu &lt;= 3.
+        </p>
+        {halfT && halfT.half_t_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {halfT.half_t_error_rate === null
+                  ? "—"
+                  : `${Math.round(halfT.half_t_error_rate * 100)}% of stated Half-t claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({halfT.total_errors}/{halfT.half_t_claims_checked}{" "}
+                claims) · {halfT.half_t_claims_correct} correct
+              </span>
+            </p>
+            {halfT.worst_steps.length > 0 && (
+              <ul>
+                {halfT.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Half-t claims recorded yet.
           </p>
         )}
       </section>
