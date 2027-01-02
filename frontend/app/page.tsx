@@ -164,6 +164,7 @@ import {
   type InverseRayleigh,
   type HalfT,
   type Moyal,
+  type Semicircle,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -510,6 +511,8 @@ export default function Home() {
     useState<HalfT | null>(null);
   const [moyal, setMoyal] =
     useState<Moyal | null>(null);
+  const [semicircle, setSemicircle] =
+    useState<Semicircle | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -537,7 +540,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM, moyalM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM, moyalM, semicircleM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -709,6 +712,7 @@ export default function Home() {
       api.inverseRayleigh(),
       api.halfT(),
       api.moyal(),
+      api.semicircle(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -881,6 +885,7 @@ export default function Home() {
     setInverseRayleigh(inverseRayleighM);
     setHalfT(halfTM);
     setMoyal(moyalM);
+    setSemicircle(semicircleM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8947,6 +8952,61 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Moyal claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Wigner semicircle audit">
+        <h2>Wigner semicircle audit</h2>
+        <p className="hint">
+          Stated Wigner semicircle claims
+          recomputed from centre mu and
+          radius R (support [mu - R, mu + R],
+          CDF 1/2 + [t sqrt(1 - t^2) +
+          asin(t)]/pi): mu = 0, R = 2 has
+          mean, median and mode 0, variance
+          1, sd 1, skewness 0,
+          P(X &lt;= 1) = 0.8045 and
+          P(X &gt; 1) = 0.1955 — not the
+          uniform variance 1.3333, sd 1.1547
+          or CDF 0.75, and not the arcsine
+          variance 2, sd 1.4142 or CDF
+          0.6667 on the same support.
+        </p>
+        {semicircle && semicircle.semicircle_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {semicircle.semicircle_error_rate === null
+                  ? "—"
+                  : `${Math.round(semicircle.semicircle_error_rate * 100)}% of stated Wigner semicircle claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({semicircle.total_errors}/{semicircle.semicircle_claims_checked}{" "}
+                claims) · {semicircle.semicircle_claims_correct} correct
+              </span>
+            </p>
+            {semicircle.worst_steps.length > 0 && (
+              <ul>
+                {semicircle.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Wigner semicircle claims recorded yet.
           </p>
         )}
       </section>

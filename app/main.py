@@ -177,6 +177,7 @@ from .lomax import lomax
 from .inverse_rayleigh import inverse_rayleigh
 from .half_t import half_t
 from .moyal import moyal
+from .semicircle import semicircle
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -5304,6 +5305,44 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return moyal(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/semicircle")
+    def metrics_semicircle(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Wigner semicircle: bounded, symmetric.
+
+        Parameterization: centre mu, radius
+        R > 0, support [mu - R, mu + R],
+        density 2 sqrt(R^2 - (x - mu)^2)
+        /(pi R^2), CDF 1/2 +
+        [t sqrt(1 - t^2) + asin(t)]/pi,
+        t = (x - mu)/R clamped. The judge
+        never applies that CDF, so "Wigner
+        semicircle distribution with centre
+        mu = 0 and radius R = 2, so the
+        variance is 1.3333" passes judging
+        whenever grounded -- 1.3333 is only
+        the uniform variance on the same
+        support; semicircle mean, median
+        and mode 0, variance 1, sd 1,
+        skewness 0, P(X <= 1) = 0.8045,
+        P(X > 1) = 0.1955, not the uniform
+        sd 1.1547 or CDF 0.75, and not the
+        arcsine variance 2, sd 1.4142 or
+        CDF 0.6667. Conditional sentences
+        are not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return semicircle(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
