@@ -5,4 +5,4 @@
 # literal, so a version bump touches this file plus the two places that
 # cannot import Python: frontend/package.json and README.md (guarded by
 # tests/test_version.py).
-__version__ = "1.191.0"
+__version__ = "1.192.0"

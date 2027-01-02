@@ -163,6 +163,7 @@ import {
   type Lomax,
   type InverseRayleigh,
   type HalfT,
+  type Moyal,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -507,6 +508,8 @@ export default function Home() {
     useState<InverseRayleigh | null>(null);
   const [halfT, setHalfT] =
     useState<HalfT | null>(null);
+  const [moyal, setMoyal] =
+    useState<Moyal | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -534,7 +537,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM, moyalM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -705,6 +708,7 @@ export default function Home() {
       api.lomax(),
       api.inverseRayleigh(),
       api.halfT(),
+      api.moyal(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -876,6 +880,7 @@ export default function Home() {
     setLomax(lomaxM);
     setInverseRayleigh(inverseRayleighM);
     setHalfT(halfTM);
+    setMoyal(moyalM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -8887,6 +8892,61 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Half-t claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Moyal audit">
+        <h2>Moyal audit</h2>
+        <p className="hint">
+          Stated Moyal claims recomputed from
+          location mu and scale sigma
+          (CDF erfc(exp(-z/2)/sqrt(2))): mu = 0,
+          sigma = 1 has mean 1.2704, variance
+          4.9348, sd 2.2214, median 0.7876,
+          mode 0, skewness 1.5351,
+          P(X &lt;= 1) = 0.5442 and
+          P(X &gt; 1) = 0.4558 — not the normal
+          mean/median 0, skewness 0 or CDF
+          0.8413, and not the Gumbel mean
+          0.5772, variance 1.6449, median
+          0.3665, skewness 1.1395 or CDF
+          0.6922.
+        </p>
+        {moyal && moyal.moyal_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {moyal.moyal_error_rate === null
+                  ? "—"
+                  : `${Math.round(moyal.moyal_error_rate * 100)}% of stated Moyal claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({moyal.total_errors}/{moyal.moyal_claims_checked}{" "}
+                claims) · {moyal.moyal_claims_correct} correct
+              </span>
+            </p>
+            {moyal.worst_steps.length > 0 && (
+              <ul>
+                {moyal.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated Moyal claims recorded yet.
           </p>
         )}
       </section>

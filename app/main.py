@@ -176,6 +176,7 @@ from .inverse_weibull import inverse_weibull
 from .lomax import lomax
 from .inverse_rayleigh import inverse_rayleigh
 from .half_t import half_t
+from .moyal import moyal
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -5265,6 +5266,44 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         null when none stated.
         """
         return half_t(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/moyal")
+    def metrics_moyal(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Moyal: right-skewed, mode at mu.
+
+        Parameterization: location mu, scale
+        sigma > 0, density
+        exp(-(z + exp(-z))/2)/(sqrt(2 pi)
+        sigma), CDF erfc(exp(-z/2)/sqrt(2)),
+        z = (x - mu)/sigma. The judge never
+        applies that CDF, so "Moyal
+        distribution with location mu = 0
+        and scale sigma = 1, so the mean is
+        0.5772" passes judging whenever
+        grounded -- 0.5772 is only the
+        Gumbel mean; Moyal mean 1.2704,
+        variance 4.9348, sd 2.2214, median
+        0.7876, mode 0, skewness 1.5351,
+        P(X <= 1) = 0.5442, P(X > 1) =
+        0.4558, not the normal mean/median
+        0, skewness 0 or CDF 0.8413, and not
+        the Gumbel variance 1.6449, median
+        0.3665, skewness 1.1395 or CDF
+        0.6922. Conditional sentences are
+        not parsed. Correct claims are
+        counted, so the rate is null when
+        none stated.
+        """
+        return moyal(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
