@@ -1,6 +1,7 @@
-"""Generalized normal audit (v1.190.0): alpha is not sd."""
+"""Generalized normal audit: alpha is not sd."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.generalized_normal import (
     generalized_normal, extract_generalized_normal)
 from app.judge import RuleBasedJudge
@@ -182,7 +183,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/generalized-normal").json()
         assert "generalized_normal_claims_checked" in body

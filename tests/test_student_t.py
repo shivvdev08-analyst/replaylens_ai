@@ -1,6 +1,7 @@
-"""Student's t audit (v1.190.0): variance nu/(nu-2)."""
+"""Student's t audit: variance nu/(nu-2)."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
@@ -161,7 +162,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/student-t").json()
         assert "student_t_claims_checked" in body
         assert "wrong_variance" in body["by_kind"]

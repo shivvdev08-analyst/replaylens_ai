@@ -3,6 +3,7 @@ triage items -- same claim across traces is one bug, different numbers
 stay separate, regression-test coverage is reported."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.failures import normalize_claim
 from app.main import create_app
 
@@ -103,4 +104,4 @@ def test_empty_and_unjudged_are_zero_not_invented():
         "type": "output", "content": "Refund within 90 days.",
         "evidence_chunks": EVIDENCE})  # recorded, never judged
     assert client.get("/failures").json()["total_clusters"] == 0
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

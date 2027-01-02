@@ -1,6 +1,7 @@
 """Instrumentation coverage (v1.36.0): recording completeness audit."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.instrumentation import instrumentation_coverage
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
@@ -102,4 +103,4 @@ def test_endpoint_and_version():
     assert body["gaps"]["traces_with_unevidenced_output"][0][
         "trace_id"] == created["id"]
     assert client.get("/metrics/instrumentation?limit=0").status_code == 422
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

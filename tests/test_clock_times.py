@@ -1,6 +1,7 @@
 """Clock-time audit (v1.61.0): grounded times, wrong clock maths."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.clock_times import clock_times, extract_clock_times
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -135,7 +136,7 @@ def test_no_clock_times_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "when?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={

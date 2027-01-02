@@ -1,6 +1,7 @@
-"""F-distribution audit (v1.190.0): mean d2/(d2-2)."""
+"""F-distribution audit: mean d2/(d2-2)."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.f_distribution import (
     extract_f_distribution, f_distribution)
 from app.judge import RuleBasedJudge
@@ -183,7 +184,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/f-distribution").json()
         assert "f_distribution_claims_checked" in body

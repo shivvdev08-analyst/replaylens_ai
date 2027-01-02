@@ -1,6 +1,7 @@
-"""Gradient-accumulation audit (v1.190.0): grounded, wrong."""
+"""Gradient-accumulation audit: grounded, wrong."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.gradient_accumulation import (
     extract_gradient_accumulation, gradient_accumulation)
 from app.judge import RuleBasedJudge
@@ -186,8 +187,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == (
-        "1.190.0")
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "accum-demo",
         "input": REQUEST}).json()

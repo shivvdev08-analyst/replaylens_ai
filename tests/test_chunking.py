@@ -1,6 +1,7 @@
-"""RAG chunking audit (v1.190.0): grounded, wrong stride."""
+"""RAG chunking audit: grounded, wrong stride."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.chunking import chunking, extract_chunking
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -149,7 +150,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.190.0"
+        assert health["version"] == __version__
         body = client.get("/metrics/chunking").json()
         assert "chunking_claims_checked" in body
         assert "wrong_chunk_count" in body["by_kind"]

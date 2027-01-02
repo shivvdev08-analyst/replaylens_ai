@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "examples"))
 
 from replaylens_client import ReplayLensClient, ReplayLensError  # noqa: E402
 
+from app import __version__
 from app.main import create_app  # noqa: E402
 
 EVIDENCE = ["Refund policy: customers can request a full refund within "
@@ -171,4 +172,4 @@ def test_instrumented_example_end_to_end():
 
 def test_health_version():
     client, _api = _api_client()
-    assert client.health()["version"] == "1.190.0"
+    assert client.health()["version"] == __version__

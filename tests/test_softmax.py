@@ -1,6 +1,7 @@
-"""Softmax audit (v1.190.0): grounded numbers, wrong softmax."""
+"""Softmax audit: grounded numbers, wrong softmax."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
@@ -148,8 +149,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == (
-        "1.190.0")
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "softmax-demo",
         "input": REQUEST}).json()

@@ -3,6 +3,7 @@ pass rate/groundedness per tag, multi-tag traces counted in each tag,
 unjudged tags null and last on quality sort."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 
 EVIDENCE = ["Refund policy: customers can request a full refund "
@@ -90,4 +91,4 @@ def test_empty_and_version():
     client = _client()
     body = client.get("/tags").json()
     assert body["total_tags"] == 0 and body["tags"] == []
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

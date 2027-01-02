@@ -1,6 +1,7 @@
 """Markdown incident report (v1.30.0): human-readable trace export."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import Step, Trace
 from app.report import build_trace_report
@@ -94,4 +95,4 @@ def test_step_text_cannot_break_out_of_its_fence():
 def test_unknown_trace_404_and_version():
     client = _client()
     assert client.get("/traces/nope/report").status_code == 404
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

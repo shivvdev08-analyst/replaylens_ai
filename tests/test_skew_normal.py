@@ -1,6 +1,7 @@
-"""Skew-normal audit (v1.190.0): xi is not the mean."""
+"""Skew-normal audit: xi is not the mean."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.skew_normal import (
     skew_normal, extract_skew_normal)
 from app.judge import RuleBasedJudge
@@ -191,7 +192,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/skew-normal").json()
         assert "skew_normal_claims_checked" in body

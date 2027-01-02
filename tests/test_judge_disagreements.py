@@ -3,6 +3,7 @@ agreement rate — steps where a human overruled the judge, split into
 suspected false positives / false negatives."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.feedback import disagreement_queue
 from app.main import create_app
 
@@ -125,4 +126,4 @@ def test_newest_label_first_and_cleared_label_leaves_queue():
 
 def test_health_version():
     client = _client()
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

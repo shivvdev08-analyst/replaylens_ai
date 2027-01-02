@@ -1,6 +1,7 @@
 """List-count audit (v1.55.0): grounded numbers, miscounted list."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.list_counts import extract_list_counts, list_counts
 from app.main import create_app
@@ -125,7 +126,7 @@ def test_filters_and_worst_steps():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     res = client.get("/metrics/list-counts")
     assert res.status_code == 200
     body = res.json()

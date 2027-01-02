@@ -3,6 +3,7 @@ missing candidates make the suite incomplete (never passed), unknown
 candidate ids are rejected before anything runs, empty is not passed."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.regression_suite import suite_status
 
@@ -110,4 +111,4 @@ def test_empty_suite_is_not_passed():
     body = client.post("/regression-tests/run-all", json={}).json()
     assert body["status"] == "empty" and body["suite_passed"] is False
     assert body["total_selected"] == 0 and body["pass_rate"] is None
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

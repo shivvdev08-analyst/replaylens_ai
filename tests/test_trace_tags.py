@@ -5,6 +5,7 @@ import sqlite3
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import Trace, normalize_tags
 from app.store import SqliteStore
@@ -124,4 +125,4 @@ def test_secret_looking_tag_is_redacted_before_storage():
 
 
 def test_health_reports_new_version():
-    assert _client().get("/health").json()["version"] == "1.190.0"
+    assert _client().get("/health").json()["version"] == __version__

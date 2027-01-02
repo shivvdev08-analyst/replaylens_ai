@@ -1,6 +1,7 @@
-"""Maxwell-Boltzmann audit (v1.190.0): mean 2a*sqrt(2/pi)."""
+"""Maxwell-Boltzmann audit: mean 2a*sqrt(2/pi)."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.main import create_app
 from app.maxwell_boltzmann import (
@@ -144,7 +145,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/maxwell-boltzmann").json()
         assert "maxwell_boltzmann_claims_checked" in body

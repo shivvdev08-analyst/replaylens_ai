@@ -6,6 +6,7 @@ distributions and agent comparison reports p50/p95 with p95 sorts.
 import pytest
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.percentiles import distribution, percentile
 
@@ -109,4 +110,4 @@ def test_comparison_p95_and_sort():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.190.0"
+    assert _client().get("/health").json()["version"] == __version__

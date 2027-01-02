@@ -1,6 +1,7 @@
 """Evidence utilisation (v1.32.0): retrieved chunks vs answer use."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.evidence import evidence_utilisation
 from app.main import create_app
 from app.models import Step, StepType, Trace
@@ -97,4 +98,4 @@ def test_endpoint_and_version():
     assert body["utilisation_rate"] == 0.5
     assert client.get(
         "/metrics/evidence", params={"limit": 0}).status_code == 422
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

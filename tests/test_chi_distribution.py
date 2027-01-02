@@ -1,6 +1,7 @@
-"""Chi audit (v1.190.0): mean sqrt(2)Gamma((k+1)/2)/Gamma(k/2)."""
+"""Chi audit: mean sqrt(2)Gamma((k+1)/2)/Gamma(k/2)."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.chi_distribution import (
     chi_distribution, extract_chi_distribution)
 from app.judge import RuleBasedJudge
@@ -154,7 +155,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/chi-distribution").json()
         assert "chi_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

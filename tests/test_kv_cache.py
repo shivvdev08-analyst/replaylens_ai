@@ -1,6 +1,7 @@
-"""KV-cache audit (v1.190.0): grounded, wrong cache maths."""
+"""KV-cache audit: grounded, wrong cache maths."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.kv_cache import extract_kv_cache, kv_cache
 from app.main import create_app
@@ -202,8 +203,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == (
-        "1.190.0")
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "kv-cache-demo",
         "input": REQUEST}).json()

@@ -1,6 +1,7 @@
-"""Inverse Weibull audit (v1.190.0): not plain Weibull."""
+"""Inverse Weibull audit: not plain Weibull."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.inverse_weibull import (
     extract_inverse_weibull, inverse_weibull)
 from app.judge import RuleBasedJudge
@@ -247,7 +248,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/inverse-weibull").json()
         assert "inverse_weibull_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

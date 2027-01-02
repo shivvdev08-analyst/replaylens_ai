@@ -5,6 +5,7 @@ import re
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import Step, Trace
 from app.otel_export import build_otlp_export
@@ -128,4 +129,4 @@ def test_long_content_truncated_and_missing_trace_404():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.190.0"
+    assert _client().get("/health").json()["version"] == __version__

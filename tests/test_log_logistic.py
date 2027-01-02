@@ -1,6 +1,7 @@
-"""Log-logistic audit (v1.190.0): alpha is median, not mean."""
+"""Log-logistic audit: alpha is median, not mean."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.log_logistic import extract_log_logistic, log_logistic
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -152,7 +153,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/log-logistic").json()
         assert "log_logistic_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

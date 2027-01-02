@@ -1,6 +1,7 @@
-"""Activation audit (v1.190.0): grounded, wrong activations."""
+"""Activation audit: grounded, wrong activations."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.activation import activation, extract_activation
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -147,8 +148,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == (
-        "1.190.0")
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "activation-demo",
         "input": REQUEST}).json()

@@ -1,6 +1,7 @@
 """Prompt-injection audit (v1.46.0): instructions in untrusted content."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
@@ -125,7 +126,7 @@ def test_filters_and_agent_rates():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "refund window?"}).json()
     client.post(f"/traces/{trace['id']}/steps", json={

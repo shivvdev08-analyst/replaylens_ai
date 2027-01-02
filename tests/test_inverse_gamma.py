@@ -1,6 +1,7 @@
-"""Inverse-gamma audit (v1.190.0): moments need alpha."""
+"""Inverse-gamma audit: moments need alpha."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.inverse_gamma import (
     extract_inverse_gamma, inverse_gamma)
 from app.judge import RuleBasedJudge
@@ -207,7 +208,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/inverse-gamma").json()
         assert "inverse_gamma_claims_checked" in body

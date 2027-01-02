@@ -1,6 +1,7 @@
-"""Logistic-distribution audit (v1.190.0): pi^2 s^2/3."""
+"""Logistic-distribution audit: pi^2 s^2/3."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.logistic_distribution import (
     extract_logistic_distribution, logistic_distribution)
 from app.judge import RuleBasedJudge
@@ -192,7 +193,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/logistic-distribution").json()
         assert "logistic_distribution_claims_checked" in body

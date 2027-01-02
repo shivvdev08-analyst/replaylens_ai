@@ -1,6 +1,7 @@
-"""Confidence-interval audit (v1.190.0): SE is not SD."""
+"""Confidence-interval audit: SE is not SD."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.confidence_interval import (
     confidence_interval, extract_confidence_interval)
 from app.judge import RuleBasedJudge
@@ -143,7 +144,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.190.0"
+        assert health["version"] == __version__
         body = client.get(
             "/metrics/confidence-interval").json()
         assert "confidence_interval_claims_checked" in body

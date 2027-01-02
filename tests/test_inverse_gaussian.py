@@ -1,7 +1,8 @@
-"""Inverse Gaussian audit (v1.190.0): mu is the
+"""Inverse Gaussian audit: mu is the
 mean, not the median."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.inverse_gaussian import (
     extract_inverse_gaussian, inverse_gaussian)
 from app.judge import RuleBasedJudge
@@ -157,7 +158,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/inverse-gaussian").json()
         assert "inverse_gaussian_claims_checked" in body

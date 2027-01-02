@@ -1,7 +1,8 @@
-"""Linear regression audit (v1.190.0): slope is
+"""Linear regression audit: slope is
 Sxy/Sxx, not r."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.linear_regression import (
     extract_linear_regression, linear_regression)
@@ -141,7 +142,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.190.0"
+        assert health["version"] == __version__
         body = client.get(
             "/metrics/linear-regression").json()
         assert "linear_regression_claims_checked" in body

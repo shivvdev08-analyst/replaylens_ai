@@ -1,6 +1,7 @@
-"""Dagum audit (v1.190.0): b is scale, not a summary."""
+"""Dagum audit: b is scale, not a summary."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.dagum import dagum, extract_dagum
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -169,7 +170,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/dagum").json()
         assert "dagum_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

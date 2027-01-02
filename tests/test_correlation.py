@@ -1,6 +1,7 @@
-"""Correlation audit (v1.190.0): grounded numbers, wrong r."""
+"""Correlation audit: grounded numbers, wrong r."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.correlation import correlation, extract_correlation
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -192,7 +193,7 @@ def test_no_correlation_claims_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     created = client.post("/traces", json={
         "agent_name": "stats-agent", "input": REQUEST}).json()
     client.post(f"/traces/{created['id']}/steps", json={

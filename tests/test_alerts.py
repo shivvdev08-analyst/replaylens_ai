@@ -3,6 +3,7 @@ REPLAYLENS_ALERT_WEBHOOK_URL, best-effort delivery, never breaks judging."""
 import pytest
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.alerts import resolve_alert_config
 from app.main import create_app
 
@@ -73,7 +74,7 @@ def test_alerts_disabled_by_default_and_health_never_shows_url():
     client.post(f"/traces/{trace_id}/judge")
     assert calls == []
     health = client.get("/health").json()
-    assert health["alerts"] == "disabled" and health["version"] == "1.190.0"
+    assert health["alerts"] == "disabled" and health["version"] == __version__
 
     enabled = _client([])
     health = enabled.get("/health").json()

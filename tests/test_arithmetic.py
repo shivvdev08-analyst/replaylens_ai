@@ -1,6 +1,7 @@
 """Arithmetic audit (v1.46.0): grounded numbers, wrong computation."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.arithmetic import arithmetic, scan_output
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -136,7 +137,7 @@ def test_agent_tag_filters_and_worst_first():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "seats?"}).json()
     client.post(f"/traces/{trace['id']}/steps", json={

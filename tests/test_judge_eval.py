@@ -4,6 +4,7 @@ hard cases the lexical judge is expected to miss — tests pin the honest
 score, so improving the judge must update them deliberately."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.judge_eval import CASES, EvalCase, evaluate_judge
 from app.main import create_app
@@ -73,4 +74,4 @@ def test_evaluation_endpoint():
     assert body["cases"] == 20
     assert body["confusion"]["tp"] == 10
     assert "synthetic" in body["dataset"]
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

@@ -1,6 +1,7 @@
-"""LLM API-cost audit (v1.190.0): grounded, wrong pricing."""
+"""LLM API-cost audit: grounded, wrong pricing."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.api_cost import api_cost, extract_api_cost
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -167,7 +168,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.190.0"
+        assert health["version"] == __version__
         body = client.get("/metrics/api-cost").json()
         assert "api_cost_claims_checked" in body
         assert "wrong_cost_per_request" in body["by_kind"]

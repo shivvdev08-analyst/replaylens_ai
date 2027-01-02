@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.drift import quality_drift
 from app.main import create_app
 from app.models import FlaggedClaim, JudgeResult, Step, StepType, Trace
@@ -112,7 +113,7 @@ def test_latency_cost_pct_change_and_unjudged_ignored():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     empty = client.get("/metrics/drift").json()
     assert empty["verdict"] == "insufficient_data"
     assert empty["window_days"] == 7

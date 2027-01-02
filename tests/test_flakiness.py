@@ -1,6 +1,7 @@
 """Repeat-run flakiness (v1.32.0): same input, inconsistent verdicts."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.flakiness import flakiness
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
@@ -79,7 +80,7 @@ def test_filters_min_runs_and_sorting():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     empty = client.get("/metrics/flakiness").json()
     assert empty["repeated_groups"] == 0
     assert empty["inconsistent_group_rate"] is None

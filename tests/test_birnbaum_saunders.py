@@ -1,6 +1,7 @@
-"""Birnbaum-Saunders audit (v1.190.0): beta is the median."""
+"""Birnbaum-Saunders audit: beta is the median."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.birnbaum_saunders import (
     birnbaum_saunders, extract_birnbaum_saunders)
 from app.judge import RuleBasedJudge
@@ -169,7 +170,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/birnbaum-saunders").json()
         assert "birnbaum_saunders_claims_checked" in body

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import Trace
 
@@ -110,4 +111,4 @@ def test_delete_persists_in_sqlite(tmp_path):
     _, reopened = _client(db_path=db)
     assert reopened.get(f"/traces/{trace_id}").status_code == 404
     assert reopened.get("/regression-tests").json() == []
-    assert reopened.get("/health").json()["version"] == "1.190.0"
+    assert reopened.get("/health").json()["version"] == __version__

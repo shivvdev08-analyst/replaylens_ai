@@ -9,6 +9,7 @@ string never counts as having that kind.
 """
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import FlaggedClaim, JudgeResult, Step, Trace
 from app.store import SqliteStore, filter_traces, normalize_flag_kind
@@ -139,4 +140,4 @@ def test_mentioning_a_kind_string_is_not_having_that_kind(tmp_path):
 
 def test_health_reports_new_version():
     c, _ = _client()
-    assert c.get("/health").json()["version"] == "1.190.0"
+    assert c.get("/health").json()["version"] == __version__

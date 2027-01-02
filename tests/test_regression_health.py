@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import JudgeResult, RegressionRun, RegressionTest
 from app.regression_health import regression_health
@@ -102,7 +103,7 @@ def test_future_dated_run_age_clamps_to_zero():
 
 def test_endpoint_end_to_end():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     empty = client.get("/regression-tests/health").json()
     assert empty["verdict"] == "no_tests"
 

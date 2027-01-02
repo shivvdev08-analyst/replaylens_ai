@@ -1,6 +1,7 @@
-"""Half-Cauchy audit (v1.190.0): folded Cauchy, no mean."""
+"""Half-Cauchy audit: folded Cauchy, no mean."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.half_cauchy import extract_half_cauchy, half_cauchy
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -154,7 +155,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/half-cauchy").json()
         assert "half_cauchy_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

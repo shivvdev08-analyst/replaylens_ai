@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
 from app.trend import metrics_trend
@@ -75,4 +76,4 @@ def test_trend_endpoint_and_validation():
     assert client.get("/metrics/trend?bucket=week").status_code == 422
     assert client.get("/metrics/trend?limit=0").status_code == 422
     assert client.get("/metrics/trend?limit=91").status_code == 422
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__

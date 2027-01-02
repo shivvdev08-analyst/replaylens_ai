@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import Step, StepType, Trace
 from app.step_sequence import step_sequence
@@ -113,7 +114,7 @@ def test_no_traces_rate_null_and_filters_and_api(tmp_path):
 
     client = TestClient(create_app(db_path=str(tmp_path / "t.db")))
     health = client.get("/health").json()
-    assert health["version"] == "1.190.0"
+    assert health["version"] == __version__
     body = client.get("/metrics/step-sequence").json()
     assert body["verdict"] in ("clean", "issues_found")
     assert set(body["by_kind"]) == {

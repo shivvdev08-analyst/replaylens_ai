@@ -1,6 +1,7 @@
-"""Discrete uniform audit (v1.190.0): n = b-a+1."""
+"""Discrete uniform audit: n = b-a+1."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.discrete_uniform import (
     discrete_uniform, extract_discrete_uniform)
 from app.judge import RuleBasedJudge
@@ -197,7 +198,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get(
             "/metrics/discrete-uniform").json()
         assert "discrete_uniform_claims_checked" in body

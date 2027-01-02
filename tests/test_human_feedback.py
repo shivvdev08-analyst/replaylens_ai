@@ -2,6 +2,7 @@
 judged steps, agreement rate + disagreement direction in /metrics."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.feedback import feedback_summary
 from app.main import create_app
 
@@ -132,4 +133,4 @@ def test_feedback_persists_in_sqlite_and_note_is_redacted(tmp_path):
     assert fb["verdict"] == "disagree"
     assert "shivv.dev08@gmail.com" not in fb["note"]
     assert "[redacted:email]" in fb["note"]
-    assert reopened.get("/health").json()["version"] == "1.190.0"
+    assert reopened.get("/health").json()["version"] == __version__

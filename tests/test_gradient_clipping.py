@@ -1,6 +1,7 @@
-"""Gradient-clipping audit (v1.190.0): grounded, wrong clip."""
+"""Gradient-clipping audit: grounded, wrong clip."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.gradient_clipping import (
     extract_gradient_clipping, gradient_clipping)
 from app.judge import RuleBasedJudge
@@ -158,8 +159,7 @@ def test_audit_aggregation_and_filters():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=":memory:"))
-    assert client.get("/health").json()["version"] == (
-        "1.190.0")
+    assert client.get("/health").json()["version"] == __version__
     trace = client.post("/traces", json={
         "agent_name": "clip-demo",
         "input": REQUEST}).json()

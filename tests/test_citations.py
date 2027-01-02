@@ -1,6 +1,7 @@
 """Citation-integrity audit (v1.44.0): references that point at nothing."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.citations import citation_numbers, citations, strip_citations
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -130,7 +131,7 @@ def test_no_output_steps_rate_null_and_agent_sort():
 
 def test_endpoint_and_version():
     client = TestClient(create_app())
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     body = client.get("/metrics/citations").json()
     assert body["verdict"] in ("clean", "issues_found", "no_output_steps")
     assert "dangling_citation" in body["by_kind"]

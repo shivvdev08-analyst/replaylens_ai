@@ -1,6 +1,7 @@
 """The Next.js frontend (localhost:3000) must be allowed to call the API."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 
 
@@ -9,7 +10,7 @@ def test_cors_allows_nextjs_dev_origin():
     res = client.get("/health", headers={"Origin": "http://localhost:3000"})
     assert res.status_code == 200
     assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
-    assert res.json()["version"] == "1.190.0"
+    assert res.json()["version"] == __version__
 
 
 def test_cors_preflight_for_judge_post():

@@ -1,7 +1,8 @@
-"""Logistic regression audit (v1.190.0): odds are
+"""Logistic regression audit: odds are
 not probability."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.judge import RuleBasedJudge
 from app.logistic_regression import (
     extract_logistic_regression, logistic_regression)
@@ -138,7 +139,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         health = client.get("/health").json()
-        assert health["version"] == "1.190.0"
+        assert health["version"] == __version__
         body = client.get(
             "/metrics/logistic-regression").json()
         assert "logistic_regression_claims_checked" in body

@@ -1,6 +1,7 @@
-"""Burr audit (v1.190.0): s is scale, not a summary."""
+"""Burr audit: s is scale, not a summary."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.burr import burr, extract_burr
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -169,7 +170,7 @@ def test_aggregate_and_endpoint(tmp_path):
     app = create_app(db_path=str(tmp_path / "t.db"))
     with TestClient(app) as client:
         assert client.get("/health").json()["version"] \
-            == "1.190.0"
+            == __version__
         body = client.get("/metrics/burr").json()
         assert "burr_claims_checked" in body
         assert "wrong_mean" in body["by_kind"]

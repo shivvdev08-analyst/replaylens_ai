@@ -8,6 +8,7 @@ agent text (quantities, order ids, policy numbers) is left untouched.
 import pytest
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.redaction import redact_text, resolve_redaction
 
@@ -91,7 +92,7 @@ def test_unrecognised_value_fails_fast():
 
 def test_health_reports_redaction_and_version():
     body = _client().get("/health").json()
-    assert body["version"] == "1.190.0"
+    assert body["version"] == __version__
     assert body["redaction"] == "enabled"
     off = _client(redaction=False).get("/health").json()
     assert off["redaction"] == "disabled"

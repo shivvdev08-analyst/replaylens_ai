@@ -1,6 +1,7 @@
 """Journey audit (v1.61.0): grounded numbers, wrong journey maths."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.journeys import extract_journeys, journeys
 from app.judge import RuleBasedJudge
 from app.main import create_app
@@ -109,7 +110,7 @@ def test_no_journeys_rate_is_null():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(db_path=None))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "how long?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={

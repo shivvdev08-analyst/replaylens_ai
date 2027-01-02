@@ -4,6 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 
 EVIDENCE = ["Refund policy: customers can request a full refund "
@@ -115,4 +116,4 @@ def test_exported_rows_are_the_redacted_stored_text():
 
 
 def test_health_version():
-    assert _client().get("/health").json()["version"] == "1.190.0"
+    assert _client().get("/health").json()["version"] == __version__

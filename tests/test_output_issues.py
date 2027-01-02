@@ -1,6 +1,7 @@
 """Degenerate-output audit (v1.44.0): useless answers with no false claim."""
 from fastapi.testclient import TestClient
 
+from app import __version__
 from app.main import create_app
 from app.models import JudgeResult, Step, StepType, Trace
 from app.output_issues import output_issues
@@ -111,7 +112,7 @@ def test_filters_and_per_agent_order():
 
 def test_endpoint_and_version():
     client = TestClient(create_app(seed=False))
-    assert client.get("/health").json()["version"] == "1.190.0"
+    assert client.get("/health").json()["version"] == __version__
     created = client.post("/traces", json={
         "agent_name": "rag-agent", "input": "refund window?"}).json()
     client.post(f"/traces/{created['id']}/steps", json={
