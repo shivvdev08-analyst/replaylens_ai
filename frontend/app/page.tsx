@@ -165,6 +165,7 @@ import {
   type HalfT,
   type Moyal,
   type Semicircle,
+  type RaisedCosine,
   Ndcg,
   type Flakiness,
   type JudgeDisagreements,
@@ -513,6 +514,8 @@ export default function Home() {
     useState<Moyal | null>(null);
   const [semicircle, setSemicircle] =
     useState<Semicircle | null>(null);
+  const [raisedCosine, setRaisedCosine] =
+    useState<RaisedCosine | null>(null);
   const [agentSort, setAgentSort] = useState("pass_rate");
   const [traces, setTraces] = useState<Trace[]>([]);
   const [tests, setTests] = useState<RegressionTest[]>([]);
@@ -540,7 +543,7 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
-    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM, moyalM, semicircleM] = await Promise.all([
+    const [h, m, t, rt, ag, je, tr, qg, fc, ts, sb, ev, ed, fl, jd, qd, cov, rh, sr, ss, ec, oi, sf, ci, pi, ar, dc, qi, uc, cmp, rng, agg, dif, prop, lc, sup, rat, clk, jou, intr, pri, geo, prob, pctChg, profLoss, wrkTime, mix, pow, logs, comb, trig, varc, corr, bay, seq, cls, regM, vecSim, ent, kl, js, mi, sm, att, conv, grad, act, lossM, bnM, dropM, adamM, rmsM, adaM, momM, lrSchedM, wdM, gcM, gaM, emaM, loraM, kvCacheM, quantizationM, moeM, speculativeDecodingM, flopsM, chinchillaM, trainingMemoryM, inferenceLatencyM, apiCostM, vectorStoreM, chunkingM, retrievalM, crossValidationM, ndcgM, kappaM, mccM, rocAucM, prAucM, calibrationM, abTestM, confidenceIntervalM, sampleSizeM, statisticalPowerM, effectSizeM, tTestM, chiSquareM, anovaM, linearRegressionM, logisticRegressionM, poissonM, binomialM, normalM, exponentialM, uniformM, geometricM, negativeBinomialM, hypergeometricM, betaM, gammaM, weibullM, lognormalM, cauchyM, laplaceM, gumbelM, paretoM, rayleighM, studentTM, fDistributionM, triangularM, logisticDistributionM, maxwellBoltzmannM, chiDistributionM, nakagamiM, riceM, inverseGaussianM, levyM, frechetM, logLogisticM, burrM, dagumM, kumaraswamyM, arcsineM, pertM, bernoulliM, rademacherM, skellamM, discreteUniformM, zipfM, logarithmicM, erlangM, halfNormalM, halfLogisticM, halfCauchyM, foldedNormalM, truncatedNormalM, censoredNormalM, rectifiedNormalM, skewNormalM, twoPieceNormalM, generalizedNormalM, asymmetricLaplaceM, birnbaumSaundersM, inverseGammaM, generalizedParetoM, lindleyM, gompertzM, inverseWeibullM, lomaxM, inverseRayleighM, halfTM, moyalM, semicircleM, raisedCosineM] = await Promise.all([
       api.health(),
       api.metrics(),
       api.traces({ q: query, status, flaggedOnly, tag, flagKind }),
@@ -713,6 +716,7 @@ export default function Home() {
       api.halfT(),
       api.moyal(),
       api.semicircle(),
+      api.raisedCosine(),
     ]);
     setHealth(h);
     setMetrics(m);
@@ -886,6 +890,7 @@ export default function Home() {
     setHalfT(halfTM);
     setMoyal(moyalM);
     setSemicircle(semicircleM);
+    setRaisedCosine(raisedCosineM);
     const histories = await Promise.all(
       rt.map(async (test) => [test.id, await api.regressionRuns(test.id)] as const)
     );
@@ -9007,6 +9012,63 @@ export default function Home() {
         ) : (
           <p className="empty">
             No stated Wigner semicircle claims recorded yet.
+          </p>
+        )}
+      </section>
+
+      <section className="panel" style={{ marginBottom: 18 }} aria-label="Raised cosine audit">
+        <h2>Raised cosine audit</h2>
+        <p className="hint">
+          Stated raised cosine claims
+          recomputed from centre mu and
+          scale s (support [mu - s, mu + s],
+          CDF 1/2 [1 + t + sin(pi t)/pi]):
+          mu = 0, s = 2 has mean, median
+          and mode 0, variance 0.5228, sd
+          0.7230, skewness 0,
+          P(X &lt;= 1) = 0.9092 and
+          P(X &gt; 1) = 0.0908 — not the
+          triangular variance 0.6667, sd
+          0.8165 or CDF 0.875, not the
+          semicircle variance 1 or CDF
+          0.8045, and not the uniform
+          variance 1.3333 or CDF 0.75 on
+          the same support.
+        </p>
+        {raisedCosine && raisedCosine.raised_cosine_claims_checked > 0 ? (
+          <>
+            <p>
+              <strong>
+                {raisedCosine.raised_cosine_error_rate === null
+                  ? "—"
+                  : `${Math.round(raisedCosine.raised_cosine_error_rate * 100)}% of stated raised cosine claims are wrong`}
+              </strong>{" "}
+              <span className="trend-meta">
+                ({raisedCosine.total_errors}/{raisedCosine.raised_cosine_claims_checked}{" "}
+                claims) · {raisedCosine.raised_cosine_claims_correct} correct
+              </span>
+            </p>
+            {raisedCosine.worst_steps.length > 0 && (
+              <ul>
+                {raisedCosine.worst_steps.map((w) => (
+                  <li key={`${w.trace_id}-${w.step_id}`}>
+                    <strong>{w.agent_name}</strong>{" "}
+                    <span className="trend-meta">
+                      · {w.examples
+                        .map((e) => `${e.claim} — ${e.detail}`)
+                        .join("; ")}
+                      {w.judge_passed
+                        ? " · still passed judging"
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="empty">
+            No stated raised cosine claims recorded yet.
           </p>
         )}
       </section>

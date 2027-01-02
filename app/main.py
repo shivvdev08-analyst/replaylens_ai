@@ -178,6 +178,7 @@ from .inverse_rayleigh import inverse_rayleigh
 from .half_t import half_t
 from .moyal import moyal
 from .semicircle import semicircle
+from .raised_cosine import raised_cosine
 from .zipf import zipf
 from .maxwell_boltzmann import maxwell_boltzmann
 from .weibull import weibull
@@ -5343,6 +5344,43 @@ def create_app(seed: bool = True, db_path: str | Path | None = None,
         none stated.
         """
         return semicircle(
+            store.list_traces(), agent_name=agent_name,
+            tag=tag, limit=limit)
+
+    @app.get("/metrics/raised-cosine")
+    def metrics_raised_cosine(
+        agent_name: str | None = Query(
+            default=None, description="Case-insensitive agent substring."),
+        tag: str | None = Query(
+            default=None, description="Exact tag match."),
+        limit: int = Query(default=10, ge=1, le=100,
+                           description="Worst steps to return."),
+    ) -> dict:
+        """Raised cosine: bounded, symmetric.
+
+        Parameterization: centre mu, scale
+        s > 0, support [mu - s, mu + s],
+        density [1 + cos(pi (x - mu)/s)]/(2s),
+        CDF 1/2 [1 + t + sin(pi t)/pi],
+        t = (x - mu)/s clamped. The judge
+        never applies that CDF, so "raised
+        cosine distribution with centre
+        mu = 0 and scale s = 2, so the
+        variance is 0.6667" passes judging
+        whenever grounded -- 0.6667 is only
+        the triangular variance on the same
+        support; raised cosine mean, median
+        and mode 0, variance 0.5228, sd
+        0.7230, skewness 0, P(X <= 1) =
+        0.9092, P(X > 1) = 0.0908, not the
+        semicircle variance 1, sd 1 or CDF
+        0.8045, and not the uniform variance
+        1.3333, sd 1.1547 or CDF 0.75.
+        Conditional sentences are not
+        parsed. Correct claims are counted,
+        so the rate is null when none stated.
+        """
+        return raised_cosine(
             store.list_traces(), agent_name=agent_name,
             tag=tag, limit=limit)
 
